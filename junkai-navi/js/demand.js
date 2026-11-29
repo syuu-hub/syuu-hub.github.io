@@ -1,10 +1,10 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=49';
-import { profFactor } from './profile.js?v=49';
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=49';
-import { activeVenues, VENUES } from './events.js?v=49';
-import { DEFAULT_PARAMS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight } from './model.js?v=49';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=50';
+import { profFactor } from './profile.js?v=50';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=50';
+import { activeVenues, VENUES } from './events.js?v=50';
+import { DEFAULT_PARAMS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight } from './model.js?v=50';
 
 // 時間帯プロファイル（0〜23時、0〜1）
 const P = {

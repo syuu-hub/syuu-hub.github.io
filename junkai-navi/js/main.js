@@ -1,15 +1,15 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=49';
-import { ValhallaClient } from './valhalla.js?v=49';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=49';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=49';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=49';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=49';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=49';
-import { profText, manualProf } from './profile.js?v=49';
-import { fitModel, pickupRate } from './model.js?v=49';
-import { isDark, sunTimes, mapColors } from './theme.js?v=49';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=49';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=49';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=50';
+import { ValhallaClient } from './valhalla.js?v=50';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=50';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=50';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=50';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=50';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=50';
+import { profText, manualProf } from './profile.js?v=50';
+import { fitModel, pickupRate } from './model.js?v=50';
+import { isDark, sunTimes, mapColors } from './theme.js?v=50';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=50';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=50';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -174,10 +174,33 @@ function rideModel(rides) {
   if (!rides.length) return null;
   const key = `${JSON.stringify(cfg.csvKinds)}|${rides.length}|${rides[0].t}|${rides[rides.length - 1].t}`;
   if (cfg.csvModel && cfg.csvModel.key === key) return cfg.csvModel;
-  try { cfg.csvModel = { ...fitModel(rides), key }; } catch { cfg.csvModel = null; }
-  save();
-  return cfg.csvModel;
+  // 選び直しは裏で（画面を止めない）。終わるまでは前の設定（無ければ初期の設定）で案内を続ける
+  if (fitState.key !== key) startFit(rides, key);
+  return cfg.csvModel && cfg.csvModel.fitted ? cfg.csvModel : null;
 }
+// 交差検証を Web Worker で。使えない端末では、画面が描き終わってから同じ処理で行う
+const fitState = { key: null, id: 0, worker: null };
+function startFit(rides, key) {
+  fitState.key = key;
+  const id = ++fitState.id;
+  const plain = rides.map((r) => ({ lng: r.lng, lat: r.lat, t: r.t, fare: r.fare }));
+  const done = (model) => {
+    if (id !== fitState.id) return; // もっと新しい選び直しが始まっている
+    fitState.key = null;
+    cfg.csvModel = model ? { ...model, key } : null;
+    save(); syncDemand(); demand.update(demandTime()); refreshHeat();
+    if (!$('settings').classList.contains('hidden')) showSourcePanels();
+  };
+  try {
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=50', import.meta.url), { type: 'module' });
+    fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
+    fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain)), 50); };
+    fitState.worker.postMessage({ id, rides: plain });
+  } catch {
+    setTimeout(() => done(safeFit(plain)), 50);
+  }
+}
+const safeFit = (rides) => { try { return fitModel(rides); } catch { return null; } };
 
 // ===== Android アプリ（Capacitor）の中か =====
 // WebView では読み上げ・画面点灯維持・リンクでの保存が使えないので、本体側のプラグイン（NaviDevice 等）で行う
@@ -1282,6 +1305,7 @@ function showSourcePanels() {
 function modelText() {
   const m = cfg.csvModel, rate = pickupRate(cfg.csvRides.filter(rideFilter(cfg.csvKinds)), cfg.csvEmptyMin);
   const r = rate ? `空車1時間あたりの乗車 ${rate.toFixed(2)} 件（乗車まで平均 約${Math.round(60 / rate)}分）。` : '';
+  if (fitState.key) return `${r}営業ログに合わせて需要の見方を選んでいます…（その間は前の設定で案内します）`;
   if (!m || !m.fitted) return `${r}乗車の日数が少ないので、需要の見方は初期の設定です（4日分・12件以上で、営業ログに合わせて選びます）`;
   const t = m.gainTime >= 1.05 ? `時刻・曜日の傾向を使うと、実際に乗せた場所に付く確率が ${m.gainTime.toFixed(2)} 倍` : '時刻・曜日の傾向ははっきりせず、場所の傾向を中心に見ます';
   return `${r}営業ログ ${m.days} 日分で検証：${t}。乗車のまわり ${m.params.hs}m・時刻の前後 ${m.params.st}分で見ます。${socialText(m)}`;
