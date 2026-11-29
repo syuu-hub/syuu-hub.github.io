@@ -47,6 +47,26 @@ for (const seed of [3, 11, 29]) {
   ok(fa.score >= ex.score - 0.005 * Math.abs(ex.score), `seed ${seed}：選んだ設定の点数が、すべて調べた時と同じか0.5%以内（速い ${fa.score.toFixed(4)}・全部 ${ex.score.toFixed(4)}、評価 ${fa.evals}回）`);
 }
 
+// 地区の時刻の傾向（階層ベイズ）：1回だけの場所ばかりでも、地区ごとに時刻の違いがあれば使い、無ければ使わない
+{
+  const mk = (structured, seed) => {
+    let x = seed; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    const N = [135.19, 34.695], D = [135.215, 34.68]; // 夜の街・昼の街（約2.8km離れている）
+    const t0 = Date.parse('2026-11-24T00:00:00+09:00'), rides = [];
+    for (let i = 0; i < 240; i++) {
+      const night = rnd() < 0.5;
+      const c = structured ? (night ? N : D) : (rnd() < 0.5 ? N : D);
+      const p = destination(c, rnd() * 360, 100 + rnd() * 500); // 地区の中のばらばらの場所（同じ場所はほぼ無い）
+      const hour = night ? 20 + Math.floor(rnd() * 4) : 10 + Math.floor(rnd() * 6);
+      rides.push({ lng: p[0], lat: p[1], t: t0 - (1 + Math.floor(rnd() * 40)) * 864e5 + hour * 3600e3 + Math.floor(rnd() * 60) * 60e3 });
+    }
+    return rides.sort((a, b) => a.t - b.t);
+  };
+  const a = fitModel(mk(true, 21)), b = fitModel(mk(false, 21));
+  ok(a.params.K2 > 0 && a.gainRegion > 1.05, `地区ごとに時刻の違いがある：地区の傾向を使う（K2=${a.params.K2}、当たる確率 ${a.gainRegion.toFixed(2)}倍）`);
+  ok(b.gainRegion < 1.03, `地区ごとの時刻の違いが無い：使ってもほぼ変わらない（${b.gainRegion.toFixed(3)}倍、K2=${b.params.K2}）`);
+}
+
 // 速さ：1年分ほど（2500件）でも数秒（全部の組み合わせを日ごとに数え直すと数分以上）
 {
   const rides = makeRides(2500, 7, 300);

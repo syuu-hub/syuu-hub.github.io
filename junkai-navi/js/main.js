@@ -1,15 +1,15 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=50';
-import { ValhallaClient } from './valhalla.js?v=50';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=50';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=50';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=50';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=50';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=50';
-import { profText, manualProf } from './profile.js?v=50';
-import { fitModel, pickupRate } from './model.js?v=50';
-import { isDark, sunTimes, mapColors } from './theme.js?v=50';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=50';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=50';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=51';
+import { ValhallaClient } from './valhalla.js?v=51';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=51';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=51';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=51';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=51';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=51';
+import { profText, manualProf } from './profile.js?v=51';
+import { fitModel, pickupRate } from './model.js?v=51';
+import { isDark, sunTimes, mapColors } from './theme.js?v=51';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=51';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=51';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -172,7 +172,8 @@ function todaysVenueEvents() {
 // 使う乗車の需要モデル：営業ログの交差検証で設定を選ぶ（乗車・種類が同じなら保存した結果を使う）
 function rideModel(rides) {
   if (!rides.length) return null;
-  const key = `${JSON.stringify(cfg.csvKinds)}|${rides.length}|${rides[0].t}|${rides[rides.length - 1].t}`;
+  // m2：地区の時刻の傾向を入れた版（以前に選んだ設定は選び直す）
+  const key = `m2|${JSON.stringify(cfg.csvKinds)}|${rides.length}|${rides[0].t}|${rides[rides.length - 1].t}`;
   if (cfg.csvModel && cfg.csvModel.key === key) return cfg.csvModel;
   // 選び直しは裏で（画面を止めない）。終わるまでは前の設定（無ければ初期の設定）で案内を続ける
   if (fitState.key !== key) startFit(rides, key);
@@ -192,7 +193,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=50', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=51', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain)), 50); };
     fitState.worker.postMessage({ id, rides: plain });

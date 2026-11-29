@@ -10,14 +10,53 @@
 // ■ 設定（hs, st, K, dayPen）は決め打ちせず、営業ログで「1日ずつ抜いて、その日の乗車場所を他の日から当てる」
 //   交差検証をして、対数予測スコア（正しい確率予報ほど高くなる、厳密に適正なスコア。Gneiting & Raftery 2007）が
 //   一番高い組み合わせを選ぶ
-import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=50';
+import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=51';
 
 // 人の暮らしのリズムの要素（営業ログで確かめる。確かめられない時はこの初期値＝理論からの値）
 //   dowPen：同じ曜日でない乗車を弱める（人の動きは1週間の周期でくり返す。González ほか 2008、Song ほか 2010）
 //   pre：休みの前の夜（金曜・祝前日の夜）を、ふだんの平日の夜と別の種類の日として見る
 //   cal：社会の暦（給料日のあと・忘年会・新年会の夜）に、夜に乗せることが多いエリアを高く見る
-export const DEFAULT_PARAMS = { hs: 250, st: 60, K: 8, dayPen: 0.5, dowPen: 0.3, pre: 1, cal: 1 };
-export const GRID = { hs: [120, 200, 300, 450, 700], st: [30, 60, 120, 240], K: [1, 3, 8, 20, 60], dayPen: [0, 0.4, 0.8] };
+export const DEFAULT_PARAMS = { hs: 250, st: 60, K: 8, dayPen: 0.5, dowPen: 0.3, pre: 1, cal: 1, K2: 10 };
+export const GRID = { hs: [120, 200, 300, 450, 700], st: [30, 60, 120, 240], K: [1, 3, 8, 20, 60], dayPen: [0, 0.4, 0.8], K2: [0, 3, 10, 30] };
+// ===== 地区の時刻の傾向（階層ベイズ：その場所 → 地区（半径 REGION_M）→ 時刻を問わない、の3段の縮小）=====
+// 1回だけ乗せた場所でも、まわりの地区（約800m）で乗せた時刻の傾向を借りる（例：繁華街の地区は夜に多い）。
+// 地区の乗車も少なければ「時刻を問わない」に寄せる。重み cR = 地区の件数 / (地区の件数 + K2)。K2 = 0 は使わない
+export const REGION_M = 800;
+const NB = 48, BIN = 30; // 30分ごと
+const binOf = (tod) => Math.min(NB - 1, Math.floor(tod / BIN));
+const gTabs = new Map();
+// 時刻の幅 st のガウスの、ビンの差 0〜47 の値と、1日の平均
+export function gTab(st) {
+  if (gTabs.has(st)) return gTabs.get(st);
+  const t = new Float64Array(NB);
+  for (let d = 0; d < NB; d++) { const m = Math.min(d, NB - d) * BIN; t[d] = Math.exp(-(m * m) / (2 * st * st)); }
+  const mean = t.reduce((a, b) => a + b, 0) / NB;
+  const o = { t, mean };
+  gTabs.set(st, o);
+  return o;
+}
+// 各乗車のまわり（半径 R）の、ほかの乗車の時刻の数（30分ごと）と件数。自分は入れない（その場所の傾向と二重に数えない）
+export function regionHists(P, R = REGION_M, grid = new SpatialGrid(P, R)) {
+  const hist = new Float32Array(P.length * NB), cnt = new Float64Array(P.length);
+  const lim = R * R;
+  for (let j = 0; j < P.length; j++) grid.near(P[j].x, P[j].y, (i) => {
+    if (i === j) return;
+    const dx = P[i].x - P[j].x, dy = P[i].y - P[j].y;
+    if (dx * dx + dy * dy <= lim) { hist[j * NB + binOf(P[i].tod)] += 1; cnt[j] += 1; }
+  });
+  return { hist, cnt };
+}
+// 地区の時刻の傾向で、今の時刻の重み（1日の平均が1）
+export function regionFactor(hist, cnt, j, tod, st, corr = 0, cntSub = 0) {
+  const n = cnt[j] - cntSub;
+  if (n <= 0) return 1;
+  const { t, mean } = gTab(st), b0 = binOf(tod);
+  let v = 0;
+  for (let b = 0; b < NB; b++) { const h = hist[j * NB + b]; if (h) v += h * t[Math.abs(b - b0)]; }
+  return Math.max(0, v - corr) / (n * mean);
+}
+// 地区の傾向の混ぜ方：B = (1 − cR) + cR × 地区の重み
+export const regionBlend = (n, K2, f) => { if (!K2 || n <= 0) return 1; const cR = n / (n + K2); return 1 - cR + cR * f; };
 const DAY_MIN = 1440;
 const MIN_EVIDENCE = 10; // 暮らしのリズムの要素を営業ログで良い・悪いと決めるのに要る乗車の数
 const BG = 0.05; // 予報のうち一様分布に回す割合（初めての場所でも確率0にしない、頑健な混合）
@@ -35,12 +74,13 @@ export function prep(rides, origin = null) {
 export const toXY = (p, origin) => [(p[0] - origin[0]) * 111320 * Math.cos((origin[1] * Math.PI) / 180), (p[1] - origin[1]) * 110540];
 
 // 時刻 now における乗車 r の重み（時刻のカーネル × 平日／休日、経験ベイズの縮小つき、1日の平均が1になるよう正規化）
-export function timeWeight(r, now, st, c, dayPen, dowPen = 0, pre = 0) {
+// reg：地区の時刻の傾向（regionBlend。1なら使わない）。その場所の乗車が少ないほど（c が小さいほど）地区の傾向に寄る
+export function timeWeight(r, now, st, c, dayPen, dowPen = 0, pre = 0, reg = 1) {
   const md = Math.abs(r.tod - now.tod) % DAY_MIN;
   const dm = Math.min(md, DAY_MIN - md);
   const g = Math.exp(-(dm * dm) / (2 * st * st));
   const mean = Math.min(1, (st * Math.sqrt(2 * Math.PI)) / DAY_MIN); // 時刻カーネルの1日の平均
-  const tw = (1 - c + c * g) / (1 - c + c * mean);
+  const tw = ((1 - c) * reg + c * g) / (1 - c + c * mean);
   // 日の種類：平日・休日（pre なら、休みの前の夜も別の種類）。種類が違えば dayPen、同じ種類でも曜日が違えば dowPen だけ弱める
   const tr = pre ? r.type3 : r.off ? 'off' : 'on', tn = pre ? now.type3 : now.off ? 'off' : 'on';
   if (tr !== tn) return tw * (1 - Math.max(dayPen, dowPen) * c); // 日の種類が違えば、曜日が違うより弱く（少なくとも同じだけ）
@@ -109,6 +149,7 @@ export function cvScoresExact(P, folds, area, hs, combos) {
     const T = f.train.map((i) => P[i]);
     const nLoc = localCounts(T, hs);
     const nShare = combos.some((cb) => cb.cal) ? nightShares(T, hs) : null;
+    const RH = combos.some((cb) => cb.K2) ? regionHists(T) : null;
     for (const ti of f.test) {
       const q = P[ti];
       // 場所のカーネル（近くの乗車だけ）
@@ -120,7 +161,8 @@ export function cvScoresExact(P, folds, area, hs, combos) {
       combos.forEach((cb, ci) => {
         let num = 0, den = 0;
         for (let j = 0; j < T.length; j++) {
-          let w = timeWeight(T[j], q, cb.st, nLoc[j] / (nLoc[j] + cb.K), cb.dayPen, cb.dowPen || 0, cb.pre || 0);
+          const reg = cb.K2 ? regionBlend(RH.cnt[j], cb.K2, regionFactor(RH.hist, RH.cnt, j, q.tod, cb.st)) : 1;
+          let w = timeWeight(T[j], q, cb.st, nLoc[j] / (nLoc[j] + cb.K), cb.dayPen, cb.dowPen || 0, cb.pre || 0, reg);
           if (cb.cal) w *= calWeight(nShare[j], q.cal, 1);
           den += w; if (near[j]) num += w * near[j];
         }
@@ -148,7 +190,7 @@ export function fitModelExact(rides, grid = GRID) {
   const area = (Math.max(...xs) - Math.min(...xs) + 2000) * (Math.max(...ys) - Math.min(...ys) + 2000);
   const folds = days.map((d) => ({ test: P.map((p, i) => (p.day === d ? i : -1)).filter((i) => i >= 0), train: P.map((p, i) => (p.day !== d ? i : -1)).filter((i) => i >= 0) }));
   const combos = [];
-  for (const st of grid.st) for (const K of grid.K) for (const dayPen of grid.dayPen) combos.push({ st, K, dayPen });
+  for (const st of grid.st) for (const K of grid.K) for (const dayPen of grid.dayPen) for (const K2 of grid.K2 || [0]) combos.push({ st, K, dayPen, K2 });
   let best = null, bestNoTime = -Infinity;
   for (const hs of grid.hs) {
     const sums = cvScoresExact(P, folds, area, hs, combos);
@@ -219,6 +261,26 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST } = {}) {
   const nT = tests.length;
 
   // 場所の幅 hs ごとの下ごしらえ（覚えておく）
+  // 地区の時刻の傾向：全体で1回数え、抜いた日の乗車の分は、当てる時に引き算する
+  const RH = regionHists(P);
+  const regPairs = new Map(); // 日 → [j, その日の乗車のビン, …]（その日の乗車 i の地区に入っている乗車 j）
+  {
+    const gR = new SpatialGrid(P, REGION_M), lim = REGION_M * REGION_M;
+    for (const d of byDay.keys()) {
+      const arr = [];
+      for (const i of ridesOfDay.get(d)) gR.near(P[i].x, P[i].y, (j) => { if (i === j) return; const dx = P[i].x - P[j].x, dy = P[i].y - P[j].y; if (dx * dx + dy * dy <= lim) arr.push(j, binOf(P[i].tod)); });
+      regPairs.set(d, arr);
+    }
+  }
+  const smooth = new Map(); // 時刻の幅 st ごとの、地区の時刻の数をならしたもの
+  const smoothed = (st) => {
+    if (smooth.has(st)) return smooth.get(st);
+    const { t } = gTab(st), S = new Float64Array(P.length * NB);
+    for (let j = 0; j < P.length; j++) for (let b = 0; b < NB; b++) { const h = RH.hist[j * NB + b]; if (h) for (let b0 = 0; b0 < NB; b0++) S[j * NB + b0] += h * t[Math.abs(b - b0)]; }
+    smooth.set(st, S);
+    return S;
+  };
+  const corr = new Float64Array(P.length), cntSub = new Float64Array(P.length);
   const prepHs = new Map();
   const forHs = (hs) => {
     if (prepHs.has(hs)) return prepHs.get(hs);
@@ -259,7 +321,7 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST } = {}) {
 
   const cache = new Map();
   const evalP = (pr) => {
-    const key = JSON.stringify([pr.hs, pr.st, pr.K, pr.dayPen, pr.dowPen || 0, pr.pre || 0, pr.cal || 0]);
+    const key = JSON.stringify([pr.hs, pr.st, pr.K, pr.dayPen, pr.dowPen || 0, pr.pre || 0, pr.cal || 0, pr.K2 || 0]);
     if (cache.has(key)) return cache.get(key);
     const H = forHs(pr.hs);
     const nAdj = Float64Array.from(H.nLoc), ngAdj = Float64Array.from(H.nightSum);
@@ -267,14 +329,19 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST } = {}) {
     for (const [d, qs] of byDay) {
       const m = H.sub.get(d);
       for (const [j, [k, kn]] of m) { nAdj[j] -= k; ngAdj[j] -= kn; } // その日を抜く
+      const pairs = pr.K2 ? regPairs.get(d) : null;
+      const S = pr.K2 ? smoothed(pr.st) : null, gt = pr.K2 ? gTab(pr.st) : null;
       for (const q of qs) {
-        const Q = P[q];
+        const Q = P[q], bq = binOf(Q.tod);
+        if (pairs) for (let t = 0; t < pairs.length; t += 2) { corr[pairs[t]] += gt.t[Math.abs(pairs[t + 1] - bq)]; cntSub[pairs[t]] += 1; }
         let den = 0;
         const w = new Float64Array(P.length);
         for (let j = 0; j < P.length; j++) {
           if (dayOf[j] === d) continue;
           const nl = Math.max(nAdj[j], 1e-9);
-          let wj = timeWeight(P[j], Q, pr.st, nl / (nl + pr.K), pr.dayPen, pr.dowPen || 0, pr.pre || 0);
+          let reg = 1;
+          if (pr.K2) { const nr = RH.cnt[j] - cntSub[j]; reg = regionBlend(nr, pr.K2, nr > 0 ? Math.max(0, S[j * NB + bq] - corr[j]) / (nr * gt.mean) : 1); }
+          let wj = timeWeight(P[j], Q, pr.st, nl / (nl + pr.K), pr.dayPen, pr.dowPen || 0, pr.pre || 0, reg);
           if (pr.cal) wj *= calWeight(ngAdj[j] / nl, Q.cal, 1);
           w[j] = wj; den += wj;
         }
@@ -282,6 +349,7 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST } = {}) {
         let num = 0;
         for (let t = 0; t < l.length; t += 2) num += w[l[t]] * l[t + 1];
         ll += Math.log((1 - BG) * (num / den) + BG / area);
+        if (pairs) for (let t = 0; t < pairs.length; t += 2) { corr[pairs[t]] = 0; cntSub[pairs[t]] = 0; }
       }
       for (const [j, [k, kn]] of m) { nAdj[j] += k; ngAdj[j] += kn; } // 戻す
     }
@@ -290,13 +358,13 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST } = {}) {
   };
 
   // 1段目：座標降下法で hs・st・K・dayPen を選ぶ
-  let cur = { hs: DEFAULT_PARAMS.hs, st: DEFAULT_PARAMS.st, K: DEFAULT_PARAMS.K, dayPen: DEFAULT_PARAMS.dayPen, dowPen: 0, pre: 0, cal: 0 };
+  let cur = { hs: DEFAULT_PARAMS.hs, st: DEFAULT_PARAMS.st, K: DEFAULT_PARAMS.K, dayPen: DEFAULT_PARAMS.dayPen, K2: grid.K2 ? DEFAULT_PARAMS.K2 : 0, dowPen: 0, pre: 0, cal: 0 };
   if (!grid.hs.includes(cur.hs)) cur.hs = grid.hs[Math.floor(grid.hs.length / 2)];
   let curLL = evalP(cur);
   for (let round = 0; round < 3; round++) {
     let changed = false;
-    for (const k of ['hs', 'st', 'K', 'dayPen']) {
-      for (const v of grid[k]) {
+    for (const k of ['hs', 'st', 'K', 'dayPen', 'K2']) {
+      for (const v of grid[k] || []) {
         if (v === cur[k]) continue;
         const cand = { ...cur, [k]: v }, ll = evalP(cand);
         if (ll > curLL + 1e-9) { cur = cand; curLL = ll; changed = true; }
@@ -304,7 +372,9 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST } = {}) {
     }
     if (!changed) break;
   }
-  const best = { ll: curLL, params: { hs: cur.hs, st: cur.st, K: cur.K, dayPen: cur.dayPen } };
+  const best = { ll: curLL, params: { hs: cur.hs, st: cur.st, K: cur.K, dayPen: cur.dayPen, K2: cur.K2 } };
+  // 地区の時刻の傾向を使わなかった時との比べ（画面に出す）
+  const llNoRegion = evalP({ ...cur, K2: 0 });
   let bestNoTime = -Infinity;
   for (const hs of grid.hs) bestNoTime = Math.max(bestNoTime, forHs(hs).base);
 
@@ -333,6 +403,7 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST } = {}) {
     score: curLL / nT, scoreNoTime: bestNoTime / nT,
     gainTime: Math.exp((best.ll - bestNoTime) / nT),
     gainSocial: Math.exp((curLL - best.ll) / nT),
+    gainRegion: Math.exp((best.ll - llNoRegion) / nT),
     social,
   };
 }

@@ -309,5 +309,21 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   ok(now.segs.some((g) => g.level === 2 && g.from <= 1500 && g.to >= 1500), '一番多い所は濃く');
 }
 
+// ===== 地区の時刻の傾向で、1回だけの場所も今の時刻に合う所を高く =====
+{
+  let x = 9; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  const N = [135.19, 34.695], D = [135.215, 34.68];
+  const dm = new DemandEngine();
+  const t0 = T('2026-11-24T00:00:00+09:00');
+  for (let i = 0; i < 80; i++) {
+    const night = i % 2 === 0, c = night ? N : D, p = destination(c, rnd() * 360, 100 + rnd() * 450);
+    dm.csvRides.push({ lng: p[0], lat: p[1], t: t0 - (1 + (i % 30)) * 864e5 + (night ? 21 : 12) * 3600e3, name: night ? '夜の街' : '昼の街' });
+  }
+  dm.csvRides.sort((a, b) => a.t - b.t);
+  const share = (when) => { dm.areas = new Map(); dm.update(new Date(when), 1); let n = 0, d = 0; for (const a of dm.areas.values()) { if (a.name === '夜の街') n += a.dens; else d += a.dens; } return n / (n + d); };
+  const night = share('2026-11-24T21:00:00+09:00'), noon = share('2026-11-24T12:00:00+09:00');
+  ok(night > 0.6 && noon < 0.4, `1回だけの場所ばかりでも、夜は夜の街（${(night * 100).toFixed(0)}%）・昼は昼の街（${((1 - noon) * 100).toFixed(0)}%）を高く`);
+}
+
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS');
 process.exit(fails ? 1 : 0);

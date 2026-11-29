@@ -1,10 +1,10 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=50';
-import { profFactor } from './profile.js?v=50';
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=50';
-import { activeVenues, VENUES } from './events.js?v=50';
-import { DEFAULT_PARAMS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight } from './model.js?v=50';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=51';
+import { profFactor } from './profile.js?v=51';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=51';
+import { activeVenues, VENUES } from './events.js?v=51';
+import { DEFAULT_PARAMS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend } from './model.js?v=51';
 
 // 時間帯プロファイル（0〜23時、0〜1）
 const P = {
@@ -183,10 +183,13 @@ export class DemandEngine {
     if (!this.csvRides.length) this.kde = null;
     if (this.csvRides.length) {
       const prm = (this.model && this.model.params) || DEFAULT_PARAMS;
-      const { P, nLoc, nShare, origin } = this.rideCache(prm.hs);
+      const { P, nLoc, nShare, origin, RH } = this.rideCache(prm.hs);
+      const K2 = prm.K2 ?? DEFAULT_PARAMS.K2;
       const nw = nowInfo(now);
       const calOn = prm.cal ?? DEFAULT_PARAMS.cal;
-      const w = P.map((r, i) => timeWeight(r, nw, prm.st, nLoc[i] / (nLoc[i] + prm.K), prm.dayPen, prm.dowPen ?? DEFAULT_PARAMS.dowPen, prm.pre ?? DEFAULT_PARAMS.pre)
+      // 地区の時刻の傾向（1回だけの場所も、まわりの地区で乗せた時刻の傾向を借りる）
+      const w = P.map((r, i) => timeWeight(r, nw, prm.st, nLoc[i] / (nLoc[i] + prm.K), prm.dayPen, prm.dowPen ?? DEFAULT_PARAMS.dowPen, prm.pre ?? DEFAULT_PARAMS.pre,
+        K2 ? regionBlend(RH.cnt[i], K2, regionFactor(RH.hist, RH.cnt, i, nw.tod, prm.st)) : 1)
         * calWeight(nShare[i], nw.cal, calOn) * Math.exp(-Math.max(0, (now - this.csvRides[i].t) / 864e5) / 200));
       // その地点の需要を細かく（エリアの区切りではなく、乗車の位置から幅 hs で）調べるための値。ルート上の手上げの色付けに使う
       this.kde = { P, w, hs: prm.hs, origin, g: null };
@@ -275,7 +278,7 @@ export class DemandEngine {
     if (c && c.rides === this.csvRides && c.n === this.csvRides.length && c.hs === hs) return c;
     const origin = [this.csvRides[0].lng, this.csvRides[0].lat];
     const P = prep(this.csvRides, origin);
-    this._rc = { rides: this.csvRides, n: this.csvRides.length, hs, P, origin, nLoc: localCounts(P, hs), nShare: nightShares(P, hs) };
+    this._rc = { rides: this.csvRides, n: this.csvRides.length, hs, P, origin, nLoc: localCounts(P, hs), nShare: nightShares(P, hs), RH: regionHists(P) };
     return this._rc;
   }
 
