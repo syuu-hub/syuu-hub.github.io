@@ -1,10 +1,10 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff } from './geo.js?v=44';
-import { profFactor } from './profile.js?v=44';
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=44';
-import { activeVenues, VENUES } from './events.js?v=44';
-import { DEFAULT_PARAMS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight } from './model.js?v=44';
+import { haversine, bearing, angleDiff } from './geo.js?v=45';
+import { profFactor } from './profile.js?v=45';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=45';
+import { activeVenues, VENUES } from './events.js?v=45';
+import { DEFAULT_PARAMS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight } from './model.js?v=45';
 
 // 時間帯プロファイル（0〜23時、0〜1）
 const P = {
@@ -171,8 +171,9 @@ export class DemandEngine {
       this.csvRides.forEach((p, i) => {
         const k = cellKey([p.lng, p.lat]);
         let c = cells.get(k);
-        if (!c) { c = { x: 0, y: 0, sw: 0, name: null, nameW: -1, n: 0, night: 0 }; cells.set(k, c); }
+        if (!c) { c = { x: 0, y: 0, sw: 0, name: null, nameW: -1, n: 0, night: 0, street: 0 }; cells.set(k, c); }
         c.n++; c.night += nShare[i];
+        if (!p.app && (p.kind === '流し' || !p.kind)) c.street++; // 手上げ（流し）の乗車
         const v = w[i] + 1e-6;
         c.x += P[i].x * v; c.y += P[i].y * v; c.sw += v;
         if (p.name && v > c.nameW) { c.name = p.name; c.nameW = v; }
@@ -194,7 +195,7 @@ export class DemandEngine {
         }
         const center = [origin[0] + cx / (111320 * Math.cos((origin[1] * Math.PI) / 180)), origin[1] + cy / 110540];
         const ra = add(center, dens, c.name || '乗車実績', c.name ? 0.5 + dens : 0.005, 'ride');
-        ra.why.rides = { n: c.n, near, hs, timeX: flat > 0 ? dens / flat : 1, night: c.night / c.n, cal: calOn && nw.cal ? calWeight(c.night / c.n, nw.cal, 1) : 1 };
+        ra.why.rides = { n: c.n, street: c.street / c.n, near, hs, timeX: flat > 0 ? dens / flat : 1, night: c.night / c.n, cal: calOn && nw.cal ? calWeight(c.night / c.n, nw.cal, 1) : 1 };
         // 期待運賃：件数が少ない所は全体の平均に寄せる（乗車2件分）
         if (meanFare > 0) ra.fare = (fs + 2 * meanFare) / (fw + 2) / meanFare;
       }
@@ -359,6 +360,37 @@ export class DemandEngine {
     let max = 0;
     for (const x of this.areas.values()) max = Math.max(max, x.score);
     return max > 0 ? Math.max(1, Math.round((a.score / max) * 5)) : 0;
+  }
+
+  // 手上げのエリア：流し（手を挙げたお客様）で乗せられる見込み。15分そのエリアを回って乗せられる確率（ポアソン過程）
+  // 需要のうち、アプリ配車・無線・乗り場の乗車の分は除く（イベント前・駅やホテルなどの需要は、手を挙げる人もいるので含める）
+  hailAreas(minutes = 15) {
+    const refDens = this.refDens();
+    const out = [];
+    for (const a of this.areas.values()) {
+      const w = a.why || {}, src = w.src || {};
+      const dens = a.dens || a.score * a.score;
+      const tot = Object.values(src).reduce((x, y) => x + y, 0) || dens;
+      const rideShare = (src.ride || 0) / tot, street = w.rides ? w.rides.street : 1;
+      const hail = dens * (1 - rideShare * (1 - street));
+      if (hail <= 0) continue;
+      const search = Math.min(600, this.searchMin * (refDens / Math.max(1e-9, hail)));
+      out.push({ area: a, p: 1 - Math.exp(-minutes / search), search });
+    }
+    return out.sort((x, y) => y.p - x.p);
+  }
+
+  hailGeoJSON(top = 3) {
+    const list = this.hailAreas();
+    const max = list.length ? list[0].p : 1;
+    return {
+      type: 'FeatureCollection',
+      features: list.map((h, i) => ({
+        type: 'Feature',
+        properties: { p: h.p, rel: max > 0 ? h.p / max : 0, top: i < top ? 1 : 0, label: `${Math.max(1, Math.round(h.p * 100))}%`, name: h.area.name || '' },
+        geometry: { type: 'Point', coordinates: h.area.center },
+      })),
+    };
   }
 
   heatmapGeoJSON() {

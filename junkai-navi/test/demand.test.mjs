@@ -257,5 +257,22 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   ok(Math.abs(sim / th - 1) < 0.01, `式とシミュレーションが一致（式 ${(th * 60).toFixed(4)}・シミュレーション ${(sim * 60).toFixed(4)} /時）`);
 }
 
+// ===== 手上げのエリア（流しで乗せられる見込み） =====
+{
+  const dm = new DemandEngine();
+  const A = [135.19, 34.69], B = [135.22, 34.70];
+  const t0 = T('2026-11-24T10:00:00+09:00');
+  for (let k = 0; k < 6; k++) dm.csvRides.push({ lng: A[0], lat: A[1], t: t0 - k * 864e5, name: '流しの街', kind: '流し', app: '' });
+  for (let k = 0; k < 6; k++) dm.csvRides.push({ lng: B[0], lat: B[1], t: t0 - k * 864e5, name: 'アプリの街', kind: 'Uber', app: 'Uber' });
+  dm.searchMin = 30;
+  dm.update(new Date(t0), 1);
+  const h = dm.hailAreas();
+  const a = h.find((x) => x.area.name === '流しの街'), b = h.find((x) => x.area.name === 'アプリの街');
+  ok(a && !b, `アプリ配車だけのエリアは、手上げのエリアにしない（${h.map((x) => x.area.name).join('・')}）`);
+  ok(a && Math.abs(a.p - (1 - Math.exp(-15 / a.search))) < 1e-12 && a.p > 0 && a.p < 1, `15分回って乗せられる確率 ${(a.p * 100).toFixed(0)}%（1−e^(−15/探す時間)）`);
+  const g = dm.hailGeoJSON();
+  ok(g.features[0].properties.top === 1 && g.features[0].properties.rel === 1 && /%$/.test(g.features[0].properties.label), `地図に出す形：一番の所は濃さ1・％の表示（${g.features[0].properties.label}）`);
+}
+
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS');
 process.exit(fails ? 1 : 0);
