@@ -1,6 +1,6 @@
 // TZ=Asia/Tokyo node test/demand.test.mjs — 現在地の印をルートに合わせる・祝日・乗車実績の重み付け
 import { EndlessNavigator } from '../js/navcore.js';
-import { DemandEngine, expectedRevenueRate, tourRate, passProb, pickupWithin } from '../js/demand.js';
+import { DemandEngine, expectedRevenueRate, tourRate, passProb, pickupWithin, routeHailSegments } from '../js/demand.js';
 import { venueKey, eventWindow, activeVenues, learnWindow, DEFAULT_WIN } from '../js/events.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { importAnalyzerCsv, decodeCsv } from '../js/csv.js';
@@ -255,6 +255,35 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   }
   const sim = R / Tm, th = tourRate(stops);
   ok(Math.abs(sim / th - 1) < 0.01, `式とシミュレーションが一致（式 ${(th * 60).toFixed(4)}・シミュレーション ${(sim * 60).toFixed(4)} /時）`);
+}
+
+// ===== 手上げのエリア（流しで乗せられる見込み） =====
+{
+  const dm = new DemandEngine();
+  const A = [135.19, 34.69], B = [135.22, 34.70];
+  const t0 = T('2026-11-24T10:00:00+09:00');
+  for (let k = 0; k < 6; k++) dm.csvRides.push({ lng: A[0], lat: A[1], t: t0 - k * 864e5, name: '流しの街', kind: '流し', app: '' });
+  for (let k = 0; k < 6; k++) dm.csvRides.push({ lng: B[0], lat: B[1], t: t0 - k * 864e5, name: 'アプリの街', kind: 'Uber', app: 'Uber' });
+  dm.searchMin = 30;
+  dm.update(new Date(t0), 1);
+  const h = dm.hailAreas();
+  const a = h.find((x) => x.area.name === '流しの街'), b = h.find((x) => x.area.name === 'アプリの街');
+  ok(a && !b, `アプリ配車だけのエリアは、手上げのエリアにしない（${h.map((x) => x.area.name).join('・')}）`);
+  ok(a && Math.abs(a.p - (1 - Math.exp(-15 / a.search))) < 1e-12 && a.p > 0 && a.p < 1, `15分回って乗せられる確率 ${(a.p * 100).toFixed(0)}%（1−e^(−15/探す時間)）`);
+}
+// ===== ルート上の手上げの需要（色付け・手のマーク） =====
+{
+  const o = [135.19, 34.69];
+  const coords = [o]; for (let i = 1; i <= 50; i++) coords.push(destination(o, 90, i * 40)); // 東へ2km
+  const cum = cumulative(coords), route = { coords, cum, length: cum[cum.length - 1] };
+  // 500〜800m は中くらい（1.3倍）、1200〜1400m は多い（3倍）、ほかは少ない
+  const ratioAt = (p) => { const d = haversine(o, p); return d >= 500 && d <= 800 ? 1.3 : d >= 1200 && d <= 1400 ? 3 : 0.2; };
+  const { segs, peaks } = routeHailSegments(route, ratioAt);
+  ok(segs.length === 2 && segs[0].level === 1 && segs[1].level === 2, `需要のある所だけ色を付ける（${segs.map((g) => `${Math.round(g.from)}〜${Math.round(g.to)}m:${g.level}`).join('・')}）`);
+  ok(Math.abs(segs[0].from - 480) <= 40 && Math.abs(segs[1].to - 1400) <= 40, '色を付ける区間の位置');
+  ok(peaks.length === 2 && peaks[1].ratio === 3 && peaks[1].at >= 1200 && peaks[1].at <= 1400, `ひとかたまりごとに一番高い所に手のマーク（${peaks.map((p) => `${Math.round(p.at)}m×${p.ratio}`).join('・')}）`);
+  ok(routeHailSegments(route, ratioAt, 900).peaks.length === 1, '通り過ぎた所は数えない（900mから先）');
+  // 巡回の行き先とは別：アプリ配車だけのエリアは手上げの需要にならない（上の hailAreas と同じ考え方）
 }
 
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS');
