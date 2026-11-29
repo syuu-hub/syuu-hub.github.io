@@ -1,15 +1,15 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=43';
-import { ValhallaClient } from './valhalla.js?v=43';
-import { DemandEngine, CAT_JA, pickupWithin } from './demand.js?v=43';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=43';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=43';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=43';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=43';
-import { profText, manualProf } from './profile.js?v=43';
-import { fitModel, pickupRate } from './model.js?v=43';
-import { isDark, sunTimes, mapColors } from './theme.js?v=43';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=43';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=43';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=44';
+import { ValhallaClient } from './valhalla.js?v=44';
+import { DemandEngine, CAT_JA, pickupWithin } from './demand.js?v=44';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=44';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=44';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=44';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=44';
+import { profText, manualProf } from './profile.js?v=44';
+import { fitModel, pickupRate } from './model.js?v=44';
+import { isDark, sunTimes, mapColors } from './theme.js?v=44';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=44';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=44';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -604,6 +604,9 @@ function toggleRide() {
 // ===== 描画 =====
 function setFollow(on) {
   follow = on;
+  // 追いかけを再開する時は、前回のカメラの位置を忘れる（地図を指で動かした後、止まっていても必ず現在地に戻すため。
+  // 電池の節約で「4m以上動いた時だけ地図を動かす」ので、忘れないと止まっている間は戻らなかった）
+  if (on) render.cam = null;
   $('recenter').classList.toggle('hidden', on || !running);
 }
 
