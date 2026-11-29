@@ -10,7 +10,7 @@
 // ■ 設定（hs, st, K, dayPen）は決め打ちせず、営業ログで「1日ずつ抜いて、その日の乗車場所を他の日から当てる」
 //   交差検証をして、対数予測スコア（正しい確率予報ほど高くなる、厳密に適正なスコア。Gneiting & Raftery 2007）が
 //   一番高い組み合わせを選ぶ
-import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=49';
+import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=50';
 
 // 人の暮らしのリズムの要素（営業ログで確かめる。確かめられない時はこの初期値＝理論からの値）
 //   dowPen：同じ曜日でない乗車を弱める（人の動きは1週間の周期でくり返す。González ほか 2008、Song ほか 2010）
@@ -50,17 +50,33 @@ export const nowInfo = (date) => {
   const off = isOffDay(date);
   return { tod: date.getHours() * 60 + date.getMinutes(), off, dow: serviceDay(date).getDay(), type3: isPreOffNight(date) ? 'pre' : off ? 'off' : 'on', cal: socialCalendar(date) };
 };
+// ===== 空間の格子（近くの乗車だけを速く探す）=====
+// 全部の乗車どうしを比べると件数の2乗の手間になる（1年分 2500件で約600万回）。一辺 cell の格子に分けておき、
+// 半径 cell 以内を探す時は、まわり3×3マスだけを見る（手間はほぼ件数に比例）
+export class SpatialGrid {
+  constructor(P, cell) {
+    this.cell = cell; this.P = P; this.m = new Map();
+    P.forEach((p, i) => { const k = this.key(p.x, p.y); const a = this.m.get(k); if (a) a.push(i); else this.m.set(k, [i]); });
+  }
+  key(x, y) { return `${Math.floor(x / this.cell)}:${Math.floor(y / this.cell)}`; }
+  // (x, y) から半径 r（≤ cell）以内の候補の番号を f(i) に渡す
+  near(x, y, f) {
+    const cx = Math.floor(x / this.cell), cy = Math.floor(y / this.cell);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const a = this.m.get(`${cx + dx}:${cy + dy}`); if (a) for (const i of a) f(i); }
+  }
+}
+
 // 夜に乗せることが多いエリアか（0〜1）：まわりの乗車のうち、夜（18時〜翌3時）の乗車の割合（場所のカーネルで）
-export function nightShares(P, hs) {
+export function nightShares(P, hs, grid = new SpatialGrid(P, 3 * hs)) {
   const out = new Float64Array(P.length), lim = (3 * hs) ** 2;
   for (let i = 0; i < P.length; i++) {
     let n = 0, s = 0;
-    for (let j = 0; j < P.length; j++) {
+    grid.near(P[i].x, P[i].y, (j) => {
       const dx = P[i].x - P[j].x, dy = P[i].y - P[j].y, d2 = dx * dx + dy * dy;
-      if (d2 >= lim) continue;
+      if (d2 >= lim) return;
       const k = Math.exp(-d2 / (2 * hs * hs));
       n += k; if (P[j].night) s += k;
-    }
+    });
     out[i] = n > 0 ? s / n : 0;
   }
   return out;
@@ -69,15 +85,15 @@ export function nightShares(P, hs) {
 export const calWeight = (nightShare, cal, on) => (on && cal ? 1 + (cal.mult - 1) * nightShare : 1);
 
 // 各乗車の近くの乗車の数（場所のカーネルで数える。自分も含む）
-export function localCounts(P, hs) {
+export function localCounts(P, hs, grid = new SpatialGrid(P, 3 * hs)) {
   const out = new Float64Array(P.length);
   const lim = (3 * hs) ** 2;
   for (let i = 0; i < P.length; i++) {
     let n = 0;
-    for (let j = 0; j < P.length; j++) {
+    grid.near(P[i].x, P[i].y, (j) => {
       const dx = P[i].x - P[j].x, dy = P[i].y - P[j].y, d2 = dx * dx + dy * dy;
       if (d2 < lim) n += Math.exp(-d2 / (2 * hs * hs));
-    }
+    });
     out[i] = n;
   }
   return out;
@@ -86,7 +102,7 @@ export function localCounts(P, hs) {
 // 交差検証で設定を選ぶ。戻り値：{ params, fitted, n, days, score, scoreNoTime, gainTime }
 //   score：1件あたりの対数予測スコア、gainTime：時刻を使うことで、実際の乗車場所に付く確率が何倍になったか
 // 1日ずつ抜いて当てる交差検証の対数予測スコア（combos のそれぞれ、最後の1つは時刻を使わない見方）
-function cvScores(P, folds, area, hs, combos) {
+export function cvScoresExact(P, folds, area, hs, combos) {
   const sums = new Float64Array(combos.length + 1);
   const norm = 1 / (2 * Math.PI * hs * hs), lim = (4 * hs) ** 2;
   for (const f of folds) {
@@ -123,7 +139,7 @@ function cvScores(P, folds, area, hs, combos) {
 //   social：人の暮らしのリズムの要素（曜日の周期・休みの前の夜・社会の暦）を、営業ログで確かめた結果
 // 1段目で場所・時刻の幅などを選び、2段目でその設定のまま暮らしのリズムの要素を1つずつ確かめる。
 // 営業ログで差が出ない要素（その時期の乗車がまだ無いなど）は、理論からの初期値のまま使う
-export function fitModel(rides, grid = GRID) {
+export function fitModelExact(rides, grid = GRID) {
   const P = prep(rides);
   const days = [...new Set(P.map((p) => p.day))];
   if (P.length < 12 || days.length < 4) return { params: { ...DEFAULT_PARAMS }, fitted: false, n: P.length, days: days.length };
@@ -135,7 +151,7 @@ export function fitModel(rides, grid = GRID) {
   for (const st of grid.st) for (const K of grid.K) for (const dayPen of grid.dayPen) combos.push({ st, K, dayPen });
   let best = null, bestNoTime = -Infinity;
   for (const hs of grid.hs) {
-    const sums = cvScores(P, folds, area, hs, combos);
+    const sums = cvScoresExact(P, folds, area, hs, combos);
     combos.forEach((cb, ci) => { if (!best || sums[ci] > best.ll) best = { ll: sums[ci], params: { hs, ...cb } }; });
     bestNoTime = Math.max(bestNoTime, sums[combos.length]);
   }
@@ -149,7 +165,7 @@ export function fitModel(rides, grid = GRID) {
   const trials = [['pre', [{ pre: 1, dayPen: Math.max(0.4, cur.dayPen) }, { pre: 1, dayPen: 0.8 }]], ['dowPen', [{ dowPen: 0.3 }, { dowPen: 0.6 }]], ['cal', [{ cal: 1 }]]];
   for (const [k, vals] of trials) {
     const cands = vals.map((v) => ({ ...cur, ...v }));
-    const sums = cvScores(P, folds, area, cur.hs, cands);
+    const sums = cvScoresExact(P, folds, area, cur.hs, cands);
     let bi = -1;
     cands.forEach((cb, i) => { if (bi < 0 || sums[i] > sums[bi]) bi = i; });
     const gain = sums[bi] - curLL;
@@ -163,7 +179,7 @@ export function fitModel(rides, grid = GRID) {
     use = next[k];
     social[k] = { use, verdict, gain: Math.exp(gain / n), n: counts[k] };
     if (verdict === 'better') curLL = sums[bi];
-    else if (JSON.stringify(next) !== JSON.stringify(cur)) curLL = cvScores(P, folds, area, next.hs, [next])[0];
+    else if (JSON.stringify(next) !== JSON.stringify(cur)) curLL = cvScoresExact(P, folds, area, next.hs, [next])[0];
     cur = next;
   }
   return {
@@ -171,6 +187,152 @@ export function fitModel(rides, grid = GRID) {
     score: curLL / n, scoreNoTime: bestNoTime / n,
     gainTime: Math.exp((best.ll - bestNoTime) / n),
     gainSocial: Math.exp((curLL - best.ll) / n),
+    social,
+  };
+}
+
+// ===== 速い交差検証（件数が増えても数秒で終わるように） =====
+// fitModelExact と同じ「1日ずつ抜いて当てる」交差検証を、次の工夫で速くする（結果は test/model.test.mjs で fitModelExact と比べる）
+//  1. 空間の格子：近くの乗車だけを探す（場所のカーネルは 4hs より遠いと 0 とみなす。exp(−8) ≈ 0.0003）
+//  2. 抜いた日の分だけ引き算：近くの乗車の数（経験ベイズの縮小の強さ）と夜の割合は、全体で1回だけ数え、
+//     その日の乗車の分を引いて「その日を抜いた値」にする（日ごとに数え直すと 日数 × 件数² の手間）
+//  3. 当てる乗車は多くても MAX_TEST 件（時間の順に等間隔に選ぶ。どの時期もまんべんなく）。抜く日は同じ規則
+//  4. 設定の選び方は座標降下法：1つずつ一番良い値を選び、変わらなくなるまで（最大3周）。すべての組み合わせ（300通り）を調べずに、
+//     30〜50回の評価で済む。各評価の結果は覚えておき、同じ設定は計算し直さない
+export const MAX_TEST = 400;
+export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST } = {}) {
+  const P = prep(rides);
+  const dayKeys = [...new Set(P.map((p) => p.day))];
+  if (P.length < 12 || dayKeys.length < 4) return { params: { ...DEFAULT_PARAMS }, fitted: false, n: P.length, days: dayKeys.length };
+  const dayOf = P.map((p) => dayKeys.indexOf(p.day));
+  const xs = P.map((p) => p.x), ys = P.map((p) => p.y);
+  const area = (Math.max(...xs) - Math.min(...xs) + 2000) * (Math.max(...ys) - Math.min(...ys) + 2000);
+  // 当てる乗車（時間の順に等間隔）
+  const order = P.map((_, i) => i);
+  const step = Math.max(1, P.length / maxTest);
+  const tests = [];
+  for (let f = 0; f < P.length && tests.length < maxTest; f += step) tests.push(order[Math.floor(f)]);
+  const byDay = new Map();
+  for (const i of tests) { const d = dayOf[i]; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(i); }
+  const ridesOfDay = new Map();
+  P.forEach((_, i) => { const d = dayOf[i]; if (!ridesOfDay.has(d)) ridesOfDay.set(d, []); ridesOfDay.get(d).push(i); });
+  const nT = tests.length;
+
+  // 場所の幅 hs ごとの下ごしらえ（覚えておく）
+  const prepHs = new Map();
+  const forHs = (hs) => {
+    if (prepHs.has(hs)) return prepHs.get(hs);
+    const g3 = new SpatialGrid(P, 3 * hs), g4 = new SpatialGrid(P, 4 * hs);
+    const lim3 = (3 * hs) ** 2, lim4 = (4 * hs) ** 2, k2 = 2 * hs * hs, norm = 1 / (Math.PI * k2);
+    const nLoc = localCounts(P, hs, g3);
+    const nightSum = new Float64Array(P.length);
+    for (let i = 0; i < P.length; i++) g3.near(P[i].x, P[i].y, (j) => { const dx = P[i].x - P[j].x, dy = P[i].y - P[j].y, d2 = dx * dx + dy * dy; if (d2 < lim3 && P[j].night) nightSum[i] += Math.exp(-d2 / k2); });
+    // 日ごとの「引き算する分」：その日の乗車 i が、まわりの乗車 j の数に足していた分
+    const sub = new Map();
+    for (const d of byDay.keys()) {
+      const m = new Map();
+      for (const i of ridesOfDay.get(d)) g3.near(P[i].x, P[i].y, (j) => {
+        const dx = P[i].x - P[j].x, dy = P[i].y - P[j].y, d2 = dx * dx + dy * dy;
+        if (d2 >= lim3) return;
+        const k = Math.exp(-d2 / k2), o = m.get(j) || [0, 0];
+        o[0] += k; if (P[i].night) o[1] += k; m.set(j, o);
+      });
+      sub.set(d, m);
+    }
+    // 当てる乗車ごとの、近くの（別の日の）乗車と場所のカーネル
+    const near = new Map();
+    for (const q of tests) {
+      const list = [];
+      g4.near(P[q].x, P[q].y, (j) => { if (dayOf[j] === dayOf[q]) return; const dx = P[q].x - P[j].x, dy = P[q].y - P[j].y, d2 = dx * dx + dy * dy; if (d2 < lim4) list.push(j, norm * Math.exp(-d2 / k2)); });
+      near.set(q, list);
+    }
+    // 時刻を使わない見方（比べる基準）
+    let base = 0;
+    for (const [d, qs] of byDay) {
+      const nTrain = P.length - ridesOfDay.get(d).length;
+      for (const q of qs) { const l = near.get(q); let s0 = 0; for (let t = 1; t < l.length; t += 2) s0 += l[t]; base += Math.log((1 - BG) * (s0 / nTrain) + BG / area); }
+    }
+    const o = { nLoc, nightSum, sub, near, base };
+    prepHs.set(hs, o);
+    return o;
+  };
+
+  const cache = new Map();
+  const evalP = (pr) => {
+    const key = JSON.stringify([pr.hs, pr.st, pr.K, pr.dayPen, pr.dowPen || 0, pr.pre || 0, pr.cal || 0]);
+    if (cache.has(key)) return cache.get(key);
+    const H = forHs(pr.hs);
+    const nAdj = Float64Array.from(H.nLoc), ngAdj = Float64Array.from(H.nightSum);
+    let ll = 0;
+    for (const [d, qs] of byDay) {
+      const m = H.sub.get(d);
+      for (const [j, [k, kn]] of m) { nAdj[j] -= k; ngAdj[j] -= kn; } // その日を抜く
+      for (const q of qs) {
+        const Q = P[q];
+        let den = 0;
+        const w = new Float64Array(P.length);
+        for (let j = 0; j < P.length; j++) {
+          if (dayOf[j] === d) continue;
+          const nl = Math.max(nAdj[j], 1e-9);
+          let wj = timeWeight(P[j], Q, pr.st, nl / (nl + pr.K), pr.dayPen, pr.dowPen || 0, pr.pre || 0);
+          if (pr.cal) wj *= calWeight(ngAdj[j] / nl, Q.cal, 1);
+          w[j] = wj; den += wj;
+        }
+        const l = H.near.get(q);
+        let num = 0;
+        for (let t = 0; t < l.length; t += 2) num += w[l[t]] * l[t + 1];
+        ll += Math.log((1 - BG) * (num / den) + BG / area);
+      }
+      for (const [j, [k, kn]] of m) { nAdj[j] += k; ngAdj[j] += kn; } // 戻す
+    }
+    cache.set(key, ll);
+    return ll;
+  };
+
+  // 1段目：座標降下法で hs・st・K・dayPen を選ぶ
+  let cur = { hs: DEFAULT_PARAMS.hs, st: DEFAULT_PARAMS.st, K: DEFAULT_PARAMS.K, dayPen: DEFAULT_PARAMS.dayPen, dowPen: 0, pre: 0, cal: 0 };
+  if (!grid.hs.includes(cur.hs)) cur.hs = grid.hs[Math.floor(grid.hs.length / 2)];
+  let curLL = evalP(cur);
+  for (let round = 0; round < 3; round++) {
+    let changed = false;
+    for (const k of ['hs', 'st', 'K', 'dayPen']) {
+      for (const v of grid[k]) {
+        if (v === cur[k]) continue;
+        const cand = { ...cur, [k]: v }, ll = evalP(cand);
+        if (ll > curLL + 1e-9) { cur = cand; curLL = ll; changed = true; }
+      }
+    }
+    if (!changed) break;
+  }
+  const best = { ll: curLL, params: { hs: cur.hs, st: cur.st, K: cur.K, dayPen: cur.dayPen } };
+  let bestNoTime = -Infinity;
+  for (const hs of grid.hs) bestNoTime = Math.max(bestNoTime, forHs(hs).base);
+
+  // 2段目：暮らしのリズムの要素（fitModelExact と同じ決め方）
+  const EPS = nT * 1e-3;
+  const social = {};
+  const counts = { dowPen: P.length, pre: P.filter((p) => p.type3 === 'pre').length, cal: P.filter((p) => p.cal).length };
+  cur = { ...best.params, dowPen: 0, pre: 0, cal: 0 };
+  const trials = [['pre', [{ pre: 1, dayPen: Math.max(0.4, cur.dayPen) }, { pre: 1, dayPen: 0.8 }]], ['dowPen', [{ dowPen: 0.3 }, { dowPen: 0.6 }]], ['cal', [{ cal: 1 }]]];
+  for (const [k, vals] of trials) {
+    const cands = vals.map((v) => ({ ...cur, ...v }));
+    const lls = cands.map(evalP);
+    let bi = 0;
+    lls.forEach((v, i) => { if (v > lls[bi]) bi = i; });
+    const gain = lls[bi] - curLL;
+    let verdict, next;
+    if (counts[k] < MIN_EVIDENCE || Math.abs(gain) < EPS) { verdict = counts[k] < MIN_EVIDENCE ? 'few' : 'prior'; next = { ...cur, [k]: DEFAULT_PARAMS[k] }; }
+    else if (gain > 0) { verdict = 'better'; next = cands[bi]; }
+    else { verdict = 'worse'; next = { ...cur, [k]: 0 }; }
+    social[k] = { use: next[k], verdict, gain: Math.exp(gain / nT), n: counts[k] };
+    curLL = evalP(next);
+    cur = next;
+  }
+  return {
+    params: cur, fitted: true, n: P.length, days: dayKeys.length, tested: nT, evals: cache.size,
+    score: curLL / nT, scoreNoTime: bestNoTime / nT,
+    gainTime: Math.exp((best.ll - bestNoTime) / nT),
+    gainSocial: Math.exp((curLL - best.ll) / nT),
     social,
   };
 }
