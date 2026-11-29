@@ -15,6 +15,8 @@
   Uber「アプリ手配料」(2026年9月28日〜 / 訂正版 9月29日) の精算手順ナビ。
   支払い方法・メーター金額・Uber端末の表示金額を入れると、
   メーター操作・領収書・日報・給与回収までの手順を表示する。
+  お客様の前で開いても差し支えないよう、画面は「お客様対応」（操作手順のみ）と
+  「降車後」（領収書の訂正・日報・給与）の2つに分け、降車後はタップするまで表示しない。
   ルール（手配料 F=100円、割引額 D = メーター + F − Uber表示額）
     現金  D=0         : 表示額を受取、日報「現金収入」にメーター金額、給与で F 回収
     現金  0<D≦F       : 表示額を受取、日報「現金収入」にメーター金額、給与で（表示額−メーター）回収
@@ -27,110 +29,105 @@
   :root{
     --bg:#000;--surface:#1C1C1E;--surface2:#2C2C2E;--border:#3A3A3C;
     --text:#F2F2F7;--muted:#98989F;--primary:#0A84FF;--success:#30D158;
-    --warn:#FF9F0A;--danger:#FF453A;--cash:#30D158;--credit:#BF5AF2;
+    --warn:#FF9F0A;--danger:#FF453A;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--text)}
-  body{font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.5;
-       padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 32px)}
+  body{font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.45;
+       padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 24px)}
   main{max-width:560px;margin:0 auto}
-  h1{font-size:22px;margin:4px 0 2px;font-weight:800;letter-spacing:.02em}
-  .sub{color:var(--muted);font-size:12px;margin:0 0 16px}
-  .card{background:var(--surface);border-radius:18px;padding:16px;margin-bottom:12px}
-  .label{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:8px;display:block}
-  .seg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;background:var(--surface2);padding:4px;border-radius:14px}
+  header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  h1{font-size:17px;margin:0;font-weight:800;flex:1}
+  .clear{border:0;background:var(--surface2);color:var(--text);font:inherit;font-size:13px;font-weight:700;
+         padding:7px 12px;border-radius:999px;cursor:pointer}
+  .card{background:var(--surface);border-radius:16px;padding:10px;margin-bottom:8px}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface2);padding:3px;border-radius:12px}
   .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:15px;
-              padding:12px 4px;border-radius:11px;cursor:pointer;line-height:1.2}
-  .seg button small{display:block;font-size:10px;font-weight:500;opacity:.8}
-  .seg button.on{color:#fff}
-  .seg button.on[data-m=cash]{background:#1f8f3f}
-  .seg button.on[data-m=credit]{background:#8e3fc0}
-  .inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-  .field{background:var(--surface2);border-radius:14px;padding:10px 12px;border:2px solid transparent}
+              padding:8px 4px;border-radius:9px;cursor:pointer}
+  .seg button.on{color:#fff;background:#48484A}
+  .inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .field{display:block;background:var(--surface2);border-radius:12px;padding:6px 10px;border:2px solid transparent}
   .field:focus-within{border-color:var(--primary)}
-  .field span{font-size:12px;color:var(--muted);font-weight:600}
+  .field span{font-size:11px;color:var(--muted);font-weight:600}
   .field .row{display:flex;align-items:baseline;gap:4px}
   .field input{width:100%;background:transparent;border:0;outline:0;color:var(--text);
-               font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right;padding:0}
-  .field .yen{font-size:15px;color:var(--muted);font-weight:700}
-  .hint{font-size:12px;color:var(--muted);margin-top:8px}
-  .case{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-  .badge{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;color:#fff;white-space:nowrap}
-  .case h2{font-size:17px;margin:0;font-weight:800}
-  .calc{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
-  .calc div{background:var(--surface2);border-radius:12px;padding:8px;text-align:center}
-  .calc b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
-  .calc span{font-size:11px;color:var(--muted)}
+               font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right;padding:0}
+  .field .yen{font-size:13px;color:var(--muted);font-weight:700}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .head h2{font-size:15px;margin:0;font-weight:800}
+  .disc{font-size:13px;color:var(--muted);white-space:nowrap}
+  .disc b{color:var(--text);font-size:15px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface2);padding:3px;border-radius:10px;margin-bottom:4px}
+  .tabs button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:13px;
+               padding:6px 4px;border-radius:8px;cursor:pointer}
+  .tabs button.on{background:#48484A;color:#fff}
   ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
-  ol.steps li{counter-increment:s;display:flex;gap:12px;padding:12px 10px;border-radius:12px;cursor:pointer;
-              border-bottom:1px solid var(--surface2);font-size:16px;user-select:none}
+  ol.steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;padding:7px 4px;cursor:pointer;
+              border-bottom:1px solid var(--surface2);font-size:15px;user-select:none}
   ol.steps li:last-child{border-bottom:0}
-  ol.steps li::before{content:counter(s);flex:0 0 28px;height:28px;border-radius:50%;background:var(--surface2);
-                      display:grid;place-items:center;font-weight:800;font-size:14px;color:var(--text)}
+  ol.steps li::before{content:counter(s);flex:0 0 24px;height:24px;border-radius:50%;background:var(--surface2);
+                      display:grid;place-items:center;font-weight:800;font-size:13px;margin-top:1px}
   ol.steps li.done{opacity:.4}
   ol.steps li.done::before{content:"✓";background:var(--success);color:#000}
-  ol.steps li .note{display:block;font-size:12px;color:var(--danger);font-weight:700;margin-top:2px}
-  .key{display:inline-block;background:#3a3a3c;border:1px solid #545458;border-radius:7px;padding:0 7px;
-       font-weight:800;font-size:14px;margin:0 1px}
+  ol.steps li .note{font-size:12px;color:var(--warn);font-weight:700}
+  .key{display:inline-block;background:#3a3a3c;border:1px solid #545458;border-radius:6px;padding:0 6px;
+       font-weight:800;font-size:13px;line-height:1.5}
   .amt{font-weight:800;color:var(--warn);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .summary{display:grid;gap:8px}
+  .summary{display:grid;gap:6px;margin-top:8px}
   .sumrow{display:flex;justify-content:space-between;align-items:center;background:var(--surface2);
-          border-radius:12px;padding:10px 14px;font-size:15px}
-  .sumrow b{font-size:20px;font-variant-numeric:tabular-nums}
+          border-radius:10px;padding:7px 12px;font-size:14px}
+  .sumrow b{font-size:17px;font-variant-numeric:tabular-nums}
   .sumrow.zero{opacity:.45}
-  .alert{border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:12px;font-weight:600}
+  .alert{border-radius:12px;padding:8px 12px;font-size:13px;margin-bottom:8px;font-weight:600}
   .alert.warn{background:rgba(255,159,10,.15);color:var(--warn);border:1px solid rgba(255,159,10,.4)}
   .alert.err{background:rgba(255,69,58,.15);color:var(--danger);border:1px solid rgba(255,69,58,.4)}
-  .alert.info{background:rgba(10,132,255,.12);color:#64B5FF;border:1px solid rgba(10,132,255,.35)}
-  .reset{width:100%;border:0;background:var(--surface2);color:var(--text);padding:12px;border-radius:12px;
-         font:inherit;font-weight:700;margin-top:10px;cursor:pointer}
-  details{background:var(--surface);border-radius:18px;padding:14px 16px;margin-bottom:12px}
-  summary{font-weight:700;cursor:pointer;font-size:15px}
-  details ul{margin:10px 0 0;padding-left:20px;font-size:14px;color:var(--text)}
-  details li{margin:4px 0}
-  .flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font-size:14px}
+  .muted{color:var(--muted);font-size:13px;margin:6px 4px 0}
+  details{background:var(--surface);border-radius:16px;padding:10px 14px;margin-bottom:8px}
+  summary{font-weight:700;cursor:pointer;font-size:14px}
+  details ul{margin:8px 0 0;padding-left:20px;font-size:13px}
+  details li{margin:3px 0}
+  .flow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:8px;font-size:13px}
   .flow .arrow{color:var(--muted)}
-  .empty{color:var(--muted);text-align:center;padding:24px 8px;font-size:14px}
+  .empty{color:var(--muted);text-align:center;padding:16px 8px;font-size:14px}
   .hidden{display:none!important}
-  footer{color:var(--muted);font-size:11px;text-align:center;margin-top:16px}
+  footer{color:var(--muted);font-size:11px;text-align:center;margin-top:12px}
 </style>
 </head>
 <body>
 <main>
-  <h1>Uber精算ナビ</h1>
-  <p class="sub">アプリ手配料 100円（2026年9月28日〜・訂正版 9月29日）の処理手順</p>
+  <header>
+    <h1>Uber精算ナビ</h1>
+    <button class="clear" id="clear">クリア</button>
+  </header>
 
   <section class="card">
-    <span class="label">お支払い方法</span>
     <div class="seg" id="method">
-      <button data-m="cash">現金<small>車内で受取</small></button>
-      <button data-m="credit">クレジット<small>後席タブレット</small></button>
+      <button data-m="cash">現金</button>
+      <button data-m="credit">クレジット</button>
     </div>
-
     <div class="inputs">
-      <label class="field" id="f-meter">
-        <span>メーター金額</span>
+      <label class="field">
+        <span>メーター</span>
         <div class="row"><input id="meter" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"><span class="yen">円</span></div>
       </label>
-      <label class="field" id="f-uber">
-        <span>Uber端末の表示金額</span>
+      <label class="field">
+        <span>Uber表示</span>
         <div class="row"><input id="uber" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"><span class="yen">円</span></div>
       </label>
     </div>
-    <p class="hint" id="hint">Uber端末にメーター金額を入力すると表示される金額を、右に入れてください。割引額は自動で計算します。</p>
   </section>
 
   <section id="result"></section>
 
   <details>
-    <summary>メーター操作メモ（置換・立替）</summary>
-    <div class="flow"><b>置換のやり方：</b>
+    <summary>メーター操作メモ</summary>
+    <div class="flow"><b>置換：</b>
       <span class="key">実車</span><span class="arrow">→</span><span class="key">支払</span><span class="arrow">→</span><span class="key">1/2</span><span class="arrow">→</span><span class="key">置換</span><span class="arrow">→</span>金額入力<span class="arrow">→</span><span class="key">確定</span><span class="arrow">→</span><span class="key">空車</span>
     </div>
-    <div class="flow"><b>立替（高速料金など）：</b>
+    <div class="flow"><b>高速料金：</b>
       <span class="key">1/2</span><span class="arrow">→</span>金額入力<span class="arrow">→</span><span class="key">立替</span><span class="arrow">→</span><span class="key">高速</span>
     </div>
-    <div class="flow"><b>手配料の立替：</b>
+    <div class="flow"><b>手配料：</b>
       <span class="key">1/2</span><span class="arrow">→</span><span class="key">立替</span><span class="arrow">→</span>金額入力・確定<span class="arrow">→</span><span class="key">その他</span>
     </div>
   </details>
@@ -140,14 +137,15 @@
     <ul>
       <li>アプリ手配料 100円は<b>納金しない</b>。給与支給時に差し引き。</li>
       <li>メーターとUber端末は連動していないため、入力すると表示金額が変わる（例：1,000円 → 1,100円）。</li>
-      <li>割引がアプリ手配料を上回る（表示額がメーターより安い）場合、手配料は相殺され、給与からは回収しない。</li>
-      <li>クレジットで表示額がメーターを下回る場合は、一旦全額決済し、差額を現金で返却。</li>
+      <li>割引額 ＝ メーター ＋ 100円 − Uber表示額（自動計算）。</li>
+      <li>割引がアプリ手配料を上回る場合、手配料は相殺され、給与からは回収しない。</li>
+      <li>クレジットで表示額がメーター以下の場合は、一旦全額決済し、差額を現金で返却。</li>
       <li>訂正した領収書は納金時に提出。</li>
       <li>※処理方法は今後変更になる可能性があります。</li>
     </ul>
   </details>
 
-  <footer>会社配布資料（訂正版 9月29日）をもとに作成。最新の指示がある場合はそちらを優先してください。</footer>
+  <footer>アプリ手配料（2026年9月28日〜・訂正版 9月29日）の会社配布資料をもとに作成。最新の指示がある場合はそちらを優先してください。</footer>
 </main>
 
 <script>
@@ -163,6 +161,7 @@
   };
 
   let method = store.get('uberpay.method') === 'credit' ? 'credit' : 'cash';
+  let tab = 'now';   // now = お客様対応 / after = 降車後
   const meterEl = $('meter'), uberEl = $('uber');
 
   const num = el => {
@@ -174,137 +173,114 @@
   function setMethod(m){
     method = m; store.set('uberpay.method', m);
     document.querySelectorAll('#method button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    tab = 'now';
     render();
   }
 
-  // 手順と日報を組み立てる
+  // 手順を組み立てる。now = お客様の前で行う操作、after = 降車後の事務処理
   function plan(M, U){
     const D = M + FEE - U;           // 割引額
-    const s = [], rep = {}, alerts = [];
-    let title, badge, color, salary = 0;
-    const input = `Uber端末に ${A(M)} と入力。画面上で ${A(U)} と表示されるのを確認。`;
+    const now = [], after = [], rep = {}, alerts = [];
+    let title, salary = null;
+    const input = `Uber端末に ${A(M)} と入力 → ${A(U)} と表示`;
+    const receipt = n => `領収書の金額を二重線で訂正し、${A(n)} と記入 <span class="note">納金時に提出</span>`;
 
     if (D < 0){
-      alerts.push(['err', `Uber表示額（${yen(U)}）がメーター＋手配料（${yen(M + FEE)}）より高くなっています。入力を確認してください。`]);
+      alerts.push(['err', `Uber表示（${yen(U)}）がメーター＋100円（${yen(M + FEE)}）より高くなっています。入力を確認してください。`]);
       return { error: true, alerts };
     }
 
     if (method === 'cash'){
-      color = 'var(--cash)';
       if (D <= FEE){
-        // ケース2（割引なし）/ ケース3（割引が手配料以下）
         salary = U - M;
-        badge = D === 0 ? 'ケース2' : 'ケース3';
-        title = D === 0 ? '現金・割引なし' : '現金・割引が手配料以下';
-        s.push(input);
-        s.push(`表示された ${A(U)} をお客様より受け取る。`);
-        s.push(`${K('空車')} を押す。<span class="note">※領収書の発行・訂正は不要</span>`);
-        s.push(`日報の「現金収入」に <b>メーター金額</b> の ${A(M)} を計上。<span class="note">※アプリ手配料は含めない</span>`);
+        title = D === 0 ? '現金・割引なし' : '現金・割引あり';
+        now.push(input);
+        now.push(`${A(U)} を受け取る`);
+        now.push(`${K('空車')} を押す（領収書の訂正なし）`);
         rep['現金収入'] = M;
-        if (D === FEE) alerts.push(['warn', '割引額が手配料とちょうど同じケースは資料に例がありません（相殺で給与回収0円として計算）。念のため事務所に確認してください。']);
+        if (D === FEE) alerts.push(['warn', '割引がちょうど100円の例は資料にありません。念のため事務所に確認してください。']);
       } else {
-        // ケース4（割引が手配料を上回る）
-        badge = 'ケース4'; title = '現金・割引が手配料より多い';
+        title = '現金・割引あり（表示がメーター以下）';
         const diff = M - U;
-        s.push(input);
-        s.push(`表示された ${A(U)} をお客様より受け取る。`);
-        s.push(`メーターの ${K('発行')} を押し、領収書を出す。`);
-        s.push(`${K('空車')} を押す。`);
-        s.push(`発行した領収書の金額を二重線で訂正し、${A(diff)} と記入する。<span class="note">※納金時に提出</span>`);
-        s.push(`日報の「現金収入」に ${A(U)} を計上。`);
-        s.push(`日報の「Uber」に ${A(diff)} を計上。`);
+        now.push(input);
+        now.push(`${A(U)} を受け取る`);
+        now.push(`メーターの ${K('発行')} で領収書を出す`);
+        now.push(`${K('空車')} を押す`);
+        after.push(receipt(diff));
         rep['現金収入'] = U; rep['Uber'] = diff;
-        alerts.push(['info', '割引がアプリ手配料を上回るため手配料は相殺され、給与からは回収しません。']);
+        salary = 0;
       }
-      return { title, badge, color, steps: s, rep, salary, alerts, D };
-    }
-
-    // クレジット（後席タブレット）
-    color = 'var(--credit)';
-    if (D === 0){
-      badge = 'ケース2'; title = 'クレジット・割引なし';
-      s.push(input);
-      s.push(`メーターの ${K('1/2')} を押す。`);
-      s.push(`${K('立替')} を選択。`);
-      s.push(`「${FEE}」を入力し確定 → ${K('その他')} を押す。`);
-      s.push(`メーターが ${A(M + FEE)} に変わったのを確認。`);
-      s.push(`後席タブレットでクレジット決済。`);
-      s.push(`日報の「クレジット」に ${A(M + FEE)} を計上。`);
+    } else if (D === 0){
+      title = 'クレジット・割引なし';
+      now.push(input);
+      now.push(`${K('1/2')} → ${K('立替')} →「${FEE}」入力・確定 → ${K('その他')}`);
+      now.push(`メーターが ${A(M + FEE)} になったのを確認`);
+      now.push(`後席タブレットでクレジット決済`);
       rep['クレジット'] = M + FEE;
     } else if (D < FEE){
-      badge = 'ケース3'; title = 'クレジット・割引が手配料未満';
-      const tate = U - M;
-      s.push(input);
-      s.push(`メーターの ${K('発行')} を押し、領収書を出す。`);
-      s.push(`メーターの ${K('1/2')} を押す。`);
-      s.push(`${K('立替')} を選択。`);
-      s.push(`「${tate}」を入力し確定 → ${K('その他')} を押す。`);
-      s.push(`メーターが ${A(U)} に変わったのを確認。`);
-      s.push(`後席タブレットでクレジット決済。`);
-      s.push(`発行した領収書の金額を二重線で消し、割引いた ${A(D)} を記入。<span class="note">※納金時に提出</span>`);
-      s.push(`日報の「クレジット」に ${A(U)} を計上。`);
+      title = 'クレジット・割引あり';
+      now.push(input);
+      now.push(`メーターの ${K('発行')} で領収書を出す`);
+      now.push(`${K('1/2')} → ${K('立替')} →「${U - M}」入力・確定 → ${K('その他')}`);
+      now.push(`メーターが ${A(U)} になったのを確認`);
+      now.push(`後席タブレットでクレジット決済`);
+      after.push(receipt(D));
       rep['クレジット'] = U;
     } else {
-      badge = 'ケース4'; title = 'クレジット・表示額がメーター以下';
-      alerts.push(['info', `メーター金額を下回るため、一旦 ${yen(M + FEE)} を全額決済し、差額 ${yen(D)} を現金で返却します。`]);
-      s.push(input);
-      s.push(`メーターの ${K('発行')} を押し、領収書を出す。`);
-      s.push(`メーターの ${K('1/2')} を押す。`);
-      s.push(`${K('立替')} を選択。`);
-      s.push(`「${FEE}」を入力し確定 → ${K('その他')} を押す。`);
-      s.push(`メーターが ${A(M + FEE)} に変わったのを確認。`);
-      s.push(`後席タブレットでクレジット決済。`);
-      s.push(`車内で割引された ${A(D)} を現金でお客様へ渡す。`);
-      s.push(`発行した領収書の金額を二重線で消し、割引いた ${A(D)} を記入。<span class="note">※納金時に提出</span>`);
-      s.push(`日報の「クレジット」に ${A(M + FEE)} を計上。`);
+      title = 'クレジット・割引あり（表示がメーター以下）';
+      now.push(input);
+      now.push(`メーターの ${K('発行')} で領収書を出す`);
+      now.push(`${K('1/2')} → ${K('立替')} →「${FEE}」入力・確定 → ${K('その他')}`);
+      now.push(`メーターが ${A(M + FEE)} になったのを確認`);
+      now.push(`後席タブレットでクレジット決済`);
+      now.push(`割引分 ${A(D)} を現金でお返しする`);
+      after.push(receipt(D));
       rep['クレジット'] = M + FEE;
-      if (D === FEE) alerts.push(['warn', '割引額が手配料とちょうど同じケースは資料に例がありません（ケース4と同じ処理で表示）。念のため事務所に確認してください。']);
+      if (D === FEE) alerts.push(['warn', '割引がちょうど100円の例は資料にありません。念のため事務所に確認してください。']);
     }
-    return { title, badge, color, steps: s, rep, salary: null, alerts, D };
+    return { title, now, after, rep, salary, alerts, D };
   }
 
   function render(){
     const M = num(meterEl), U = num(uberEl);
     const out = $('result');
     if (!M || U === null){
-      out.innerHTML = `<div class="card empty">${!M ? 'メーター金額を入力してください' : 'Uber端末の表示金額を入力してください'}</div>`;
+      out.innerHTML = `<div class="card empty">${!M ? 'メーター金額を入力' : 'Uber端末の表示金額を入力'}</div>`;
       return;
     }
     const p = plan(M, U);
     const alerts = p.alerts.map(([t, m]) => `<div class="alert ${t}">${m}</div>`).join('');
     if (p.error){ out.innerHTML = alerts; return; }
 
-    const calc = p.D === null ? '' : `
-      <div class="calc">
-        <div><b>${yen(M)}</b><span>メーター</span></div>
-        <div><b>+${FEE}円</b><span>手配料</span></div>
-        <div><b>${p.D ? '−' + yen(p.D) : 'なし'}</b><span>割引</span></div>
-      </div>`;
-
-    const repRows = ['現金収入', 'Uber', 'クレジット']
-      .filter(k => k in p.rep)
-      .map(k => `<div class="sumrow"><span>日報「${k}」</span><b>${yen(p.rep[k])}</b></div>`).join('');
-    const salRow = p.salary === null ? '' :
-      `<div class="sumrow ${p.salary ? '' : 'zero'}"><span>給与からの回収</span><b>${p.salary ? yen(p.salary) : 'なし'}</b></div>`;
+    const list = arr => `<ol class="steps">${arr.map(t => `<li><div>${t}</div></li>`).join('')}</ol>`;
+    let body;
+    if (tab === 'now'){
+      body = list(p.now);
+    } else {
+      const rows = ['現金収入', 'Uber', 'クレジット'].filter(k => k in p.rep)
+        .map(k => `<div class="sumrow"><span>日報「${k}」</span><b>${yen(p.rep[k])}</b></div>`).join('');
+      const sal = p.salary === null ? '' :
+        `<div class="sumrow ${p.salary ? '' : 'zero'}"><span>給与からの回収</span><b>${p.salary ? yen(p.salary) : 'なし'}</b></div>`;
+      body = (p.after.length ? list(p.after) : "") + `<div class="summary">${rows}${sal}</div>`;
+    }
 
     out.innerHTML = `
       ${alerts}
       <div class="card">
-        <div class="case"><span class="badge" style="background:${p.color}">${p.badge}</span><h2>${p.title}</h2></div>
-        ${calc}
-        <ol class="steps">${p.steps.map(t => `<li><div>${t}</div></li>`).join('')}</ol>
-        <button class="reset" id="clear">次のお客様（入力をクリア）</button>
-      </div>
-      <div class="card">
-        <span class="label">日報・給与</span>
-        <div class="summary">${repRows}${salRow}</div>
+        <div class="head"><h2>${p.title}</h2><span class="disc">割引 <b>${p.D ? yen(p.D) : 'なし'}</b></span></div>
+        <div class="tabs">
+          <button data-t="now" class="${tab === 'now' ? 'on' : ''}">お客様対応</button>
+          <button data-t="after" class="${tab === 'after' ? 'on' : ''}">降車後（日報）</button>
+        </div>
+        ${body}
       </div>`;
     out.querySelectorAll('ol.steps li').forEach(li => li.addEventListener('click', () => li.classList.toggle('done')));
-    $('clear').addEventListener('click', () => { meterEl.value = ''; uberEl.value = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); meterEl.focus(); });
+    out.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; render(); }));
   }
 
   document.querySelectorAll('#method button').forEach(b => b.addEventListener('click', () => setMethod(b.dataset.m)));
-  [meterEl, uberEl].forEach(el => el.addEventListener('input', render));
+  [meterEl, uberEl].forEach(el => el.addEventListener('input', () => { tab = 'now'; render(); }));
+  $('clear').addEventListener('click', () => { meterEl.value = ''; uberEl.value = ''; tab = 'now'; render(); window.scrollTo({ top: 0 }); meterEl.focus(); });
   setMethod(method);
 })();
 </script>
