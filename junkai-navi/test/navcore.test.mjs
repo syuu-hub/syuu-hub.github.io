@@ -261,6 +261,35 @@ console.log(`ツアー：作成 ${tourSizes.length} 回・平均 ${(tourSizes.re
   assert(n.pickBest([farN, direct], true) === direct, '大きな遠回りになるなら、需要の多い道でも通らない');
 }
 
+// ===== 外れて計算し直す時、急な右左折にしない =====
+{
+  const o = [135.19, 34.69];
+  const dv = new DemandEngine();
+  for (let k = 0; k < 3; k++) { const p = destination(o, 90, 2500); dv.spots.push({ id: 'e' + k, name: '東', lng: p[0], lat: p[1], cat: 'custom' }); }
+  for (let k = 0; k < 3; k++) { const p = destination(o, 0, 2500); dv.spots.push({ id: 'n' + k, name: '北', lng: p[0], lat: p[1], cat: 'custom' }); }
+  dv.update(new Date(clock), 1);
+  // 計算し直しの時だけ：最初の右左折が出発点から40mの案と350mの案を返す（どちらも同じ行き先）
+  let rerouteFrom = null, mode = 'normal', firstTurns = [40, 350];
+  const mkLine = (from, brg, len, turnAt) => { const coords = [from]; for (let i = 1; i <= len / 25; i++) coords.push(destination(from, brg, i * 25)); const cum = cumulative(coords); return { coords, cum, length: cum[cum.length - 1], time: len / 10, maneuvers: [{ at: turnAt, action: true, right: true, kind: 'right', ja: '右折', type: 10, street: '' }] }; };
+  const router = { calls: 0, async route(from, to) { this.calls++; if (mode === 'reroute') { rerouteFrom = from; return firstTurns.map((t) => mkLine(from.point, from.heading ?? 0, 1500, t)); } return fakeRouter.route(from, to); } };
+  const nd = new EndlessNavigator({ router, demand: dv, now, settings: { tourMax: 1 }, emit: () => {} });
+  nd.update({ point: o, speed: 0, heading: 90, t: clock });
+  for (let i = 0; i < 30 && !nd.route; i++) await sleep();
+  let p = o;
+  for (let k = 0; k < 20; k++) { clock += 1000; p = pointAt(nd.route, Math.min(nd.along + 10, nd.route.length)).point; nd.update({ point: p, speed: 10, heading: 90, accuracy: 5, t: clock }); await sleep(); }
+  // 北の道へ曲がって外れる（時速36km）
+  mode = 'reroute';
+  const turnAt = p;
+  for (let k = 1; k <= 8 && !rerouteFrom; k++) { clock += 1000; nd.update({ point: destination(turnAt, 0, 10 * k), speed: 10, heading: 0, accuracy: 5, t: clock }); await sleep(); await sleep(); }
+  for (let i = 0; i < 30 && nd.planning; i++) await sleep();
+  ok(rerouteFrom && haversine(rerouteFrom.point, nd.pos) > 50, `答えが届くころにいる所（約8秒先、${rerouteFrom ? Math.round(haversine(rerouteFrom.point, nd.pos)) : '-'}m先）から計算する`);
+  const ft = nd.route.maneuvers.find((m) => m.action);
+  ok(ft && ft.at - nd.along >= 150, `最初の右左折は今いる所から ${ft ? Math.round(ft.at - nd.along) : '-'}m 先（150m以上。40m先で曲がる案は使わない）`);
+  ok(nd.onRoute && haversine(nd.route.coords[0], nd.pos) < 30, '新しいルートは今いる所から始まる（前につないだ区間）');
+  mode = 'normal';
+}
+function ok(c, m) { assert(c, m); if (c) console.log('OK:', m); }
+
 // ===== 実際の走行で起きること =====
 {
   const o = [135.19, 34.69];

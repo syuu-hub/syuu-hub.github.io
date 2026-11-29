@@ -1,48 +1,11 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=51';
-import { profFactor } from './profile.js?v=51';
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=51';
-import { activeVenues, VENUES } from './events.js?v=51';
-import { DEFAULT_PARAMS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend } from './model.js?v=51';
-
-// 時間帯プロファイル（0〜23時、0〜1）
-const P = {
-  station: [1.0, 0.7, 0.2, 0.1, 0.1, 0.2, 0.5, 0.9, 1.0, 0.7, 0.5, 0.5, 0.6, 0.5, 0.5, 0.6, 0.7, 0.9, 1.0, 0.9, 0.8, 0.8, 0.9, 1.0],
-  hotel: [0.3, 0.2, 0.1, 0.1, 0.2, 0.5, 0.9, 1.0, 0.9, 0.7, 0.5, 0.4, 0.4, 0.4, 0.5, 0.6, 0.6, 0.6, 0.6, 0.5, 0.5, 0.6, 0.6, 0.5],
-  hospital: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.2, 0.4, 0.8, 1.0, 1.0, 0.9, 0.8, 0.8, 0.9, 0.9, 0.7, 0.5, 0.3, 0.2, 0.2, 0.1, 0.1, 0.1],
-  nightlife: [1.0, 0.9, 0.7, 0.5, 0.4, 0.3, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.1, 0.2, 0.3, 0.5, 0.6, 0.8, 0.9, 1.0],
-  shopping: [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.1, 0.2, 0.5, 0.6, 0.6, 0.6, 0.6, 0.7, 0.8, 0.9, 0.9, 0.8, 0.6, 0.3, 0.1, 0.05],
-};
-const BASE = { station: 1.0, hotel: 0.5, hospital: 0.6, nightlife: 0.12, shopping: 0.6, custom: 1.0 };
-export const CAT_JA = { station: '駅', hotel: 'ホテル', hospital: '病院', nightlife: '繁華街', shopping: '商業施設', custom: '登録地点' };
-
-function timeFactor(cat, date, spot = null) {
-  const h = date.getHours();
-  const dow = date.getDay(); // 0=日
-  const weekend = isOffDay(date); // 祝日・年末年始も休日の傾向
-  let f = (P[cat] || P.station)[h];
-  if (cat === 'hospital' && weekend) f *= 0.3;
-  // 繁華街：次の日が休みの夜（金曜・土曜・祝日の前の夜）は高く。給料日のあと・忘年会・新年会の夜も（社会の暦。js/calendar.js）
-  if (cat === 'nightlife' && isNight(date)) {
-    const s = serviceDay(date);
-    if (isOffDay(new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1))) f *= 1.3;
-    const c = socialCalendar(date);
-    if (c) f *= c.mult;
-  }
-  if (cat === 'station' && weekend && (h === 7 || h === 8)) f *= 0.6; // 休日は朝ラッシュなし
-  // 登録地点：営業ログの乗車時刻・曜日、または自分で指定した時間帯・曜日（指定がなければ一日中同じ）
-  if (cat === 'custom') f = spot && spot.prof ? profFactor(spot.prof, date) : 1;
-  return f;
-}
-
-function weatherFactor(cat, weather) {
-  if (!weather || weather === 'clear') return 1;
-  const heavy = weather === 'heavy';
-  if (cat === 'station') return heavy ? 2.0 : 1.6;
-  return heavy ? 1.7 : 1.4;
-}
-
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=52';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=52';
+export { CAT_JA };
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=52';
+import { activeVenues, VENUES } from './events.js?v=52';
+import { DEFAULT_PARAMS, POI_HS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=52';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -137,6 +100,7 @@ export class DemandEngine {
     this.spots = []; // {id,name,lng,lat,cat}
     this.csvRides = []; // タクシーアナライザの乗車実績 {lng,lat,t,name,fare}
     this.model = null; // 営業ログの交差検証で選んだ需要モデルの設定（js/model.js の fitModel）
+    this.poiSpots = []; // 営業ログの需要に混ぜる、街の地点（駅・ホテル・病院・繁華街・商業施設・登録地点）
     this.eventRides = []; // 営業ログで降車地がイベント会場だった乗車（乗り場からの乗車は除く）{lng,lat,name,venue}
     this.eventFeed = []; // イベント情報（taxi-analyzer/events.json の events）
     this.activeEvents = {}; // 今イベントの前の需要がある会場 { key: { w, events } }
@@ -168,10 +132,7 @@ export class DemandEngine {
       return a;
     };
     for (const s of this.spots) {
-      let v = (BASE[s.cat] || 0.3) * timeFactor(s.cat, now, s) * weatherFactor(s.cat, this.weather);
-      if (s.cat === 'station' && this.railDisruption) v *= 1.8;
-      // タクシーアナライザから取り込んだ地点は、乗車が多いほど重く（1回=1倍、4回=1.5倍、上限3倍）
-      if (s.rides > 1) v *= Math.min(3, 0.5 + 0.5 * Math.sqrt(s.rides));
+      const v = poiWeight(s, now, this.weather, this.railDisruption);
       const a = s.name ? add([s.lng, s.lat], v, s.name, BASE[s.cat] || 0.3, 'spot') : add([s.lng, s.lat], v, s.cat === 'nightlife' ? '繁華街' : CAT_JA[s.cat], 0.01, 'spot');
       const cats = a.why.cats || (a.why.cats = {});
       cats[s.cat] = (cats[s.cat] || 0) + 1;
@@ -212,6 +173,30 @@ export class DemandEngine {
       const meanFare = fares.length ? fares.reduce((x, y) => x + y, 0) / fares.length : 0;
       this.meanFare = meanFare; // 運賃の平均（円）。候補のエリアの画面で、期待収入を円で見せる
       const hs = prm.hs, lim = (4 * hs) ** 2;
+      // 街の成り立ち（駅・ホテル・病院・繁華街・商業施設・登録地点）を混ぜる：密度 = (1 − λ) × 乗車 ＋ λ × 街の成り立ち（混合モデル。λ は交差検証で選ぶ）
+      const lam = this.poiSpots.length ? prm.lam ?? DEFAULT_PARAMS.lam : 0;
+      const W = w.reduce((x, y) => x + y, 0) || 1, scale = W * 2 * Math.PI * hs * hs; // 乗車の件数の目盛りにそろえる
+      const SXY = lam ? this.poiCache(origin) : null;
+      let Vtot = 0;
+      const vS = SXY ? SXY.map((q) => { const v = poiWeight(q.s, now, this.weather, this.railDisruption); Vtot += v; return v; }) : null;
+      const hp = POI_HS, limP = (4 * hp) ** 2;
+      const poiAt = (cx, cy) => {
+        if (!SXY || !Vtot) return 0;
+        let v = 0;
+        SXY.grid.near(cx, cy, (i) => { const dx = cx - SXY[i].x, dy = cy - SXY[i].y, d2 = dx * dx + dy * dy; if (d2 < limP) v += vS[i] * Math.exp(-d2 / (2 * hp * hp)); });
+        return v / (Vtot * 2 * Math.PI * hp * hp);
+      };
+      // 候補の場所：乗車のあったマス（重心）と、街の地点のあるマス（重み付きの重心）
+      if (SXY) SXY.forEach((q, i) => {
+        if (!vS[i]) return;
+        const k = cellKey([q.s.lng, q.s.lat]);
+        let c = cells.get(k);
+        if (!c) { c = { x: 0, y: 0, sw: 0, name: null, nameW: -1, n: 0, night: 0, street: 0, poiOnly: true, cats: {} }; cells.set(k, c); }
+        if (c.poiOnly) { c.x += q.x * vS[i]; c.y += q.y * vS[i]; c.sw += vS[i]; }
+        (c.cats || (c.cats = {}))[q.s.cat] = (c.cats[q.s.cat] || 0) + 1;
+        const nm = q.s.name || (q.s.cat === 'nightlife' ? '繁華街' : CAT_JA[q.s.cat]);
+        if (c.poiOnly && vS[i] > c.nameW) { c.name = nm; c.nameW = vS[i]; }
+      });
       for (const [k, c] of cells) {
         const cx = c.x / c.sw, cy = c.y / c.sw;
         let dens = 0, fw = 0, fs = 0, flat = 0, near = 0;
@@ -223,12 +208,17 @@ export class DemandEngine {
           if (d2 <= hs * hs * 4) near++;
           if (P[j].fare > 0) { fw += kw; fs += kw * P[j].fare; }
         }
+        const rideD = (1 - lam) * dens, poiD = lam ? lam * poiAt(cx, cy) * scale : 0;
+        if (rideD + poiD <= 1e-9) continue;
         const center = [origin[0] + cx / (111320 * Math.cos((origin[1] * Math.PI) / 180)), origin[1] + cy / 110540];
-        const ra = add(center, dens, c.name || '乗車実績', c.name ? 0.5 + dens : 0.005, 'ride');
-        ra.why.rides = { n: c.n, street: c.street / c.n, near, hs, timeX: flat > 0 ? dens / flat : 1, night: c.night / c.n, cal: calOn && nw.cal ? calWeight(c.night / c.n, nw.cal, 1) : 1 };
+        const ra = add(center, rideD + poiD, c.name || '乗車実績', c.name ? 0.5 + rideD + poiD : 0.005, 'ride');
+        if (poiD > 0) { ra.why.src.ride -= poiD; ra.why.src.spot = (ra.why.src.spot || 0) + poiD; } // 内訳：乗車と街の成り立ち
+        if (c.n) ra.why.rides = { n: c.n, street: c.street / c.n, near, hs, timeX: flat > 0 ? dens / flat : 1, night: c.night / c.n, cal: calOn && nw.cal ? calWeight(c.night / c.n, nw.cal, 1) : 1 };
+        if (c.cats) ra.why.cats = { ...(ra.why.cats || {}), ...c.cats };
         // 期待運賃：件数が少ない所は全体の平均に寄せる（乗車2件分）
         if (meanFare > 0) ra.fare = (fs + 2 * meanFare) / (fw + 2) / meanFare;
       }
+      this.lam = lam;
     }
 
     // イベントの前：会場へ向かうお客様を、営業ログで実際に会場まで乗せた乗車の乗車地（よく乗せた場所）で見込む
@@ -270,6 +260,16 @@ export class DemandEngine {
     }
     this.areas = next;
     return next;
+  }
+
+  // 街の地点の平面の座標と格子（地点が変わった時だけ作り直す）
+  poiCache(origin) {
+    const c = this._pc;
+    if (c && c.spots === this.poiSpots && c.o === origin) return c.xy;
+    const xy = spotsToXY(this.poiSpots, origin);
+    xy.grid = new SpatialGrid(xy, 4 * POI_HS);
+    this._pc = { spots: this.poiSpots, o: origin, xy };
+    return xy;
   }
 
   // 乗車実績の計算用の値（乗車が変わった時・場所の幅が変わった時だけ計算し直す）

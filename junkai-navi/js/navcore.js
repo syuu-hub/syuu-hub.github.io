@@ -5,8 +5,8 @@
 // ・需要の小さな変化では切り替えない（ヒステリシス＋最小間隔）
 // ・候補のエリアが複数あるときは、近くの需要エリアをつないで「通り抜ける」ルートにする（巡回ツアー）
 // ・ゴールは作らない：ルートの先が短くなる前に、今のルートの終わりから次のポイントを計算して後ろにつなぎ続ける
-import { haversine, bearing, angleDiff, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=51';
-import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=51';
+import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=52';
+import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=52';
 
 export const DEFAULTS = {
   commitSec: 30, // 確定区間（秒）
@@ -30,6 +30,7 @@ export const DEFAULTS = {
   trackMin: 45, // 走った道を覚えておく時間（同じ道を何度も通らないように）
   maxOverlap: 0.4, // 新しい区間のうち、最近走った道と重なる割合がこれを超えるルートは使わない（他の案があれば）
   poorAccuracyM: 60, // これより精度の悪いGPS（ビル街・トンネル）は、ルートから外れた判定に使わない
+  rerouteLeadSec: 8, // 外れて計算し直す時、何秒先にいる所から計算するか（答えが届くまでの時間＋気づいて動くまでの時間）
   rerouteCooldownMs: 12000, // 計算し直す間隔の下限（GPSの乱れで繰り返さない）
   offRouteCount: 2, // 続けてこの回数「外れた」ら計算し直す
 };
@@ -40,6 +41,13 @@ export function routeBearing(route, along) {
   return haversine(a, b) > 1 ? bearing(a, b) : pointAt(route, along).bearing;
 }
 
+// ルートの前に、今いる所からまっすぐ進む区間をつなぐ（右左折の位置もその分うしろへずらす）
+export function withLeadIn(route, from) {
+  const d0 = haversine(from, route.coords[0]);
+  if (d0 < 1) return route;
+  const coords = [from, ...route.coords], cum = cumulative(coords);
+  return { ...route, coords, cum, length: cum[cum.length - 1], time: (route.time || 0) + d0 / 10, maneuvers: route.maneuvers.map((m) => ({ ...m, at: m.at + d0 })) };
+}
 const REFILL_MIN = 10; // 通った道に、新しく手を挙げる人がまた現れるまでの時間の目安（分）。仮の値
 const angleDiffDeg = (a, b) => { const d = Math.abs(((a - b) % 360 + 540) % 360 - 180); return d; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -408,6 +416,11 @@ export class EndlessNavigator {
       if (mode === 'extend') {
         commit = this.route.length;
         start = pointAt(this.route, commit);
+      } else if (mode === 'reroute' && this.heading != null && this.speed > 2) {
+        // 外れて計算し直す時は、答えが届くころ（LEAD_SEC 秒先）にいる所から計算する（今いる所からだと、届いた時には
+        // もう最初の交差点の近くで、急な右左折になる）。今いる所からそこまでは、まっすぐ進む区間として前につなぐ
+        const lead = Math.min(250, this.speed * this.s.rerouteLeadSec);
+        start = { point: destination(this.pos, this.heading, lead), bearing: this.heading, leadFrom: this.pos };
       } else if (relaxed) {
         start = { point: this.pos, bearing: this.heading };
       } else {
@@ -440,7 +453,9 @@ export class EndlessNavigator {
         // 応答待ちの間に確定区間の終点（先へつなぐ時はルートの終わり）を通り過ぎていたら破棄
         if (commit != null && this.along > commit - 30) break;
         const remaining = this.route ? this.route.length - this.along : Infinity;
-        const best = this.pickBest(routes, relaxed || remaining < 250);
+        if (start.leadFrom) routes = routes.map((r) => withLeadIn(r, start.leadFrom));
+        // 計算し直す時も、最初の右左折まで十分な距離がある案だけ（無ければ、最初の右左折が一番遠い案）
+        const best = mode === 'reroute' ? this.pickBest(routes, false, true) : this.pickBest(routes, relaxed || remaining < 250);
         if (!best) continue;
         // 走ったばかりの道を何度も通るルートは、他の案があれば使わない（同じ所をぐるぐる回らない）
         if (tour !== plans[Math.min(plans.length, 3) - 1] && this.overlap(best) > this.s.maxOverlap) continue;
@@ -471,17 +486,22 @@ export class EndlessNavigator {
   //     （新しく手を挙げる人が少しずつ現れる。これから走る予定の道も同じく0とみなす）
   //   ・運転のしやすさ・安全：曲がる回数（1回15秒）、右折（さらに20秒。交差点の事故は右折時に多い）、Uターン（400秒）、
   //     100m以内の連続した右左折（60秒。曲がり損ねやすい）を、時間に足して比べる
-  pickBest(routes, relaxed) {
+  // fallbackFar：最初の右左折まで十分な距離（minGap）がある案が無い時、最初の右左折が一番遠い案を選ぶ（外れた時の計算し直し）
+  pickBest(routes, relaxed, fallbackFar = false) {
     const v = Math.max(this.speed, 5);
     const minGap = Math.max(this.s.minFirstTurnM, v * this.s.minFirstTurnSec);
     const refDens = this.demand.refDens();
     const seen = this.trackTimes();
+    const firstTurn = (r) => { const a = r.maneuvers.find((m) => m.action); return a ? a.at : Infinity; };
     let best = null;
     for (const r of routes) {
-      const acts = r.maneuvers.filter((m) => m.action);
-      if (!relaxed && acts.length && acts[0].at < minGap) continue;
+      if (!relaxed && firstTurn(r) < minGap) continue;
       const value = this.routeValue(r, refDens, seen);
       if (!best || value.rate > best.rate) best = { route: r, ...value };
+    }
+    if (!best && fallbackFar && routes.length) {
+      const r = routes.slice().sort((a, b) => firstTurn(b) - firstTurn(a))[0];
+      best = { route: r, ...this.routeValue(r, refDens, seen) };
     }
     if (best) this.lastRouteValue = best;
     return best && best.route;

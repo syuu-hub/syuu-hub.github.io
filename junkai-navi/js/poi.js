@@ -1,0 +1,52 @@
+// 街の成り立ち（駅・ホテル・病院・繁華街・商業施設・登録地点）からの需要の見込み
+// 人の行動の決まった流れ（通勤・宿泊・通院・飲食・買い物）ごとの、時間帯の傾向・曜日・天気・鉄道の乱れ
+import { profFactor } from './profile.js?v=52';
+import { isOffDay, isNight, serviceDay, socialCalendar } from './calendar.js?v=52';
+
+// 時間帯プロファイル（0〜23時、0〜1）
+export const P = {
+  station: [1.0, 0.7, 0.2, 0.1, 0.1, 0.2, 0.5, 0.9, 1.0, 0.7, 0.5, 0.5, 0.6, 0.5, 0.5, 0.6, 0.7, 0.9, 1.0, 0.9, 0.8, 0.8, 0.9, 1.0],
+  hotel: [0.3, 0.2, 0.1, 0.1, 0.2, 0.5, 0.9, 1.0, 0.9, 0.7, 0.5, 0.4, 0.4, 0.4, 0.5, 0.6, 0.6, 0.6, 0.6, 0.5, 0.5, 0.6, 0.6, 0.5],
+  hospital: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.2, 0.4, 0.8, 1.0, 1.0, 0.9, 0.8, 0.8, 0.9, 0.9, 0.7, 0.5, 0.3, 0.2, 0.2, 0.1, 0.1, 0.1],
+  nightlife: [1.0, 0.9, 0.7, 0.5, 0.4, 0.3, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.1, 0.2, 0.3, 0.5, 0.6, 0.8, 0.9, 1.0],
+  shopping: [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.1, 0.2, 0.5, 0.6, 0.6, 0.6, 0.6, 0.7, 0.8, 0.9, 0.9, 0.8, 0.6, 0.3, 0.1, 0.05],
+};
+export const BASE = { station: 1.0, hotel: 0.5, hospital: 0.6, nightlife: 0.12, shopping: 0.6, custom: 1.0 };
+export const CAT_JA = { station: '駅', hotel: 'ホテル', hospital: '病院', nightlife: '繁華街', shopping: '商業施設', custom: '登録地点' };
+
+export function timeFactor(cat, date, spot = null) {
+  const h = date.getHours();
+  const dow = date.getDay(); // 0=日
+  const weekend = isOffDay(date); // 祝日・年末年始も休日の傾向
+  let f = (P[cat] || P.station)[h];
+  if (cat === 'hospital' && weekend) f *= 0.3;
+  // 繁華街：次の日が休みの夜（金曜・土曜・祝日の前の夜）は高く。給料日のあと・忘年会・新年会の夜も（社会の暦。js/calendar.js）
+  if (cat === 'nightlife' && isNight(date)) {
+    const s = serviceDay(date);
+    if (isOffDay(new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1))) f *= 1.3;
+    const c = socialCalendar(date);
+    if (c) f *= c.mult;
+  }
+  if (cat === 'station' && weekend && (h === 7 || h === 8)) f *= 0.6; // 休日は朝ラッシュなし
+  // 登録地点：営業ログの乗車時刻・曜日、または自分で指定した時間帯・曜日（指定がなければ一日中同じ）
+  if (cat === 'custom') f = spot && spot.prof ? profFactor(spot.prof, date) : 1;
+  return f;
+}
+
+export function weatherFactor(cat, weather) {
+  if (!weather || weather === 'clear') return 1;
+  const heavy = weather === 'heavy';
+  if (cat === 'station') return heavy ? 2.0 : 1.6;
+  return heavy ? 1.7 : 1.4;
+}
+
+
+
+// 1つの地点の、時刻 date の需要の見込み（相対的な重み）
+export function poiWeight(s, date, weather = 'clear', rail = false) {
+  let v = (BASE[s.cat] || 0.3) * timeFactor(s.cat, date, s) * weatherFactor(s.cat, weather);
+  if (s.cat === 'station' && rail) v *= 1.8;
+  // タクシーアナライザから取り込んだ地点は、乗車が多いほど重く（1回=1倍、4回=1.5倍、上限3倍）
+  if (s.rides > 1) v *= Math.min(3, 0.5 + 0.5 * Math.sqrt(s.rides));
+  return v;
+}

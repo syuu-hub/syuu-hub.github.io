@@ -1,15 +1,15 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=51';
-import { ValhallaClient } from './valhalla.js?v=51';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=51';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=51';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=51';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=51';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=51';
-import { profText, manualProf } from './profile.js?v=51';
-import { fitModel, pickupRate } from './model.js?v=51';
-import { isDark, sunTimes, mapColors } from './theme.js?v=51';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=51';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=51';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=52';
+import { ValhallaClient } from './valhalla.js?v=52';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=52';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=52';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=52';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=52';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=52';
+import { profText, manualProf } from './profile.js?v=52';
+import { fitModel, pickupRate } from './model.js?v=52';
+import { isDark, sunTimes, mapColors } from './theme.js?v=52';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=52';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=52';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -80,6 +80,8 @@ function syncDemand() {
   const manual = cfg.demandSource !== 'csv';
   demand.spots = manual ? cfg.spots.concat(cfg.events.filter((e) => e.kind === 'custom').map((e) => ({ ...e, cat: 'custom' }))) : [];
   demand.csvRides = manual ? [] : cfg.csvRides.filter(rideFilter(cfg.csvKinds));
+  // 営業ログの需要に混ぜる街の地点（駅・ホテル・病院・繁華街・商業施設と登録地点）
+  demand.poiSpots = manual ? [] : poiList();
   demand.model = manual ? null : rideModel(demand.csvRides);
   // 需要が中くらいのエリアで乗車が見つかるまでの時間：空車の時間 ÷ 乗車数（営業ログから。無ければ30分）
   const rate = manual ? null : pickupRate(demand.csvRides, cfg.csvEmptyMin);
@@ -93,6 +95,7 @@ function syncDemand() {
   syncHail();
 }
 let odptDisruption = false;
+const poiList = () => cfg.spots.concat(cfg.events.filter((e) => e.kind === 'custom' && e.lat != null).map((e) => ({ ...e, cat: 'custom' })));
 // 手上げの需要（ルート上の色付け用）：巡回の行き先は「使う乗車の種類」の設定どおり（アプリ配車なども含められる）のまま、
 // 手上げの需要は、その設定に関わらず営業ログの流しの乗車すべて（任意で設定の時は駅・ホテル・登録地点など）から見る
 const hailDemand = new DemandEngine();
@@ -173,7 +176,8 @@ function todaysVenueEvents() {
 function rideModel(rides) {
   if (!rides.length) return null;
   // m2：地区の時刻の傾向を入れた版（以前に選んだ設定は選び直す）
-  const key = `m2|${JSON.stringify(cfg.csvKinds)}|${rides.length}|${rides[0].t}|${rides[rides.length - 1].t}`;
+  // m3：街の成り立ちを混ぜる版（街の地点が変わった時も選び直す）
+  const key = `m3|${JSON.stringify(cfg.csvKinds)}|${rides.length}|${rides[0].t}|${rides[rides.length - 1].t}|${poiList().length}`;
   if (cfg.csvModel && cfg.csvModel.key === key) return cfg.csvModel;
   // 選び直しは裏で（画面を止めない）。終わるまでは前の設定（無ければ初期の設定）で案内を続ける
   if (fitState.key !== key) startFit(rides, key);
@@ -185,23 +189,25 @@ function startFit(rides, key) {
   fitState.key = key;
   const id = ++fitState.id;
   const plain = rides.map((r) => ({ lng: r.lng, lat: r.lat, t: r.t, fare: r.fare }));
+  const spots = poiList().map((p) => ({ lng: p.lng, lat: p.lat, cat: p.cat, name: p.name, rides: p.rides, prof: p.prof }));
   const done = (model) => {
     if (id !== fitState.id) return; // もっと新しい選び直しが始まっている
     fitState.key = null;
     cfg.csvModel = model ? { ...model, key } : null;
-    save(); syncDemand(); demand.update(demandTime()); refreshHeat();
+    // 需要の見方が変わったので、前の見方のエリアを少しずつ下げずに、すぐ置き換える
+    save(); syncDemand(); demand.areas = new Map(); demand.update(demandTime(), 1); refreshHeat();
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=51', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=52', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
-    fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain)), 50); };
-    fitState.worker.postMessage({ id, rides: plain });
+    fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots)), 50); };
+    fitState.worker.postMessage({ id, rides: plain, spots });
   } catch {
-    setTimeout(() => done(safeFit(plain)), 50);
+    setTimeout(() => done(safeFit(plain, spots)), 50);
   }
 }
-const safeFit = (rides) => { try { return fitModel(rides); } catch { return null; } };
+const safeFit = (rides, spots) => { try { return fitModel(rides, undefined, { spots }); } catch { return null; } };
 
 // ===== Android アプリ（Capacitor）の中か =====
 // WebView では読み上げ・画面点灯維持・リンクでの保存が使えないので、本体側のプラグイン（NaviDevice 等）で行う
@@ -612,9 +618,9 @@ async function start(sim) {
   if (cfg.demandSource === 'csv') {
     if (!demand.csvRides.length) toast('タクシーアナライザのCSVが読み込まれていません。設定から読み込んでください', 6000);
     refreshDemand();
-  } else {
-    ensureSpots(center).then(() => { syncDemand(); demand.update(demandTime(), 1); return refreshDemand(); });
   }
+  // 街の地点（駅・ホテルなど）：任意で設定では需要そのもの、アナライザのCSVでは乗車の需要に混ぜる
+  ensureSpots(center).then(() => { syncDemand(); demand.update(demandTime(), 1); return refreshDemand(); });
 }
 
 function firstPosition() {
@@ -1309,7 +1315,9 @@ function modelText() {
   if (fitState.key) return `${r}営業ログに合わせて需要の見方を選んでいます…（その間は前の設定で案内します）`;
   if (!m || !m.fitted) return `${r}乗車の日数が少ないので、需要の見方は初期の設定です（4日分・12件以上で、営業ログに合わせて選びます）`;
   const t = m.gainTime >= 1.05 ? `時刻・曜日の傾向を使うと、実際に乗せた場所に付く確率が ${m.gainTime.toFixed(2)} 倍` : '時刻・曜日の傾向ははっきりせず、場所の傾向を中心に見ます';
-  return `${r}営業ログ ${m.days} 日分で検証：${t}。乗車のまわり ${m.params.hs}m・時刻の前後 ${m.params.st}分で見ます。${socialText(m)}`;
+  const poiT = m.spots ? `街の成り立ち（駅・ホテルなど ${m.spots}か所）を${Math.round((m.params.lam || 0) * 100)}%混ぜる${m.gainPoi > 1.005 ? `（当たる確率 ${m.gainPoi.toFixed(2)}倍）` : m.params.lam ? '' : '（営業ログでは当たりやすくならないので使わない）'}。` : '街の地点（駅・ホテルなど）を取得すると、乗車の需要に混ぜるかを確かめます。';
+  const regT = m.gainRegion > 1.005 ? `地区の時刻の傾向を使う（当たる確率 ${m.gainRegion.toFixed(2)}倍）。` : '';
+  return `${r}営業ログ ${m.days} 日分で検証：${t}。乗車のまわり ${m.params.hs}m・時刻の前後 ${m.params.st}分で見ます。${regT}${poiT}${socialText(m)}`;
 }
 // 暮らしのリズムの要素（曜日の周期・休みの前の夜・社会の暦）を営業ログで確かめた結果
 const SOCIAL_JA = { dowPen: '同じ曜日の乗車を重く見る（1週間の周期）', pre: '休みの前の夜（金曜・祝前日の夜）を別の日として見る', cal: '給料日のあと・忘年会・新年会の夜に、夜に乗せることが多いエリアを高く見る' };
