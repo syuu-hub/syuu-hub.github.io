@@ -1,15 +1,15 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=45';
-import { ValhallaClient } from './valhalla.js?v=45';
-import { DemandEngine, CAT_JA, pickupWithin } from './demand.js?v=45';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=45';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=45';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=45';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=45';
-import { profText, manualProf } from './profile.js?v=45';
-import { fitModel, pickupRate } from './model.js?v=45';
-import { isDark, sunTimes, mapColors } from './theme.js?v=45';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=45';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=45';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=46';
+import { ValhallaClient } from './valhalla.js?v=46';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=46';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=46';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=46';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=46';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=46';
+import { profText, manualProf } from './profile.js?v=46';
+import { fitModel, pickupRate } from './model.js?v=46';
+import { isDark, sunTimes, mapColors } from './theme.js?v=46';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=46';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=46';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -32,7 +32,7 @@ const cfg = Object.assign(
     revisitMin: 60, // 一度通ったエリアに、また向かうまでの時間（分）
     pickMode: 'demand', // 行き先の選び方：demand＝需要の高さ優先（初期設定）、nearest＝今いる所から近い需要エリア
     sheetCollapsed: false, // 巡回中の表示エリアをたたんでいるか
-    hailOn: true, // 手上げのエリアを地図に出すか
+    hailOn: true, // ルート上の手上げの需要（橙の帯・手のマーク）を地図に出すか
     eco: false, // 省電力モード（平面の地図・解像度を下げる・短いアニメーション）
     theme: 'auto', // 画面の昼・夜：auto＝今いる所の日の入り〜日の出は夜、light＝昼、dark＝夜
     spots: [],
@@ -88,8 +88,22 @@ function syncDemand() {
   demand.eventWin = (cfg.eventLearn && cfg.eventLearn.win) || null;
   demand.railDisruption = cfg.railManual || odptDisruption;
   if (cfg.weatherMode !== 'auto') demand.weather = cfg.weatherMode;
+  syncHail();
 }
 let odptDisruption = false;
+// 手上げの需要（ルート上の色付け用）：巡回の行き先は「使う乗車の種類」の設定どおり（アプリ配車なども含められる）のまま、
+// 手上げの需要は、その設定に関わらず営業ログの流しの乗車すべて（任意で設定の時は駅・ホテル・登録地点など）から見る
+const hailDemand = new DemandEngine();
+let hailGen = 0;
+function syncHail() {
+  const manual = cfg.demandSource !== 'csv';
+  hailDemand.spots = manual ? demand.spots : [];
+  hailDemand.csvRides = manual ? [] : cfg.csvRides.filter((r) => rideType(r) === 'street');
+  hailDemand.model = demand.model;
+  hailDemand.weather = demand.weather; hailDemand.railDisruption = demand.railDisruption;
+  const rate = manual ? null : pickupRate(hailDemand.csvRides, cfg.csvEmptyMin);
+  hailDemand.searchMin = rate ? Math.min(300, Math.max(3, 60 / rate)) : demand.searchMin;
+}
 // 営業ログで降車地がイベント会場だった乗車（乗り場からの乗車は除く）
 const venueRides = () => cfg.csvRides.filter((r) => r.venue && r.lat != null && rideType(r) !== 'stand');
 // イベント情報を取り込む（同じサイトの taxi-analyzer/events.json。6時間ごと）
@@ -276,34 +290,6 @@ map.on('load', () => {
         0, 'rgba(255,152,0,0)', 0.1, 'rgba(255,183,77,0.3)', 0.35, 'rgba(255,152,0,0.5)', 0.65, 'rgba(245,124,0,0.68)', 1, 'rgba(230,81,0,0.85)'],
     },
   }, firstSymbol);
-  // 手上げのエリア：流しで乗せられる見込み（15分回って乗せられる確率）を、地面に置いた円の濃さで。上位3か所は手のマークと％
-  // 円の大きさはエリア（約450m四方）に合わせて地面の上で半径約220m（拡大・縮小しても地図の上の広さは同じ）
-  // 色はどの色覚でも見分けやすい橙（カラーユニバーサルデザイン）。ルートの青より下に描く
-  const R_M = 220, mpp = (z) => (78271.5 * Math.cos((34.7 * Math.PI) / 180)) / 2 ** z;
-  map.addSource('hail', { type: 'geojson', data: empty });
-  map.addLayer({
-    id: 'hail-zone', type: 'circle', source: 'hail', layout: { visibility: cfg.hailOn === false ? 'none' : 'visible' },
-    paint: {
-      'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, R_M / mpp(10), 20, R_M / mpp(20)],
-      'circle-color': '#e69f00',
-      'circle-opacity': ['interpolate', ['linear'], ['get', 'rel'], 0, 0.06, 1, 0.38],
-      'circle-stroke-color': '#b35900',
-      'circle-stroke-width': ['interpolate', ['linear'], ['get', 'rel'], 0, 0.5, 1, 2.5],
-      'circle-stroke-opacity': ['interpolate', ['linear'], ['get', 'rel'], 0, 0.25, 1, 0.9],
-      'circle-pitch-alignment': 'map',
-      'circle-blur': 0.05,
-    },
-  }, firstSymbol);
-  const symFont = (map.getStyle().layers.find((l) => l.type === 'symbol' && l.layout && l.layout['text-font']) || {}).layout?.['text-font'];
-  map.addLayer({
-    id: 'hail-mark', type: 'symbol', source: 'hail', filter: ['==', ['get', 'top'], 1],
-    layout: {
-      visibility: cfg.hailOn === false ? 'none' : 'visible',
-      'icon-image': 'hail-hand', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.7, 17, 1.1], 'icon-allow-overlap': true,
-      ...(symFont ? { 'text-field': ['get', 'label'], 'text-font': symFont, 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 13, 17, 17], 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-allow-overlap': true } : {}),
-    },
-    paint: symFont ? { 'text-color': '#ffffff', 'text-halo-color': '#7a3d00', 'text-halo-width': 2 } : {},
-  });
   // ルートは区間ごとに分けて描く：次のポイントまで（leg=0）は濃い青で太く上に、その先（leg>=1）は細く淡く下に。
   // 同じ交差点を2回通る時も、今進む線が上に見える。線の上には矢印を付けない。次の右左折は白い矢印で示す
   addArrowImages();
@@ -313,6 +299,12 @@ map.on('load', () => {
   const lineLayout = { 'line-join': 'round', 'line-cap': 'round' };
   map.addLayer({ id: 'route-later-casing', type: 'line', source: 'route', filter: ['>=', ['get', 'leg'], 1], layout: lineLayout, paint: { 'line-color': '#5b6f99', 'line-width': lw(5, 14), 'line-opacity': 0.55 } }, firstSymbol);
   map.addLayer({ id: 'route-later-line', type: 'line', source: 'route', filter: ['>=', ['get', 'leg'], 1], layout: lineLayout, paint: { 'line-color': '#a8c3f5', 'line-width': lw(3, 9), 'line-opacity': 0.85 } }, firstSymbol);
+  // ルート上の手上げの需要：ルートの下に橙の太い帯（手上げの需要が中くらい以上の所。2倍以上は濃く）。ルートの青はそのまま上に。
+  // 色はどの色覚でも見分けやすい橙（カラーユニバーサルデザイン）
+  const hailVis = cfg.hailOn === false ? 'none' : 'visible';
+  map.addSource('hailroute', { type: 'geojson', data: empty });
+  map.addLayer({ id: 'hail-band', type: 'line', source: 'hailroute', filter: ['==', ['geometry-type'], 'LineString'], layout: { ...lineLayout, visibility: hailVis },
+    paint: { 'line-color': '#e69f00', 'line-width': lw(16, 44), 'line-opacity': ['match', ['get', 'level'], 2, 0.85, 0.5], 'line-blur': 1 } });
   map.addLayer({ id: 'route-casing', type: 'line', source: 'route', filter: ['==', ['get', 'leg'], 0], layout: lineLayout, paint: { 'line-color': '#0b57d0', 'line-width': lw(7, 22) } });
   map.addLayer({ id: 'route-line', type: 'line', source: 'route', filter: ['==', ['get', 'leg'], 0], layout: lineLayout, paint: { 'line-color': '#4c8df6', 'line-width': lw(4.5, 16) } });
   // 次の右左折：交差点の手前から曲がった先までの白い矢印
@@ -320,6 +312,9 @@ map.on('load', () => {
   map.addLayer({ id: 'turn-line', type: 'line', source: 'turn', filter: ['==', ['geometry-type'], 'LineString'], layout: lineLayout, paint: { 'line-color': '#ffffff', 'line-width': lw(3, 10) } });
   map.addLayer({ id: 'turn-head', type: 'symbol', source: 'turn', filter: ['==', ['geometry-type'], 'Point'],
     layout: { 'icon-image': 'turn-head', 'icon-size': lw(0.45, 1.2), 'icon-rotate': ['get', 'rot'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
+  // 手上げの需要が多い所（ルートの先の、ひとかたまりごとの一番高い所。近い3か所）に手のマーク
+  map.addLayer({ id: 'hail-hand', type: 'symbol', source: 'hailroute', filter: ['==', ['geometry-type'], 'Point'],
+    layout: { visibility: hailVis, 'icon-image': 'hail-hand', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.6, 17, ['match', ['get', 'level'], 2, 1.15, 0.9]], 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
   refreshHeat();
 });
 map.on('dragstart', () => { if (running) setFollow(false); });
@@ -558,8 +553,10 @@ async function refreshDemand() {
 function refreshHeat() {
   const src = map.getSource && map.getSource('heat');
   if (src) src.setData(demand.heatmapGeoJSON());
-  const hs = map.getSource && map.getSource('hail');
-  if (hs) hs.setData(demand.hailGeoJSON());
+  // 手上げの需要も計算し直し、ルート上の色を描き直す
+  hailDemand.update(demandTime(), 1);
+  hailGen++;
+  drawHail();
 }
 
 async function start(sim) {
@@ -680,6 +677,34 @@ function drawRoute() {
   const upcoming = nav.tourRemaining();
   const sig = upcoming.map((a) => a.key).join('|');
   if (sig !== drawRoute.sig) { drawRoute.sig = sig; drawTourMarkers(upcoming); }
+  drawHail();
+}
+
+// ルート上の手上げの需要（橙の帯と手のマーク）。ルートが変わった時・需要を計算し直した時に区間を求め、進むたびに通り過ぎた所を消す
+function drawHail() {
+  const src = map.getSource && map.getSource('hailroute');
+  if (!src) return;
+  if (!nav.route || riding || cfg.hailOn === false) { if (drawHail.key !== 'none') { src.setData(empty); drawHail.key = 'none'; } return; }
+  const rid = drawRoute.ids && drawRoute.ids.get(nav.route);
+  if (!drawHail.cache || drawHail.cache.rid !== rid || drawHail.cache.gen !== hailGen) {
+    const ref = hailDemand.refDens();
+    drawHail.cache = { rid, gen: hailGen, ...routeHailSegments(nav.route, (p) => hailDemand.rateAt(p, ref) * hailDemand.searchMin) };
+  }
+  const startAt = puckAnim.route === nav.route && puckAnim.along != null ? Math.min(puckAnim.along, nav.along) : nav.along;
+  const key = `${rid}|${hailGen}|${Math.floor(startAt / 20)}`; // 電池の節約：20m進むごと
+  if (key === drawHail.key) return;
+  drawHail.key = key;
+  const { segs, peaks } = drawHail.cache;
+  const features = [];
+  for (const g of segs) {
+    if (g.to <= startAt) continue;
+    const c = sliceRoute(nav.route, Math.max(g.from, startAt), g.to);
+    if (c.length >= 2) features.push({ type: 'Feature', properties: { level: g.level }, geometry: { type: 'LineString', coordinates: c } });
+  }
+  for (const pk of peaks.filter((x) => x.at > startAt + 30).slice(0, 3)) {
+    features.push({ type: 'Feature', properties: { level: pk.ratio >= 2 ? 2 : 1 }, geometry: { type: 'Point', coordinates: pk.point } });
+  }
+  src.setData({ type: 'FeatureCollection', features });
 }
 
 // 次の右左折（600m以内）に、手前40mから曲がった先30mまでの白い矢印を出す
@@ -1390,8 +1415,9 @@ $('btn-ride').onclick = toggleRide;
 // 手上げのエリアの表示・非表示（初期は表示）
 const setHail = (on) => {
   cfg.hailOn = on;
-  for (const id of ['hail-zone', 'hail-mark']) if (map.getLayer && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  for (const id of ['hail-band', 'hail-hand']) if (map.getLayer && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   $('btn-hail').classList.toggle('on', on);
+  drawHail.key = null; drawHail();
 };
 $('btn-hail').onclick = () => { setHail(cfg.hailOn === false); save(); };
 $('btn-hail').classList.toggle('on', cfg.hailOn !== false);

@@ -1,10 +1,10 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff } from './geo.js?v=45';
-import { profFactor } from './profile.js?v=45';
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=45';
-import { activeVenues, VENUES } from './events.js?v=45';
-import { DEFAULT_PARAMS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight } from './model.js?v=45';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=46';
+import { profFactor } from './profile.js?v=46';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=46';
+import { activeVenues, VENUES } from './events.js?v=46';
+import { DEFAULT_PARAMS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight } from './model.js?v=46';
 
 // 時間帯プロファイル（0〜23時、0〜1）
 const P = {
@@ -68,6 +68,27 @@ export function expectedRevenueRate(a, effM, searchMin, refDens) {
   const search = Math.min(600, searchMin * (refDens / dens));
   return (a.fare || 1) / (travelMinutes(effM) + search);
 }
+// ===== ルートに沿った手上げの需要 =====
+// step（m）ごとに、手上げの需要が「中くらいのエリア」の何倍かを調べ、1倍以上を level 1、2倍以上を level 2 として区間にまとめる。
+// 続いている区間（ひとかたまり）ごとに一番高い所を peak にする（手のマークを置く所）
+// ratioAt(point) → 倍率。戻り値：{ segs: [{ from, to, level }], peaks: [{ at, point, ratio }] }（at はルート上の距離）
+export function routeHailSegments(route, ratioAt, from = 0, step = 40) {
+  const segs = [], peaks = [];
+  let seg = null, run = null;
+  for (let a = Math.max(0, from); a <= route.length + step / 2; a += step) {
+    const at = Math.min(a, route.length), pt = pointAt(route, at).point;
+    const r = ratioAt(pt), level = r >= 2 ? 2 : r >= 1 ? 1 : 0;
+    if (seg && seg.level === level) seg.to = at;
+    else { if (seg) { seg.to = Math.max(seg.from, at - step / 2); if (seg.level) segs.push(seg); } seg = { from: Math.max(0, at - step / 2), to: at, level }; }
+    if (level) { if (!run || r > run.ratio) run = { at, point: pt, ratio: r }; }
+    else if (run) { peaks.push(run); run = null; }
+    if (at >= route.length) break;
+  }
+  if (seg && seg.level) segs.push(seg);
+  if (run) peaks.push(run);
+  return { segs, peaks };
+}
+
 // ===== ツアー（1回のルートで通る複数のエリア）の評価：再生報酬定理 × ポアソン過程 =====
 // 空車で走り始めてから次のお客様を乗せるまでを1サイクルとすると、長い目で見た時間あたりの収入は
 //   E[1サイクルの収入] ÷ E[1サイクルの時間]（再生報酬定理。Ross『確率モデル入門』）
@@ -378,19 +399,6 @@ export class DemandEngine {
       out.push({ area: a, p: 1 - Math.exp(-minutes / search), search });
     }
     return out.sort((x, y) => y.p - x.p);
-  }
-
-  hailGeoJSON(top = 3) {
-    const list = this.hailAreas();
-    const max = list.length ? list[0].p : 1;
-    return {
-      type: 'FeatureCollection',
-      features: list.map((h, i) => ({
-        type: 'Feature',
-        properties: { p: h.p, rel: max > 0 ? h.p / max : 0, top: i < top ? 1 : 0, label: `${Math.max(1, Math.round(h.p * 100))}%`, name: h.area.name || '' },
-        geometry: { type: 'Point', coordinates: h.area.center },
-      })),
-    };
   }
 
   heatmapGeoJSON() {
