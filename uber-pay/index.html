@@ -16,7 +16,6 @@
   支払い方法・メーター金額・Uber端末の表示金額を入れると、
   メーター操作・領収書・日報・給与回収までの手順を表示する。
   ルール（手配料 F=100円、割引額 D = メーター + F − Uber表示額）
-    アプリ決済        : 日報「Uber」にメーター金額（手配料は含めない）
     現金  D=0         : 表示額を受取、日報「現金収入」にメーター金額、給与で F 回収
     現金  0<D≦F       : 表示額を受取、日報「現金収入」にメーター金額、給与で（表示額−メーター）回収
     現金  D>F         : 表示額を受取、領収書を訂正（メーター−表示額）、現金収入=表示額、Uber=メーター−表示額、給与回収なし
@@ -28,7 +27,7 @@
   :root{
     --bg:#000;--surface:#1C1C1E;--surface2:#2C2C2E;--border:#3A3A3C;
     --text:#F2F2F7;--muted:#98989F;--primary:#0A84FF;--success:#30D158;
-    --warn:#FF9F0A;--danger:#FF453A;--cash:#30D158;--credit:#BF5AF2;--app:#0A84FF;
+    --warn:#FF9F0A;--danger:#FF453A;--cash:#30D158;--credit:#BF5AF2;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--text)}
@@ -39,12 +38,11 @@
   .sub{color:var(--muted);font-size:12px;margin:0 0 16px}
   .card{background:var(--surface);border-radius:18px;padding:16px;margin-bottom:12px}
   .label{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:8px;display:block}
-  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--surface2);padding:4px;border-radius:14px}
+  .seg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;background:var(--surface2);padding:4px;border-radius:14px}
   .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:15px;
               padding:12px 4px;border-radius:11px;cursor:pointer;line-height:1.2}
   .seg button small{display:block;font-size:10px;font-weight:500;opacity:.8}
   .seg button.on{color:#fff}
-  .seg button.on[data-m=app]{background:var(--app)}
   .seg button.on[data-m=cash]{background:#1f8f3f}
   .seg button.on[data-m=credit]{background:#8e3fc0}
   .inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
@@ -55,7 +53,6 @@
   .field input{width:100%;background:transparent;border:0;outline:0;color:var(--text);
                font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right;padding:0}
   .field .yen{font-size:15px;color:var(--muted);font-weight:700}
-  .field.disabled{opacity:.35}
   .quick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
   .quick button{border:1px solid var(--border);background:transparent;color:var(--text);
                 border-radius:10px;padding:8px 4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
@@ -110,7 +107,6 @@
   <section class="card">
     <span class="label">お支払い方法</span>
     <div class="seg" id="method">
-      <button data-m="app">アプリ決済<small>Uberアプリ</small></button>
       <button data-m="cash">現金<small>車内で受取</small></button>
       <button data-m="credit">クレジット<small>後席タブレット</small></button>
     </div>
@@ -177,7 +173,7 @@
     set(k,v){ try { localStorage.setItem(k,v); } catch {} }
   };
 
-  let method = store.get('uberpay.method') || 'cash';
+  let method = store.get('uberpay.method') === 'credit' ? 'credit' : 'cash';
   const meterEl = $('meter'), uberEl = $('uber');
 
   const num = el => {
@@ -189,11 +185,6 @@
   function setMethod(m){
     method = m; store.set('uberpay.method', m);
     document.querySelectorAll('#method button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-    const isApp = m === 'app';
-    $('f-uber').classList.toggle('disabled', isApp);
-    uberEl.disabled = isApp;
-    $('quick').classList.toggle('hidden', isApp);
-    $('hint').classList.toggle('hidden', isApp);
     render();
   }
 
@@ -203,17 +194,6 @@
     const s = [], rep = {}, alerts = [];
     let title, badge, color, salary = 0;
     const input = `Uber端末に ${A(M)} と入力。画面上で ${A(U)} と表示されるのを確認。`;
-
-    if (method === 'app'){
-      title = 'アプリ決済'; badge = 'ケース1'; color = 'var(--app)';
-      s.push(`Uber端末に ${A(M)} と入力。画面上で ${A(M + FEE)} と表示される。`);
-      s.push(`メーターの ${K('発行')} を押し、領収書を出す。<span class="note">※納金時に提出</span>`);
-      s.push(`${K('空車')} を押す。`);
-      s.push(`日報の「Uber」に ${A(M)} を計上。<span class="note">※アプリ手配料100円は含めない</span>`);
-      rep['Uber'] = M;
-      alerts.push(['info', '金額表示が変わるだけで、今まで通りの処理です。']);
-      return { title, badge, color, steps: s, rep, salary: null, alerts, D: null };
-    }
 
     if (D < 0){
       alerts.push(['err', `Uber表示額（${yen(U)}）がメーター＋手配料（${yen(M + FEE)}）より高くなっています。入力を確認してください。`]);
@@ -297,11 +277,11 @@
   function render(){
     const M = num(meterEl), U = num(uberEl);
     const out = $('result');
-    if (!M || (method !== 'app' && U === null)){
+    if (!M || U === null){
       out.innerHTML = `<div class="card empty">${!M ? 'メーター金額を入力してください' : 'Uber端末の表示金額を入力してください'}</div>`;
       return;
     }
-    const p = plan(M, method === 'app' ? M + FEE : U);
+    const p = plan(M, U);
     const alerts = p.alerts.map(([t, m]) => `<div class="alert ${t}">${m}</div>`).join('');
     if (p.error){ out.innerHTML = alerts; return; }
 
