@@ -1,10 +1,10 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=47';
-import { profFactor } from './profile.js?v=47';
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=47';
-import { activeVenues, VENUES } from './events.js?v=47';
-import { DEFAULT_PARAMS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight } from './model.js?v=47';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=49';
+import { profFactor } from './profile.js?v=49';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=49';
+import { activeVenues, VENUES } from './events.js?v=49';
+import { DEFAULT_PARAMS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight } from './model.js?v=49';
 
 // 時間帯プロファイル（0〜23時、0〜1）
 const P = {
@@ -69,15 +69,15 @@ export function expectedRevenueRate(a, effM, searchMin, refDens) {
   return (a.fare || 1) / (travelMinutes(effM) + search);
 }
 // ===== ルートに沿った手上げの需要 =====
-// step（m）ごとに、手上げの需要が「中くらいのエリア」の何倍かを調べ、1倍以上を level 1、2倍以上を level 2 として区間にまとめる。
+// step（m）ごとに、手上げの需要の倍率 ratio を調べ、1以上を level 1、l2 以上を level 2 として区間にまとめる。
 // 続いている区間（ひとかたまり）ごとに一番高い所を peak にする（手のマークを置く所）
 // ratioAt(point) → 倍率。戻り値：{ segs: [{ from, to, level }], peaks: [{ at, point, ratio }] }（at はルート上の距離）
-export function routeHailSegments(route, ratioAt, from = 0, step = 40) {
+export function routeHailSegments(route, ratioAt, from = 0, step = 40, l2 = 2) {
   const segs = [], peaks = [];
   let seg = null, run = null;
   for (let a = Math.max(0, from); a <= route.length + step / 2; a += step) {
     const at = Math.min(a, route.length), pt = pointAt(route, at).point;
-    const r = ratioAt(pt), level = r >= 2 ? 2 : r >= 1 ? 1 : 0;
+    const r = ratioAt(pt), level = r >= l2 ? 2 : r >= 1 ? 1 : 0;
     if (seg && seg.level === level) seg.to = at;
     else { if (seg) { seg.to = Math.max(seg.from, at - step / 2); if (seg.level) segs.push(seg); } seg = { from: Math.max(0, at - step / 2), to: at, level }; }
     if (level) { if (!run || r > run.ratio) run = { at, point: pt, ratio: r }; }
@@ -100,6 +100,7 @@ export function routeHailSegments(route, ratioAt, from = 0, step = 40) {
 // （通り抜ける時間は移動の中に入っているので、別には足さない）
 // エリアが1つの時は f ÷（移動 ＋ 探す時間）になり、expectedRevenueRate と同じ
 export const BG_SHARE = 0.2;
+export const HOT_RIDES = 2, HOT2 = 4, HOT_HS = 120; // ルートに色を付ける：流しの乗車が近く（約120m。市街地の1ブロックほど）に2件分以上（濃くするのは4件分以上）
 export const PASS_MIN = 1.5; // 1つのエリア（約450m）を通り抜ける時間（分）。市街地 20km/h で約1.4分
 export const passProb = (searchMin, passMin = PASS_MIN) => 1 - Math.exp(-passMin / Math.max(0.1, searchMin));
 // stops：[{ legMin（前の所からの移動の分）, searchMin（そのエリアで乗車が見つかるまでの平均の分）, fare（運賃の比） }]
@@ -179,6 +180,7 @@ export class DemandEngine {
     // タクシーアナライザの乗車実績：カーネル密度推定（場所・時刻、経験ベイズの縮小つき。js/model.js）
     // 設定は営業ログの交差検証で選んだもの（読み込んでいなければ初期値）。乗車のあった場所だけを行き先の候補にし、
     // その場所の需要は、まわり（幅 hs）の乗車も含めた密度で見る
+    if (!this.csvRides.length) this.kde = null;
     if (this.csvRides.length) {
       const prm = (this.model && this.model.params) || DEFAULT_PARAMS;
       const { P, nLoc, nShare, origin } = this.rideCache(prm.hs);
@@ -186,6 +188,10 @@ export class DemandEngine {
       const calOn = prm.cal ?? DEFAULT_PARAMS.cal;
       const w = P.map((r, i) => timeWeight(r, nw, prm.st, nLoc[i] / (nLoc[i] + prm.K), prm.dayPen, prm.dowPen ?? DEFAULT_PARAMS.dowPen, prm.pre ?? DEFAULT_PARAMS.pre)
         * calWeight(nShare[i], nw.cal, calOn) * Math.exp(-Math.max(0, (now - this.csvRides[i].t) / 864e5) / 200));
+      // その地点の需要を細かく（エリアの区切りではなく、乗車の位置から幅 hs で）調べるための値。ルート上の手上げの色付けに使う
+      this.kde = { P, w, hs: prm.hs, origin, g: null };
+      // 「流しで何度も乗せた所」かを数える重み（1件は最大1件）：今の時刻の前後（幅 st）の乗車は1件、時刻が離れた乗車も0.3件
+      this.kde.g = P.map((r) => { const md = Math.abs(r.tod - nw.tod) % 1440, dm = Math.min(md, 1440 - md); return 0.3 + 0.7 * Math.exp(-(dm * dm) / (2 * prm.st * prm.st)); });
       // 今の暮らしのリズム（候補のエリアの画面で見せる）
       this.social = { pre: (prm.pre ?? DEFAULT_PARAMS.pre) && nw.type3 === 'pre', cal: calOn && nw.cal ? nw.cal.label : null, dow: (prm.dowPen ?? DEFAULT_PARAMS.dowPen) > 0 };
       const cells = new Map();
@@ -281,6 +287,31 @@ export class DemandEngine {
     return Math.max(dens, BG_SHARE * refDens) / Math.max(1e-9, refDens) / Math.max(0.1, this.searchMin);
   }
   fareAt(p) { const a = this.areas.get(cellKey(p)); return (a && a.fare) || 1; }
+
+  // 地点 p（[lng, lat]。x, y を渡せば平面のメートル座標）の需要：乗車の位置から幅 hs のガウスカーネルで、今の時刻の重みを掛けて足す
+  kdeAt(p, x = null, y = null, hs = null, wts = null) {
+    const k = this.kde;
+    if (!k) return 0;
+    hs = hs || k.hs;
+    const W = wts || k.w;
+    if (p) { x = (p[0] - k.origin[0]) * 111320 * Math.cos((k.origin[1] * Math.PI) / 180); y = (p[1] - k.origin[1]) * 110540; }
+    const lim = (3 * hs) ** 2;
+    let v = 0;
+    for (let j = 0; j < k.P.length; j++) {
+      const dx = x - k.P[j].x, dy = y - k.P[j].y, d2 = dx * dx + dy * dy;
+      if (d2 < lim) v += W[j] * Math.exp(-d2 / (2 * hs * hs));
+    }
+    return v;
+  }
+  // ルートの色付け用：その地点のまわり（1ブロックほど。HOT_HS）で、今の時刻に近い流しの乗車が何件分あるかを HOT_RIDES 件で割った値
+  // 1以上＝「流しで何度も（2件分以上）乗せた所」、HOT2/HOT_RIDES 以上＝4件分以上。1件だけの所は塗らない
+  hotRatioAt(p) {
+    const k = this.kde;
+    if (k) return this.kdeAt(p, null, null, Math.min(k.hs, HOT_HS), k.g) / HOT_RIDES;
+    // 乗車実績が無い時（任意で設定）は、エリアごとの需要で：中くらいのエリアの2倍以上
+    return (this.rateAt(p) * this.searchMin) / 2;
+  }
+  hotLevel2() { return this.kde ? HOT2 / HOT_RIDES : 2; }
 
   // 需要が中くらいのエリアの密度（乗車が見つかるまでの時間の目盛り）
   refDens() {
