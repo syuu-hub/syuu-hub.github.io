@@ -286,5 +286,28 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   // 巡回の行き先とは別：アプリ配車だけのエリアは手上げの需要にならない（上の hailAreas と同じ考え方）
 }
 
+// ===== 手上げの色を付ける範囲：多い所だけ（広く塗りすぎない） =====
+{
+  const rnd = ((x) => () => (x = (x * 16807) % 2147483647) / 2147483647)(3);
+  const o = [135.18, 34.685];
+  const hot = destination(o, 90, 1500); // ルートの1500m地点に、流しで何度も乗せた所
+  const dm = new DemandEngine();
+  const t0 = T('2026-11-24T15:00:00+09:00');
+  for (let k = 0; k < 10; k++) { const p = destination(hot, rnd() * 360, rnd() * 60); dm.csvRides.push({ lng: p[0], lat: p[1], t: t0 - (k + 1) * 864e5, name: '人気の所', kind: '流し', app: '' }); }
+  // 通る道の近く（±300m）に1件ずつ散らばった流しの乗車（実際の営業ログのように、1回だけの所が多い）
+  for (let k = 0; k < 25; k++) { const p = destination(destination(o, 0, (rnd() - 0.5) * 600), 90, rnd() * 3000); dm.csvRides.push({ lng: p[0], lat: p[1], t: t0 - (k % 20 + 1) * 864e5 + Math.round((rnd() - 0.5) * 6) * 3600e3, name: '', kind: '流し', app: '' }); }
+  dm.searchMin = 60;
+  dm.update(new Date(t0), 1);
+  const coords = [o]; for (let i = 1; i <= 120; i++) coords.push(destination(o, 90, i * 25)); // 東へ3km
+  const cum = cumulative(coords), route = { coords, cum, length: cum[cum.length - 1] };
+  const cover = (r) => r.segs.reduce((x, g) => x + (g.to - g.from), 0) / route.length;
+  const ref = dm.refDens();
+  const before = routeHailSegments(route, (p) => dm.rateAt(p, ref) * dm.searchMin); // 以前：450mのエリアごと、中くらい以上
+  const now = routeHailSegments(route, (p) => dm.hotRatioAt(p), 0, 25, dm.hotLevel2());
+  ok(cover(now) <= 0.25 && cover(now) < cover(before) * 0.6, `色を付ける長さ：以前 ${(cover(before) * 100).toFixed(0)}% → 今 ${(cover(now) * 100).toFixed(0)}%（ルート3kmのうち）`);
+  ok(now.segs.some((g) => g.from <= 1500 && g.to >= 1500) && now.peaks.some((p) => Math.abs(p.at - 1500) <= 75), `流しで何度も乗せた所（1500m）は色と手のマーク（${now.peaks.map((p) => Math.round(p.at) + 'm').join('・')}）`);
+  ok(now.segs.some((g) => g.level === 2 && g.from <= 1500 && g.to >= 1500), '一番多い所は濃く');
+}
+
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS');
 process.exit(fails ? 1 : 0);

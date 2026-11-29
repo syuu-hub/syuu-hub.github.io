@@ -1,15 +1,15 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=47';
-import { ValhallaClient } from './valhalla.js?v=47';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=47';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=47';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=47';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=47';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=47';
-import { profText, manualProf } from './profile.js?v=47';
-import { fitModel, pickupRate } from './model.js?v=47';
-import { isDark, sunTimes, mapColors } from './theme.js?v=47';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=47';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=47';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=49';
+import { ValhallaClient } from './valhalla.js?v=49';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=49';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=49';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=49';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=49';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=49';
+import { profText, manualProf } from './profile.js?v=49';
+import { fitModel, pickupRate } from './model.js?v=49';
+import { isDark, sunTimes, mapColors } from './theme.js?v=49';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=49';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=49';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -301,12 +301,12 @@ map.on('load', () => {
   const lineLayout = { 'line-join': 'round', 'line-cap': 'round' };
   map.addLayer({ id: 'route-later-casing', type: 'line', source: 'route', filter: ['>=', ['get', 'leg'], 1], layout: lineLayout, paint: { 'line-color': '#5b6f99', 'line-width': lw(5, 14), 'line-opacity': 0.55 } }, firstSymbol);
   map.addLayer({ id: 'route-later-line', type: 'line', source: 'route', filter: ['>=', ['get', 'leg'], 1], layout: lineLayout, paint: { 'line-color': '#a8c3f5', 'line-width': lw(3, 9), 'line-opacity': 0.85 } }, firstSymbol);
-  // ルート上の手上げの需要：ルートの下に橙の太い帯（手上げの需要が中くらい以上の所。2倍以上は濃く）。ルートの青はそのまま上に。
+  // ルート上の手上げの需要：ルートの下に橙の帯（流しの乗車が近くに2件分以上ある所だけ。4件分以上は濃く。1件だけの所は塗らない）。ルートの青はそのまま上に。
   // 色はどの色覚でも見分けやすい橙（カラーユニバーサルデザイン）
   const hailVis = cfg.hailOn === false ? 'none' : 'visible';
   map.addSource('hailroute', { type: 'geojson', data: empty });
   map.addLayer({ id: 'hail-band', type: 'line', source: 'hailroute', filter: ['==', ['geometry-type'], 'LineString'], layout: { ...lineLayout, visibility: hailVis },
-    paint: { 'line-color': '#e69f00', 'line-width': lw(16, 44), 'line-opacity': ['match', ['get', 'level'], 2, 0.85, 0.5], 'line-blur': 1 } });
+    paint: { 'line-color': '#e69f00', 'line-width': lw(11, 30), 'line-opacity': ['match', ['get', 'level'], 2, 0.9, 0.55] } });
   map.addLayer({ id: 'route-casing', type: 'line', source: 'route', filter: ['==', ['get', 'leg'], 0], layout: lineLayout, paint: { 'line-color': '#0b57d0', 'line-width': lw(7, 22) } });
   map.addLayer({ id: 'route-line', type: 'line', source: 'route', filter: ['==', ['get', 'leg'], 0], layout: lineLayout, paint: { 'line-color': '#4c8df6', 'line-width': lw(4.5, 16) } });
   // 次の右左折：交差点の手前から曲がった先までの白い矢印
@@ -689,8 +689,8 @@ function drawHail() {
   if (!nav.route || riding || cfg.hailOn === false) { if (drawHail.key !== 'none') { src.setData(empty); drawHail.key = 'none'; } return; }
   const rid = drawRoute.ids && drawRoute.ids.get(nav.route);
   if (!drawHail.cache || drawHail.cache.rid !== rid || drawHail.cache.gen !== hailGen) {
-    const ref = hailDemand.refDens();
-    drawHail.cache = { rid, gen: hailGen, ...routeHailSegments(nav.route, (p) => hailDemand.rateAt(p, ref) * hailDemand.searchMin) };
+    // その地点のまわりに、今の時刻に近い流しの乗車が2件分以上ある所だけ（4件分以上は濃く）
+    drawHail.cache = { rid, gen: hailGen, ...routeHailSegments(nav.route, (p) => hailDemand.hotRatioAt(p), 0, 25, hailDemand.hotLevel2()) };
   }
   const startAt = puckAnim.route === nav.route && puckAnim.along != null ? Math.min(puckAnim.along, nav.along) : nav.along;
   const key = `${rid}|${hailGen}|${Math.floor(startAt / 20)}`; // 電池の節約：20m進むごと
