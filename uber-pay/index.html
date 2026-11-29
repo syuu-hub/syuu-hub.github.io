@@ -182,7 +182,6 @@
     const D = M + FEE - U;           // 割引額
     const now = [], after = [], rep = {}, alerts = [];
     let title, salary = null;
-    const input = `Uber端末に ${A(M)} と入力 → ${A(U)} と表示`;
     const receipt = n => `領収書の金額を二重線で訂正し、${A(n)} と記入 <span class="note">納金時に提出</span>`;
 
     if (D < 0){
@@ -194,7 +193,6 @@
       if (D <= FEE){
         salary = U - M;
         title = D === 0 ? '現金・割引なし' : '現金・割引あり';
-        now.push(input);
         now.push(`${A(U)} を受け取る`);
         now.push(`${K('空車')} を押す（領収書の訂正なし）`);
         rep['現金収入'] = M;
@@ -202,7 +200,6 @@
       } else {
         title = '現金・割引あり（表示がメーター以下）';
         const diff = M - U;
-        now.push(input);
         now.push(`${A(U)} を受け取る`);
         now.push(`メーターの ${K('発行')} で領収書を出す`);
         now.push(`${K('空車')} を押す`);
@@ -212,14 +209,12 @@
       }
     } else if (D === 0){
       title = 'クレジット・割引なし';
-      now.push(input);
       now.push(`${K('1/2')} → ${K('立替')} →「${FEE}」入力・確定 → ${K('その他')}`);
       now.push(`メーターが ${A(M + FEE)} になったのを確認`);
       now.push(`後席タブレットでクレジット決済`);
       rep['クレジット'] = M + FEE;
     } else if (D < FEE){
       title = 'クレジット・割引あり';
-      now.push(input);
       now.push(`メーターの ${K('発行')} で領収書を出す`);
       now.push(`${K('1/2')} → ${K('立替')} →「${U - M}」入力・確定 → ${K('その他')}`);
       now.push(`メーターが ${A(U)} になったのを確認`);
@@ -228,7 +223,6 @@
       rep['クレジット'] = U;
     } else {
       title = 'クレジット・割引あり（表示がメーター以下）';
-      now.push(input);
       now.push(`メーターの ${K('発行')} で領収書を出す`);
       now.push(`${K('1/2')} → ${K('立替')} →「${FEE}」入力・確定 → ${K('その他')}`);
       now.push(`メーターが ${A(M + FEE)} になったのを確認`);
