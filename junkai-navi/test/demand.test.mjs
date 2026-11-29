@@ -304,7 +304,7 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   const ref = dm.refDens();
   const before = routeHailSegments(route, (p) => dm.rateAt(p, ref) * dm.searchMin); // 以前：450mのエリアごと、中くらい以上
   const now = routeHailSegments(route, (p) => dm.hotRatioAt(p), 0, 25, dm.hotLevel2());
-  ok(cover(now) <= 0.25 && cover(now) < cover(before) * 0.6, `色を付ける長さ：以前 ${(cover(before) * 100).toFixed(0)}% → 今 ${(cover(now) * 100).toFixed(0)}%（ルート3kmのうち）`);
+  ok(cover(now) <= 0.25 && cover(now) < cover(before) * 0.7, `色を付ける長さ：以前 ${(cover(before) * 100).toFixed(0)}% → 今 ${(cover(now) * 100).toFixed(0)}%（ルート3kmのうち）`);
   ok(now.segs.some((g) => g.from <= 1500 && g.to >= 1500) && now.peaks.some((p) => Math.abs(p.at - 1500) <= 75), `流しで何度も乗せた所（1500m）は色と手のマーク（${now.peaks.map((p) => Math.round(p.at) + 'm').join('・')}）`);
   ok(now.segs.some((g) => g.level === 2 && g.from <= 1500 && g.to >= 1500), '一番多い所は濃く');
 }

@@ -1,11 +1,11 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=53';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=53';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=54';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=54';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=53';
-import { activeVenues, VENUES } from './events.js?v=53';
-import { DEFAULT_PARAMS, POI_HS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=53';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=54';
+import { activeVenues, VENUES } from './events.js?v=54';
+import { DEFAULT_PARAMS, POI_HS, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=54';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -63,7 +63,7 @@ export function routeHailSegments(route, ratioAt, from = 0, step = 40, l2 = 2) {
 // （通り抜ける時間は移動の中に入っているので、別には足さない）
 // エリアが1つの時は f ÷（移動 ＋ 探す時間）になり、expectedRevenueRate と同じ
 export const BG_SHARE = 0.2;
-export const HOT_RIDES = 2, HOT2 = 4, HOT_HS = 120; // ルートに色を付ける：流しの乗車が近く（約120m。市街地の1ブロックほど）に2件分以上（濃くするのは4件分以上）
+export const HOT_RIDES = 1.5, HOT2 = 3, HOT_HS = 120; // ルートに色を付ける：流しの乗車が近く（約120m。市街地の1ブロックほど）に1.5件分以上（濃くするのは3件分以上）
 export const PASS_MIN = 1.5; // 1つのエリア（約450m）を通り抜ける時間（分）。市街地 20km/h で約1.4分
 export const passProb = (searchMin, passMin = PASS_MIN) => 1 - Math.exp(-passMin / Math.max(0.1, searchMin));
 // stops：[{ legMin（前の所からの移動の分）, searchMin（そのエリアで乗車が見つかるまでの平均の分）, fare（運賃の比） }]
@@ -307,7 +307,7 @@ export class DemandEngine {
     return v;
   }
   // ルートの色付け用：その地点のまわり（1ブロックほど。HOT_HS）で、今の時刻に近い流しの乗車が何件分あるかを HOT_RIDES 件で割った値
-  // 1以上＝「流しで何度も（2件分以上）乗せた所」、HOT2/HOT_RIDES 以上＝4件分以上。1件だけの所は塗らない
+  // 1以上＝「流しで何度も（1.5件分以上）乗せた所」、HOT2/HOT_RIDES 以上＝3件分以上。1件だけ離れてある所は塗らない
   hotRatioAt(p) {
     const k = this.kde;
     if (k) return this.kdeAt(p, null, null, Math.min(k.hs, HOT_HS), k.g) / HOT_RIDES;
