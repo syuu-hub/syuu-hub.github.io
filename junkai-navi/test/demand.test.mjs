@@ -309,5 +309,34 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   ok(now.segs.some((g) => g.level === 2 && g.from <= 1500 && g.to >= 1500), '一番多い所は濃く');
 }
 
+// ===== 地区の時刻の傾向で、1回だけの場所も今の時刻に合う所を高く =====
+{
+  let x = 9; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  const N = [135.19, 34.695], D = [135.215, 34.68];
+  const dm = new DemandEngine();
+  const t0 = T('2026-11-24T00:00:00+09:00');
+  for (let i = 0; i < 80; i++) {
+    const night = i % 2 === 0, c = night ? N : D, p = destination(c, rnd() * 360, 100 + rnd() * 450);
+    dm.csvRides.push({ lng: p[0], lat: p[1], t: t0 - (1 + (i % 30)) * 864e5 + (night ? 21 : 12) * 3600e3, name: night ? '夜の街' : '昼の街' });
+  }
+  dm.csvRides.sort((a, b) => a.t - b.t);
+  const share = (when) => { dm.areas = new Map(); dm.update(new Date(when), 1); let n = 0, d = 0; for (const a of dm.areas.values()) { if (a.name === '夜の街') n += a.dens; else d += a.dens; } return n / (n + d); };
+  const night = share('2026-11-24T21:00:00+09:00'), noon = share('2026-11-24T12:00:00+09:00');
+  ok(night > 0.6 && noon < 0.4, `1回だけの場所ばかりでも、夜は夜の街（${(night * 100).toFixed(0)}%）・昼は昼の街（${((1 - noon) * 100).toFixed(0)}%）を高く`);
+}
+
+// ===== 街の成り立ちを混ぜる：乗車の無い駅も、朝のラッシュには候補に =====
+{
+  const dm = new DemandEngine();
+  const o = [135.19, 34.69], st = destination(o, 0, 1500), bar = destination(o, 180, 1500);
+  for (let k = 0; k < 10; k++) { const p = destination(o, k * 36, 100); dm.csvRides.push({ lng: p[0], lat: p[1], t: T('2026-11-10T13:00:00+09:00') + k * 864e5, name: '昼の街', kind: '流し' }); }
+  dm.poiSpots = [{ lng: st[0], lat: st[1], cat: 'station', name: '北の駅' }, ...Array.from({ length: 20 }, (_, i) => { const p = destination(bar, i * 18, 80); return { lng: p[0], lat: p[1], cat: 'nightlife', name: '南の繁華街' }; })];
+  const at = (when, lam) => { dm.model = { params: { hs: 200, st: 60, K: 8, dayPen: 0.5, K2: 0, lam } }; dm.areas = new Map(); dm.update(new Date(when), 1); const g = (n) => [...dm.areas.values()].find((x) => x.name === n); return { st: g('北の駅'), bar: g('南の繁華街') }; };
+  const rush = at('2026-11-25T08:00:00+09:00', 0.3), none = at('2026-11-25T08:00:00+09:00', 0), late = at('2026-11-26T00:30:00+09:00', 0.3);
+  ok(rush.st && rush.st.why.src.spot > 0 && rush.st.why.cats.station === 1, `乗車の無い駅も、朝のラッシュには候補に（${rush.st && rush.st.score.toFixed(2)}）`);
+  ok(!none.st && !none.bar, '混ぜる割合が0なら、乗車の無い駅・繁華街は候補にしない');
+  ok(rush.st.score > (rush.bar ? rush.bar.score : 0) && late.bar && late.bar.score > (late.st ? late.st.score : 0), `朝は駅、深夜は繁華街を高く（朝 駅${rush.st.score.toFixed(2)}・繁華街${rush.bar ? rush.bar.score.toFixed(2) : 0}／深夜 駅${late.st ? late.st.score.toFixed(2) : 0}・繁華街${late.bar.score.toFixed(2)}）`);
+}
+
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS');
 process.exit(fails ? 1 : 0);
