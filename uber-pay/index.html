@@ -53,10 +53,6 @@
   .field input{width:100%;background:transparent;border:0;outline:0;color:var(--text);
                font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right;padding:0}
   .field .yen{font-size:15px;color:var(--muted);font-weight:700}
-  .quick{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
-  .quick button{border:1px solid var(--border);background:transparent;color:var(--text);
-                border-radius:10px;padding:8px 4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
-  .quick button:active{background:var(--surface2)}
   .hint{font-size:12px;color:var(--muted);margin-top:8px}
   .case{display:flex;align-items:center;gap:10px;margin-bottom:12px}
   .badge{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;color:#fff;white-space:nowrap}
@@ -121,14 +117,7 @@
         <div class="row"><input id="uber" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"><span class="yen">円</span></div>
       </label>
     </div>
-    <div class="quick" id="quick">
-      <button data-d="0">割引なし<br>(+100)</button>
-      <button data-d="50">−50</button>
-      <button data-d="100">−100</button>
-      <button data-d="200">−200</button>
-      <button data-d="300">−300</button>
-    </div>
-    <p class="hint" id="hint">Uber端末にメーター金額を入力すると表示される金額を、右に入れてください。下のボタンは割引額から表示金額を自動で入れます。</p>
+    <p class="hint" id="hint">Uber端末にメーター金額を入力すると表示される金額を、右に入れてください。割引額は自動で計算します。</p>
   </section>
 
   <section id="result"></section>
@@ -315,12 +304,6 @@
   }
 
   document.querySelectorAll('#method button').forEach(b => b.addEventListener('click', () => setMethod(b.dataset.m)));
-  document.querySelectorAll('#quick button').forEach(b => b.addEventListener('click', () => {
-    const M = num(meterEl);
-    if (!M){ meterEl.focus(); return; }
-    uberEl.value = M + FEE - parseInt(b.dataset.d, 10);
-    render();
-  }));
   [meterEl, uberEl].forEach(el => el.addEventListener('input', render));
   setMethod(method);
 })();
