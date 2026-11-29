@@ -171,6 +171,17 @@
         <p class="hint">初期値は FOSSGIS の公開サーバー（毎秒1回まで・個人の試用向け）。本格運用は自前の Valhalla を指定してください。</p>
         <label>シミュレーション速度（km/h）<input id="set-sim" type="number" min="10" max="80" step="5"></label>
       </section>
+
+      <section class="group">
+        <h3>データのリセット</h3>
+        <p class="hint">押すと確認が出ます。4秒以内にもう一度押すと消します（元に戻せません）。</p>
+        <div class="row"><button id="btn-reset-demand" class="btn danger">需要データをリセット</button></div>
+        <p class="hint" id="reset-demand-info"></p>
+        <div class="row"><button id="btn-reset-places" class="btn danger">登録地点をリセット</button></div>
+        <p class="hint" id="reset-places-info"></p>
+        <div class="row"><button id="btn-reset-all" class="btn danger">すべて初期に戻す</button></div>
+        <p class="hint">設定・需要データ・登録地点・住所の検索結果をすべて消して、入れた時の状態に戻します。</p>
+      </section>
     </div>
   </div>
 </div>
@@ -241,6 +252,6 @@ window.addEventListener('error', function (e) { var b = document.getElementById(
 window.addEventListener('unhandledrejection', function (e) { var b = document.getElementById('toast'); if (b) { b.textContent = 'エラー: ' + (e.reason && e.reason.message || e.reason); b.classList.remove('hidden'); } });
 </script>
 <!-- 画面やプログラムを変えたら ?v= の番号を全ファイル（index.html・sw.js・js/*.js・diag.html）でそろえて上げる。古いJSが残ると起動時にエラーになる -->
-<script type="module" src="js/main.js?v=52"></script>
+<script type="module" src="js/main.js?v=53"></script>
 </body>
 </html>

@@ -1,15 +1,15 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=52';
-import { ValhallaClient } from './valhalla.js?v=52';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=52';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=52';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=52';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=52';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=52';
-import { profText, manualProf } from './profile.js?v=52';
-import { fitModel, pickupRate } from './model.js?v=52';
-import { isDark, sunTimes, mapColors } from './theme.js?v=52';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=52';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=52';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=53';
+import { ValhallaClient } from './valhalla.js?v=53';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=53';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=53';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=53';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=53';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=53';
+import { profText, manualProf } from './profile.js?v=53';
+import { fitModel, pickupRate } from './model.js?v=53';
+import { isDark, sunTimes, mapColors } from './theme.js?v=53';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=53';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=53';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -68,7 +68,8 @@ function load() {
     return c;
   } catch { return {}; }
 }
-function save() { try { localStorage.setItem(STORE, JSON.stringify(cfg)); return true; } catch { return false; /* 容量超過など */ } }
+var saveDisabled = false;
+function save() { if (saveDisabled) return false; try { localStorage.setItem(STORE, JSON.stringify(cfg)); return true; } catch { return false; /* 容量超過など */ } }
 
 // ===== 需要エンジン =====
 const demand = new DemandEngine();
@@ -199,7 +200,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=52', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=53', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots });
@@ -919,6 +920,7 @@ function openSettings() {
   $('set-theme-info').textContent = themeInfo();
   document.querySelectorAll('input[name=set-pick]').forEach((r) => (r.checked = r.value === (cfg.pickMode === 'nearest' ? 'nearest' : 'demand')));
   $('set-events').checked = !!cfg.eventsOn;
+  resetInfo();
   $('set-event-info').textContent = eventSettingText();
   $('set-router').value = cfg.routerUrl;
   $('set-sim').value = cfg.simSpeed;
@@ -1397,6 +1399,45 @@ $('btn-fetch').onclick = async () => {
   $('set-spots').textContent = `取得済み ${cfg.spots.length} 件`;
   syncDemand(); demand.update(demandTime(), 1); refreshHeat(); renderStart();
 };
+// ===== データのリセット（2回押して消す。4秒以内） =====
+const armed = {};
+const confirmTwice = (id, msg) => {
+  if (Date.now() - (armed[id] || 0) > 4000) { armed[id] = Date.now(); toast(msg, 4000); return false; }
+  armed[id] = 0;
+  return true;
+};
+function resetInfo() {
+  const n = cfg.csvRides.length, sp = cfg.spots.length, ev = (cfg.eventFeed && cfg.eventFeed.events.length) || 0;
+  $('reset-demand-info').textContent = `消すもの：読み込んだ営業ログ（乗車 ${n} 件）・営業ログで選んだ需要の見方・取得した需要スポット（${sp} 件）・イベント情報（${ev} 件）・回ったエリアの記録。設定と登録地点は残します`;
+  const pl = cfg.events.length + ((cfg.oldEvents && cfg.oldEvents.length) || 0);
+  $('reset-places-info').textContent = `消すもの：登録地点 ${pl} 件（営業ログから登録した地点も含む）。需要データと設定は残します`;
+}
+$('btn-reset-demand').onclick = () => {
+  if (!confirmTwice('demand', 'もう一度押すと、需要データ（営業ログ・需要スポット・イベント情報など）を消します')) return;
+  Object.assign(cfg, { csvRides: [], csvInfo: null, csvEmptyMin: 0, csvModel: null, spots: [], spotsCenter: null, eventFeed: null, eventLearn: null });
+  fitState.key = null; fitState.id++; // 計算中の需要の見方は使わない
+  demand.visited = new Map(); demand.areas = new Map(); hailDemand.areas = new Map();
+  applyDemandChange(); showSourcePanels(); resetInfo(); drawHail.key = null; drawHail();
+  $('set-spots').textContent = '取得済み 0 件';
+  toast('需要データを消しました');
+};
+$('btn-reset-places').onclick = () => {
+  if (!confirmTwice('places', 'もう一度押すと、登録地点をすべて消します')) return;
+  cfg.events = []; cfg.oldEvents = [];
+  applyDemandChange(); resetInfo();
+  if (typeof renderPlaces === 'function') renderPlaces();
+  if (typeof renderEvents === 'function') renderEvents();
+  $('btn-places').textContent = '登録地点の一覧を開く（0件）';
+  toast('登録地点を消しました');
+};
+$('btn-reset-all').onclick = () => {
+  if (!confirmTwice('all', 'もう一度押すと、設定・需要データ・登録地点をすべて消して初期に戻します')) return;
+  if (running) stop();
+  try { localStorage.removeItem(STORE); } catch { /* noop */ }
+  saveDisabled = true; // 読み込み直すまで、今の設定を保存し直さない
+  location.reload();
+};
+
 $('btn-clear-spots').onclick = () => { cfg.spots = []; cfg.spotsCenter = null; save(); $('set-spots').textContent = '取得済み 0 件'; renderStart(); };
 document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => $(b.dataset.close).classList.add('hidden')));
 document.querySelectorAll('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) m.classList.add('hidden'); }));
