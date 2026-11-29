@@ -1,9 +1,9 @@
 {
- "updated": "2026-11-28",
+ "updated": "2026-11-29",
  "status": {
   "world": 21,
-  "kih": 17,
-  "bunka": 37,
+  "kih": 16,
+  "bunka": "error: fetch failed",
   "kcc": 41,
   "vissel": 4,
   "storks": 3,
@@ -12,91 +12,6 @@
   "ships": 18
  },
  "events": [
-  {
-   "date": "2026-11-28",
-   "start": "11:00",
-   "end": "13:30",
-   "venue": "神戸文化ホール 中ホール",
-   "cap": 900,
-   "title": "第39回 藤園会日本舞踊公演",
-   "open": "10:30",
-   "price": "5,000円・自由席",
-   "contact": "藤園会（トウエンカイ） 代表 藤間莉佳子 090-3943-0383",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-11-28",
-   "start": "15:00",
-   "end": "17:00",
-   "venue": "ノエビアスタジアム神戸",
-   "cap": 30000,
-   "title": "ヴィッセル神戸 vs 千葉",
-   "sport": true,
-   "performer": "明治安田Ｊ１リーグ 第17節",
-   "url": "https://www.jleague.jp/match/j1/2026/112808",
-   "src": "vissel"
-  },
-  {
-   "date": "2026-11-28",
-   "start": "17:00",
-   "end": "19:30",
-   "venue": "神戸国際会館こくさいホール",
-   "cap": 2000,
-   "title": "尾崎亜美 50th Amii-versary Concert Tour 2026",
-   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2139",
-   "performer": "尾崎亜美",
-   "price": "全席指定：8,500円（消費税込） 全席指定",
-   "contact": "神戸国際会館 078-231-8162 (平日9:30～18:00）",
-   "src": "kih"
-  },
-  {
-   "date": "2026-11-28",
-   "start": "18:00",
-   "end": "20:30",
-   "venue": "神戸文化ホール 大ホール",
-   "cap": 2000,
-   "title": "西神戸吹奏楽団 第47回定期演奏会",
-   "open": "17:30",
-   "price": "500円・自由席",
-   "contact": "西神戸吹奏楽団 090-3629-1867",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-11-28",
-   "start": null,
-   "end": "17:00",
-   "venue": "神戸国際展示場",
-   "cap": 5000,
-   "title": "就職博＆転職博",
-   "day": true,
-   "contact": "株式会社学情",
-   "url": "https://re-katsu.jp/career/events/evt_dtl?p1=evt2344",
-   "src": "kcc"
-  },
-  {
-   "date": "2026-11-28",
-   "start": null,
-   "end": "17:00",
-   "venue": "神戸国際会議場",
-   "cap": 3000,
-   "title": "第40回日本耳鼻咽喉科頭頸部外科学会秋季大会",
-   "day": true,
-   "contact": "神戸大学大学院医学研究科 耳鼻咽喉科頭頸部外科学分野",
-   "url": "https://www.congre.co.jp/shukitaikai40/",
-   "src": "kcc"
-  },
-  {
-   "date": "2026-11-28",
-   "start": null,
-   "end": "17:00",
-   "venue": "神戸国際展示場",
-   "cap": 5000,
-   "title": "ワールドアトリエセール",
-   "day": true,
-   "contact": "株式会社ワールドストアパートナーズ",
-   "url": "https://store.world.co.jp/s/brand/ateliersale/kobe.html",
-   "src": "kcc"
-  },
   {
    "date": "2026-11-29",
    "start": "11:00",
