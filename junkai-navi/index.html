@@ -103,7 +103,7 @@
 
       <section class="group">
         <h3>タクシーアナライザの乗車で使う種類</h3>
-        <p class="hint">「アナライザのCSV」と、登録地点への読み込みの両方に使います。初期は流しだけ（乗り場は待てば乗れる場所、アプリ配車・無線・予約は呼ばれた場所なので外します）。</p>
+        <p class="hint">「アナライザのCSV」と、登録地点への読み込みの両方に使います。初期は流しとアプリ配車・無線・予約（乗り場は待てば乗れる場所なので外します）。アプリ配車の需要がある所の近くを回ると、配車の依頼も受けやすくなります。手上げの需要は、この設定に関わらず流しの乗車から見て、ルートの上に橙で出します。</p>
         <div class="chips">
           <label><input name="set-kind" value="street" type="checkbox">流し</label>
           <label><input name="set-kind" value="stand" type="checkbox">乗り場</label>
@@ -185,7 +185,7 @@
         <label class="btn ghost file-btn pl-file"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>CSVで読み込み<input id="pl-csv" type="file" accept=".csv,text/csv" hidden></label>
         <button id="pl-export" class="btn ghost"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>CSVで保存</button>
       </div>
-      <details class="more"><summary>CSVの形式と営業ログの読み込み</summary><p class="hint">CSVの列：名前, 住所, 緯度, 経度, 乗車回数, 時間帯（例 7-10, 18-24）, 曜日（例 平日、土日、月水金）。種類が「イベント」の行は使いません。名前と住所だけでも読み込めます（緯度・経度が空なら住所から調べます）。同じ名前・住所の地点は上書きします。<br>タクシーアナライザの営業ログCSV（出力・設定 → CSV出力 → 営業ログ）を選ぶと、乗車した場所ごとにまとめて登録します（乗車が多い場所ほど需要を高く見ます。設定の「タクシーアナライザの乗車で使う種類」に従い、初期は流しだけ（乗り場・アプリ配車等を除く）です。読み込み直すと、対象外になった場所は一覧から消えます）。</p></details>
+      <details class="more"><summary>CSVの形式と営業ログの読み込み</summary><p class="hint">CSVの列：名前, 住所, 緯度, 経度, 乗車回数, 時間帯（例 7-10, 18-24）, 曜日（例 平日、土日、月水金）。種類が「イベント」の行は使いません。名前と住所だけでも読み込めます（緯度・経度が空なら住所から調べます）。同じ名前・住所の地点は上書きします。<br>タクシーアナライザの営業ログCSV（出力・設定 → CSV出力 → 営業ログ）を選ぶと、乗車した場所ごとにまとめて登録します（乗車が多い場所ほど需要を高く見ます。設定の「タクシーアナライザの乗車で使う種類」に従い、初期は流しとアプリ配車・無線・予約（乗り場を除く）です。読み込み直すと、対象外になった場所は一覧から消えます）。</p></details>
 
       <form id="pl-form" class="pl-form hidden" autocomplete="off">
         <h3 id="pl-form-title">住所から追加</h3>
@@ -241,6 +241,6 @@ window.addEventListener('error', function (e) { var b = document.getElementById(
 window.addEventListener('unhandledrejection', function (e) { var b = document.getElementById('toast'); if (b) { b.textContent = 'エラー: ' + (e.reason && e.reason.message || e.reason); b.classList.remove('hidden'); } });
 </script>
 <!-- 画面やプログラムを変えたら ?v= の番号を全ファイル（index.html・sw.js・js/*.js・diag.html）でそろえて上げる。古いJSが残ると起動時にエラーになる -->
-<script type="module" src="js/main.js?v=46"></script>
+<script type="module" src="js/main.js?v=47"></script>
 </body>
 </html>
