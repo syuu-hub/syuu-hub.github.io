@@ -1,15 +1,15 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=46';
-import { ValhallaClient } from './valhalla.js?v=46';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=46';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=46';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=46';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=46';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=46';
-import { profText, manualProf } from './profile.js?v=46';
-import { fitModel, pickupRate } from './model.js?v=46';
-import { isDark, sunTimes, mapColors } from './theme.js?v=46';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=46';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=46';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=47';
+import { ValhallaClient } from './valhalla.js?v=47';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=47';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=47';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=47';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=47';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=47';
+import { profText, manualProf } from './profile.js?v=47';
+import { fitModel, pickupRate } from './model.js?v=47';
+import { isDark, sunTimes, mapColors } from './theme.js?v=47';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=47';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=47';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -41,7 +41,7 @@ const cfg = Object.assign(
     lastCenter: null,
     demandSource: 'manual', // manual: 任意で設定 / csv: タクシーアナライザのCSV
     csvRides: [],
-    csvKinds: { ...DEFAULT_KINDS }, // 使う乗車の種類（初期は流しだけ。乗り場は除く）
+    csvKinds: { ...DEFAULT_KINDS }, // 使う乗車の種類（初期は流しとアプリ配車・無線・予約。乗り場は除く）
     csvInfo: null,
     csvEmptyMin: 0, // 営業ログの、空車で走っていた時間の合計（分）
     csvModel: null,
@@ -59,6 +59,8 @@ function load() {
     delete c.csvStreetOnly; delete c.autoEvents;
     // 行き先の選び方の初期設定を「需要の高さ優先」に変えた（一度だけ切り替える。その後に選んだ設定はそのまま）
     if (!c.pickDefault2) { c.pickMode = 'demand'; c.pickDefault2 = true; }
+    // 使う乗車の種類の初期設定にアプリ配車・無線・予約を加えた（一度だけ切り替える。その後に選んだ設定はそのまま）
+    if (!c.kindsDefault2) { if (c.csvKinds) c.csvKinds = { ...c.csvKinds, app: true }; c.kindsDefault2 = true; }
     if (Array.isArray(c.events) && c.events.some((e) => e.kind === 'event')) {
       c.oldEvents = (c.oldEvents || []).concat(c.events.filter((e) => e.kind === 'event'));
       c.events = c.events.filter((e) => e.kind !== 'event');

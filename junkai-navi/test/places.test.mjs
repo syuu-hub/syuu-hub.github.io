@@ -95,7 +95,7 @@ if (real) {
   ok(rp.items.length > 0 && rp.items.every((x) => x.q.length), '実データの全地点に調べる候補がある');
 }
 
-// 乗車の種類で絞る（初期は流しだけ）
+// 乗車の種類で絞る（流しだけにした時）
 const kl = csvToPlaces('\ufeff' + log, { kinds: { street: true, stand: false, app: false } });
 ok(kl.analyzer.used === 2 && !kl.items.some((x) => x.name === '新神戸駅'), `乗り場を除くと流しの ${kl.analyzer.used}件だけ`);
 // 読み込み直すと、営業ログ由来で対象外になった地点は消える（手で登録した地点は残る）
