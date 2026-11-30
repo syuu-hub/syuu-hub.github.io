@@ -1948,6 +1948,7 @@ const ownPayKey = name => isGoName(name) ? 'gopay' : 'app';   // GO のアプリ
 const appFeeFor = (cfg, pay) => (pay === appPayKey(cfg) ? cfg.fee : cfg.feeOther) || 0;
 const handleFeeFor = (cfg, pay) => (pay === appPayKey(cfg) ? cfg.handle : cfg.handleOther) || 0;   // 取扱手数料
 const feeInFor = () => true;   // 手数料はいつも売上に含める（売上外にしない）
+const tollOut = r => r.toll && !(r.fare && r.fare.tollIn) ? r.toll : 0;   // 売上外の高速代（以前の記録だけ。今は売上に含める）
 const feeOut = r => r.fare && r.fare.feeIn ? 0 : ((r.fare || {}).appFee || 0) + ((r.fare || {}).handleFee || 0);   // 売上外の手数料
 // 待機・休憩は一時的な状態：空車／実車、または同じボタンの再タップで解除して空車へ
 const PAUSE = ['wait'];
@@ -2017,7 +2018,8 @@ function freshState() {
   };
 }
 // 設定の引き継ぎ：機能の変更で設定の形が変わった時は、ここで古い値を新しい設定に移す（消さずに引き継ぐ）
-const SETTINGS_VER = 14;   // 14：売上の締め日の既定を20日に（末日のままだった設定も20日に）
+const SETTINGS_VER = 15;   // 15：高速代も売上に含める（以前の記録は fixTollIn で直す）
+//   // 14：売上の締め日の既定を20日に（末日のままだった設定も20日に）
 //   // 13：決済方法の「アプリ決済」をなくし、GO Pay をどの乗車でも使える決済方法に（記録は fixGoPay で直す）
 //   // 12：アプリ内決済はアプリごとに名前1つ（GO Pay は GO のアプリ内決済に。記録は fixAppPay で直す）
 //   // 11：手数料は決済方法に関係なく売上に含める（fixFeeIn をもう一度）
@@ -2105,6 +2107,7 @@ function loadState() {
       if (((s.settings || {}).sv || 0) < 11) fixFeeIn(s);
       if (((s.settings || {}).sv || 0) < 12) fixAppPay(s);
       if (((s.settings || {}).sv || 0) < 13) fixGoPay(s);
+      if (((s.settings || {}).sv || 0) < 15) fixTollIn(s);
       return { ...base, ...s, settings: { ...base.settings, ...migrateSettings({ ...s.settings }) } };
     }
   } catch (e) { LOAD_ERR = true; try { localStorage.setItem(BROKEN_KEY, raw); } catch (e2) {} }
@@ -2820,7 +2823,7 @@ function reportPays(rides, withToll = false) {
     if (!g.has(key)) g.set(key, { label, n: 0, amt: 0, toll: 0, rides: [] });
     if (r) {
       const x = g.get(key); x.n++; x.amt += r.total; x.rides.push(r);
-      if (withToll && r.toll) { x.amt += r.toll; x.toll += r.toll; }
+      if (withToll && r.toll) { x.amt += tollOut(r); x.toll += r.toll; }   // 高速代は売上に含む（以前の記録だけ足す）
     }
   };
   for (const p of PAYS()) if (p.k !== 'app') add(p.k, p.label);
@@ -2876,7 +2879,8 @@ function openRide(id, dir = 0) {
   };
   $('#rdDate').textContent = ymdShow(r.ts);
   // 上：売上（大きく）と、支払い（印）・乗車種別（文字）→ 料金の内訳 → 乗車・降車 → メモ
-  const paid = r.total + (r.toll || 0) + outFee;   // お支払い金額（売上外を含む）
+  const paid = r.total + tollOut(r) + outFee;   // お支払い金額（売上外を含む）
+  const tIn = r.toll && !tollOut(r);   // 高速代は売上に含む
   const kl = kindLabel(r.kind, r.app);
   $('#rdBody').innerHTML = `
     <div class="rd-amt">
@@ -2894,10 +2898,11 @@ function openRide(id, dir = 0) {
         ${f.handi ? frow('障害者割', '−' + yen(f.handi), 'disc') : ''}
         ${f.feeIn && f.appFee ? frow('アプリ手数料', '+' + yen(f.appFee)) : ''}
         ${f.feeIn && f.handleFee ? frow('取扱手数料', '+' + yen(f.handleFee)) : ''}
-        ${(f.pickup || f.long || f.handi || f.feeIn) && (r.toll || outFee) ? frow('割引適用後合計', yen(r.total), 'sub') : ''}
+        ${tIn ? frow('高速代', '+' + yen(r.toll)) : ''}
+        ${(f.pickup || f.long || f.handi || f.feeIn || tIn) && (tollOut(r) || outFee) ? frow('割引適用後合計', yen(r.total), 'sub') : ''}
         ${!f.feeIn && f.appFee ? `<div class="fr out"><span>アプリ手数料<small>売上外</small></span><b>+${yen(f.appFee)}</b></div>` : ''}
         ${!f.feeIn && f.handleFee ? `<div class="fr out"><span>取扱手数料<small>売上外</small></span><b>+${yen(f.handleFee)}</b></div>` : ''}
-        ${r.toll ? `<div class="fr out"><span>高速代<small>売上外</small></span><b>+${yen(r.toll)}</b></div>` : ''}
+        ${tollOut(r) ? `<div class="fr out"><span>高速代<small>売上外</small></span><b>+${yen(r.toll)}</b></div>` : ''}
         ${frow('お支払い金額', yen(paid), 'sum')}
       </div>
     </section>` : ''}
@@ -2984,12 +2989,12 @@ function openReport(id, keep) {
   const row = (label, n, amt, cls = '', note = '') => `<div class="rr ${cls}"><span class="l">${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</span><span class="n">${n != null ? n + '<i>件</i>' : ''}</span><b>${yen(amt)}</b></div>`;
   const cnt = f => rides.filter(f).length;
   const extras = [
-    st.toll && row('高速代', st.tollN, st.toll, 'out', '売上外'),
+    st.toll && row('高速代', st.tollN, st.toll, '', '売上に含む'),
     st.fare.long && row('遠距離割', cnt(r => r.fare.long), st.fare.long, 'disc', '差引済'),
     st.fare.handi && row('障害者割', cnt(r => r.fare.handi), st.fare.handi, 'disc', '差引済'),
   ].filter(Boolean);
   $('#rpDate').textContent = ymdShow(sh.start);
-  const pn = pays.reduce((a, p) => a + p.n, 0), pa = pays.reduce((a, p) => a + p.amt, 0);
+
   $('#rpBody').innerHTML = `
     <div class="rp-head">
       <div class="rp-times num"><span><small>出庫</small>${hhmm(sh.start)}</span><i>→</i><span><small>入庫</small>${sh.end ? hhmm(sh.end) : '営業中'}</span><span class="du"><small>営業時間</small>${dur(st.elapsed)}</span></div>
@@ -3006,8 +3011,8 @@ function openReport(id, keep) {
           return row(tk ? 'チケット' : p.label, p.n, p.amt, 'pay-fold', [tk, p.toll && `うち高速代 ${yen(p.toll)}`].filter(Boolean).join(' ・ ')).replace('<div class="rr pay-fold', `<div data-pf="${esc(p.k)}" role="button" tabindex="0" aria-expanded="${openPf.includes(p.k)}" class="rr pay-fold`) +
             `<div class="rp-rides"${openPf.includes(p.k) ? '' : ' hidden'}>${p.rides.map((r, i) => `<button class="rp-ride" data-rd="${r.id}">
               <span class="i num">${i + 1}</span><span class="t num">${r.start ? hhmm(r.start) : '<i class="nil">--:--</i>'}<i class="to">–</i>${hhmm(r.ts)}${r.kind !== 'street' ? `<em>${esc(kindLabel(r.kind, r.app))}</em>` : ''}</span>
-              <span class="a num">${yen(r.total)}${r.toll ? `<small>＋高速${yen(r.toll)}</small>` : ''}</span></button>`).join('')}</div>`; }).join('') || '<div class="rr zero"><span class="l">乗車記録なし</span></div>'}
-        ${st.toll && pays.length ? row('計', pn, pa, 'sum', '高速代込み') : ''}
+              <span class="a num">${yen(r.total + tollOut(r))}${r.toll ? `<small>うち高速${yen(r.toll)}</small>` : ''}</span></button>`).join('')}</div>`; }).join('') || '<div class="rr zero"><span class="l">乗車記録なし</span></div>'}
+
       </div>
     </section>
     ${extras.length ? `<section class="rp-sec">
@@ -3046,7 +3051,7 @@ function shiftStats(sh) {
   const elapsed = end - sh.start;
   return {
     rides, count: rides.length, sales, byPay, fare, time, pauses, working, elapsed,
-    toll: rides.reduce((a, r) => a + (r.toll || 0), 0), tollN: rides.filter(r => r.toll).length,   // 高速代：売上に含めない
+    toll: rides.reduce((a, r) => a + (r.toll || 0), 0), tollN: rides.filter(r => r.toll).length,   // 高速代（売上に含む）
     occRate: working > 60000 ? time.occupied / working : null,
     hourly: working > 15 * 60000 ? sales / (working / 3600000) : null,
     avg: rides.length ? sales / rides.length : null,
@@ -4971,7 +4976,7 @@ function openEntry(rideId, shiftId) {
   if (r) {
     E = {
       editId: r.id, start: r.start, ts: r.ts,
-      amount: r.total ? String(r.total + (r.toll || 0) + feeOut(r)) : '', app: r.app || null, noPickup: !!r.noPickup,
+      amount: r.total ? String(r.total + tollOut(r) + feeOut(r)) : '', app: r.app || null, noPickup: !!r.noPickup,
       handi: !!r.fare.handi,
       pay: r.pay, kind: r.kind || 'street', ticket: r.ticket || null, toll: r.toll || 0,
       from: { ...(r.from || {}) }, to: { ...(r.to || {}) }, dirty: {},
@@ -5042,7 +5047,7 @@ function entryBreakdown() {
   const feeIn = feeInFor(cfg, E.pay) && !!(appFee || handleFee);   // 手数料は売上に含める
   const { fare, long, handi } = solveFare(net, !!E.handi);   // 遠距離割は自動（設定の金額を超えた時だけ効く）
   // total：売上（高速代は売上外。アプリ手数料・取扱手数料はアプリ内決済の時だけ売上、それ以外は売上外）、meter：割引後の運賃、fare：割引前の運賃（メーター運賃）
-  return { gross, pickup, appFee, handleFee, feeIn, toll, long, handi, fare, total: gross - toll - (feeIn ? 0 : appFee + handleFee), meter: net };
+  return { gross, pickup, appFee, handleFee, feeIn, toll, long, handi, fare, total: gross - (feeIn ? 0 : appFee + handleFee), meter: net };   // 高速代も売上に含める
 }
 // 以前の記録：アプリ手数料・取扱手数料を売上に含めていたのを外す（設定の版 6）
 function fixAppFees(s) {
@@ -5069,6 +5074,8 @@ function fixFeeIn(s) {
   }
 }
 // 以前の記録：GO Pay で記録した乗車を、そのアプリのアプリ内決済（'app'）に（設定の版 12）
+// 以前の記録：高速代を売上外にしていたのを売上に含める（設定の版 15）
+function fixTollIn(s) { for (const r of s.rides || []) if (r.toll && r.fare && !r.fare.tollIn) { r.total += r.toll; r.fare.tollIn = true; } }
 function fixAppPay(s) { for (const r of s.rides || []) if (r.pay === 'gopay') r.pay = 'app'; }
 // 以前の記録：GO のアプリ内決済で記録した乗車を GO Pay（gopay）に（設定の版 13）
 function fixGoPay(s) {
@@ -5139,8 +5146,8 @@ function renderEntry() {
   $('#eFare').innerHTML = yenHtml(total);
   const bd = entryBreakdown();
   const fees = [bd.appFee && `アプリ手数料 +${yen(bd.appFee)}`, bd.handleFee && `取扱手数料 +${yen(bd.handleFee)}`].filter(Boolean);
-  const parts = [bd.pickup && '迎車料金 +' + yen(bd.pickup), ...(bd.feeIn ? fees : [])].filter(Boolean);
-  const outs = [...(bd.feeIn ? [] : fees.map(t => t + '（売上外）')), E.toll && `高速代 +${yen(E.toll)}（売上外）`].filter(Boolean);
+  const parts = [bd.pickup && '迎車料金 +' + yen(bd.pickup), ...(bd.feeIn ? fees : []), E.toll && `高速代 +${yen(E.toll)}`].filter(Boolean);
+  const outs = [...(bd.feeIn ? [] : fees.map(t => t + '（売上外）'))].filter(Boolean);
   const discs = [bd.long && '遠距離割 −' + yen(bd.long), bd.handi && '障害者割 −' + yen(bd.handi)].filter(Boolean);
   const brk = $('#eBreak');
   const short = total > 0 && bd.meter < 0;
@@ -5300,6 +5307,7 @@ function saveEntry() {
   const fare = { meter: bd.meter, pickup: bd.pickup, appFee: bd.appFee };
   if (bd.handleFee) fare.handleFee = bd.handleFee;
   if (bd.feeIn) fare.feeIn = true;
+  if (bd.toll) fare.tollIn = true;
   if (bd.long) fare.long = bd.long;
   if (bd.handi) fare.handi = bd.handi;
   const noPickup = hasPickup(E.kind) && !!E.noPickup;
@@ -5539,7 +5547,7 @@ function exportSummary() {
   const used = new Set(S.rides.map(r => r.pay));
   const csvPays = allPays().filter(p => !p.hidden || used.has(p.k));
   const head = ['営業日', '締め期間', '出庫', '入庫', '営業時間', '乗車回数', '営業収入合計',
-    '運賃', '迎車料金', 'アプリ手数料', '取扱手数料', '遠距離割', '障害者割', ...csvPays.map(p => p.label), '高速代（売上外）',
+    '運賃', '迎車料金', 'アプリ手数料', '取扱手数料', '遠距離割', '障害者割', ...csvPays.map(p => p.label), '高速代（売上に含む）',
     '実車時間', '空車時間', '待機時間', '実車率(%)', '目標', '達成率(%)'];
   const rows = shifts.map(s => {
     const st = shiftStats(s);
@@ -5576,6 +5584,7 @@ function restore(file) {
       if (((s.settings || {}).sv || 0) < 11) fixFeeIn(s);
       if (((s.settings || {}).sv || 0) < 12) fixAppPay(s);
       if (((s.settings || {}).sv || 0) < 13) fixGoPay(s);
+      if (((s.settings || {}).sv || 0) < 15) fixTollIn(s);
       S = { ...base, ...s, settings: { ...base.settings, ...migrateSettings({ ...s.settings }) } };
       save(); applySettings(); setView(S.settings.tab);
       toast('復元しました');
@@ -5661,7 +5670,10 @@ function importLogCsv(text) {
         pay: payKey(get(r, '決済方法'), app), kind, app: app ? { id: app.id, name: app.name } : null,
         from: loc(r, '乗車'), to: loc(r, '降車') };
       if (ticket) ride.ticket = { id: ticket.id, name: ticket.name };
-      if (num(r, '高速代')) ride.toll = num(r, '高速代');
+      if (num(r, '高速代')) {   // 高速代は売上に含める。運賃合計に入っていない（以前の出力）なら足す
+        ride.toll = num(r, '高速代'); fare.tollIn = true;
+        if (ride.total < fare.meter + fare.pickup + (fare.feeIn ? fare.appFee + (fare.handleFee || 0) : 0) + ride.toll) ride.total += ride.toll;
+      }
       items.push({ type: 'ride', ts: ride.start || ts, ride });
     }
   }
