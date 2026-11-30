@@ -2927,17 +2927,24 @@ function openRide(id, dir = 0) {
         ${!f.feeIn && f.appFee ? `<div class="fr out"><span>アプリ手数料<small>売上外</small></span><b>+${yen(f.appFee)}</b></div>` : ''}
         ${!f.feeIn && f.handleFee ? `<div class="fr out"><span>取扱手数料<small>売上外</small></span><b>+${yen(f.handleFee)}</b></div>` : ''}
         ${tollOut(r) ? `<div class="fr out"><span>高速代<small>売上外</small></span><b>+${yen(r.toll)}</b></div>` : ''}
-        ${frow('お支払い金額', yen(paid), 'sum')}
+        ${frow(uberCash(r) ? 'メーター合計' : 'お支払い金額', yen(paid), 'sum')}
       </div>
     </section>` : ''}
     ${(u => u ? `<section class="rp-sec">
-      <h3><span>Uber現金（日報）</span></h3>
+      <h3><span>Uber 現金の受け取り</span></h3>
       <div class="rd-fare num">
-        ${frow('Uber表示額（受取）', yen(u.shown))}
-        ${u.disc ? frow('Uber割引', '−' + yen(u.disc), 'disc') : frow('Uber割引', 'なし', 'zero')}
-        ${frow('日報「現金収入」', yen(r.total + tollOut(r) - u.uber))}
-        ${u.uber ? frow('日報「Uber」', yen(u.uber)) : ''}
-        ${frow('給与から回収（手配料）', u.salary ? yen(u.salary) : 'なし', u.salary ? '' : 'zero')}
+        ${frow('メーター合計', yen(u.gross))}
+        ${frow('手配料', '+' + yen(UBER_FEE))}
+        ${u.disc ? frow('Uber割引', '−' + yen(u.disc), 'disc') : ''}
+        ${frow('お客さまから受け取る', yen(u.shown), 'sum')}
+      </div>
+    </section>
+    <section class="rp-sec">
+      <h3><span>日報・精算</span></h3>
+      <div class="rd-fare num">
+        ${frow('現金収入', yen(u.gross - u.uber))}
+        ${u.uber ? frow('Uber', yen(u.uber)) : ''}
+        ${u.salary ? frow('給与から回収（手配料）', yen(u.salary)) : frow('給与からの回収', 'なし', 'zero')}
       </div>
     </section>` : '')(uberCash(r))}
     <section class="rp-sec">
