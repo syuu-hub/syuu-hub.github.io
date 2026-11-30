@@ -1,5 +1,6 @@
 // node test/navcore.test.mjs — 確定区間・案内ロック・エンドレス性の検証
 import { EndlessNavigator } from '../js/navcore.js';
+import { ValhallaClient, parseTrip } from '../js/valhalla.js';
 import { DemandEngine } from '../js/demand.js';
 import { destination, bearing, haversine, cumulative, pointAt, angleDiff, sampleLine } from '../js/geo.js';
 
@@ -289,6 +290,42 @@ console.log(`ツアー：作成 ${tourSizes.length} 回・平均 ${(tourSizes.re
   mode = 'normal';
 }
 function ok(c, m) { assert(c, m); if (c) console.log('OK:', m); }
+
+// ===== 高速道路・有料道路は使わない =====
+{
+  // 1) ルートサーバーに、高速道路・有料道路を外すように頼む
+  let url = null;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u) => { url = decodeURIComponent(String(u)); return { ok: true, json: async () => ({ trip: { legs: [{ shape: '_p~iF~ps|U_ulLnnqC', maneuvers: [{ type: 1, begin_shape_index: 0, length: 0.5 }, { type: 4, begin_shape_index: 1, length: 0 }] }], summary: { time: 60 } } }) }; };
+  const vc = new ValhallaClient('https://example.invalid'); vc.throttle = async () => {};
+  await vc.route({ point: [135.19, 34.69] }, [135.2, 34.7]);
+  globalThis.fetch = realFetch;
+  ok(/"exclude_highways":true/.test(url) && /"exclude_tolls":true/.test(url) && /"use_highways":0[,}]/.test(url) && /"use_tolls":0[,}]/.test(url), 'ルートサーバーに高速道路・有料道路を外すように頼む');
+  // 2) 返ってきたルートの高速道路・有料道路を見分ける
+  const trip = (flags) => ({ legs: [{ shape: '_p~iF~ps|U_ulLnnqC_mqNvxq`@', maneuvers: flags.map((f, i) => ({ type: i === 0 ? 1 : i === flags.length - 1 ? 4 : 15, begin_shape_index: Math.min(i, 2), length: 1, ...f })) }], summary: { time: 300 } });
+  const free = parseTrip(trip([{}, {}, {}])), hwy = parseTrip(trip([{}, { highway: true }, {}])), toll = parseTrip(trip([{}, { toll: true }, {}]));
+  ok(free.hwyM === 0 && free.tollM === 0 && hwy.hwyM === 1000 && toll.tollM === 1000, `高速道路・有料道路を走る長さを数える（高速 ${hwy.hwyM}m・有料 ${toll.tollM}m）`);
+  // 3) 高速道路・有料道路を通る案は選ばない（速くても）
+  const o = [135.19, 34.69];
+  const line = (len, sec, f = {}) => { const coords = [o]; for (let i = 1; i <= len / 50; i++) coords.push(destination(o, 90, i * 50)); const cum = cumulative(coords); return { coords, cum, length: cum[cum.length - 1], time: sec, maneuvers: [], hwyM: 0, tollM: 0, startOn: false, ...f }; };
+  const nb = new EndlessNavigator({ router: fakeRouter, demand: new DemandEngine(), now, emit: () => {} });
+  const fast = line(3000, 120, { hwyM: 2000 }), slow = line(3000, 600);
+  ok(nb.pickBest([fast, slow], true) === slow, '速くても高速道路を通る案は選ばない');
+  ok(nb.pickBest([fast, line(3000, 100, { tollM: 500 })], true) === null, 'どの案も高速道路・有料道路を通るなら、その行き先には行かない');
+  const exitSoon = line(3000, 300, { hwyM: 400, startOn: true }), exitLate = line(3000, 200, { hwyM: 2500, startOn: true });
+  ok(nb.pickBest([exitLate, exitSoon], true) === exitSoon, '今すでに高速道路の上にいる時は、一番早く降りる案');
+  // 4) 高速道路でしか行けない行き先は外し、ほかの行き先を選ぶ
+  const dv = new DemandEngine();
+  const far = destination(o, 90, 2500), near2 = destination(o, 0, 2500);
+  for (let k = 0; k < 6; k++) dv.spots.push({ id: 'f' + k, name: '高速の先', lng: far[0], lat: far[1], cat: 'custom' });
+  for (let k = 0; k < 3; k++) dv.spots.push({ id: 'n' + k, name: '下道の先', lng: near2[0], lat: near2[1], cat: 'custom' });
+  dv.update(new Date(clock), 1);
+  const router = { async route(from, to) { const rs = await fakeRouter.route(from, to); return haversine(to, far) < 50 ? rs.map((r) => ({ ...r, hwyM: 1500 })) : rs; } };
+  const nh = new EndlessNavigator({ router, demand: dv, now, settings: { tourMax: 1 }, emit: () => {} });
+  nh.update({ point: o, speed: 0, heading: 45, t: clock });
+  for (let i = 0; i < 40 && !nh.route; i++) await sleep();
+  ok(nh.target && nh.target.name === '下道の先' && nh.badTargets.size === 1, `高速道路でしか行けない行き先は外して、下道で行ける行き先へ（${nh.target && nh.target.name}）`);
+}
 
 // ===== 実際の走行で起きること =====
 {

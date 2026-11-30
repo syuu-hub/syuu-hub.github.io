@@ -5,8 +5,8 @@
 // ・需要の小さな変化では切り替えない（ヒステリシス＋最小間隔）
 // ・候補のエリアが複数あるときは、近くの需要エリアをつないで「通り抜ける」ルートにする（巡回ツアー）
 // ・ゴールは作らない：ルートの先が短くなる前に、今のルートの終わりから次のポイントを計算して後ろにつなぎ続ける
-import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=54';
-import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=54';
+import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=55';
+import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=55';
 
 export const DEFAULTS = {
   commitSec: 30, // 確定区間（秒）
@@ -456,7 +456,11 @@ export class EndlessNavigator {
         if (start.leadFrom) routes = routes.map((r) => withLeadIn(r, start.leadFrom));
         // 計算し直す時も、最初の右左折まで十分な距離がある案だけ（無ければ、最初の右左折が一番遠い案）
         const best = mode === 'reroute' ? this.pickBest(routes, false, true) : this.pickBest(routes, relaxed || remaining < 250);
-        if (!best) continue;
+        if (!best) {
+          // 高速道路・有料道路を使わないと行けない行き先は、しばらく選ばない
+          if (!via.length && routes.length && routes.every((r) => (r.hwyM || 0) + (r.tollM || 0) > 0)) this.badTargets.set(dest.key, this.now() + 30 * 60e3);
+          continue;
+        }
         // 走ったばかりの道を何度も通るルートは、他の案があれば使わない（同じ所をぐるぐる回らない）
         if (tour !== plans[Math.min(plans.length, 3) - 1] && this.overlap(best) > this.s.maxOverlap) continue;
         if (this.failCount >= 2) this.emit('status', 'ルートの計算が戻りました');
@@ -493,6 +497,14 @@ export class EndlessNavigator {
     const refDens = this.demand.refDens();
     const seen = this.trackTimes();
     const firstTurn = (r) => { const a = r.maneuvers.find((m) => m.action); return a ? a.at : Infinity; };
+    // 高速道路・有料道路を通る案は使わない。ただし今すでに高速道路・有料道路の上にいる時は、一番早く降りる案だけ
+    const exp = (r) => (r.hwyM || 0) + (r.tollM || 0);
+    const clean = routes.filter((r) => !exp(r));
+    if (!clean.length) {
+      const onIt = routes.filter((r) => r.startOn);
+      routes = onIt.length ? [onIt.sort((a, b) => exp(a) - exp(b))[0]] : [];
+      relaxed = true;
+    } else routes = clean;
     let best = null;
     for (const r of routes) {
       if (!relaxed && firstTurn(r) < minGap) continue;
