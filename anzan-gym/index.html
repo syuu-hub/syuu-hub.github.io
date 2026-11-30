@@ -22,7 +22,8 @@
    2. 解き方を教える   … まちがえたら答えだけでなく「分けて・まとめて」解く手順を表示（暗算のコツ）
    3. その場で解き直し … まちがえた問題は3問後にもう一度出す
    4. 間隔をあけた復習 … まちがえた問題は 1日後 → 3日後 → 7日後 に復習。3回続けて正解で卒業
-   5. 生活の計算       … おつり・割引・消費税・時間・割り勘など、実際に使う場面の問題
+   5. 現金のお会計中心 … 受け取ったお金を数える・おつりを出す・お札と硬貨を選んでおつりを渡す（最少枚数）。
+                        設定「練習の重点：現金・実用」（既定）では今日のトレーニングの3分の2がお金の分野
    6. 毎日5分         … 1セット15問。連続日数で習慣化
   データは端末の localStorage のみに保存（外部送信なし）
 -->
@@ -42,6 +43,7 @@
   }
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--text)}
 body{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;line-height:1.55;
      padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 20px);
@@ -69,7 +71,7 @@ header.top h1{font-size:22px;margin:0;font-weight:800;flex:1;letter-spacing:.02e
 .hero .big{font-size:15px;color:var(--muted);margin:2px 0 0}
 .hero .done{color:var(--ok);font-weight:800}
 .skill{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:transparent;padding:10px 2px;border-top:1px solid var(--border)}
-.skill:first-of-type{border-top:0}
+.skill:first-of-type,.ghead+.skill{border-top:0}
 .skill .ic{flex:0 0 40px;height:40px;border-radius:12px;background:var(--surface2);display:grid;place-items:center;font-weight:800;font-size:18px}
 .skill .nm{flex:1;min-width:0}
 .skill .nm b{display:block;font-size:16px}
@@ -93,7 +95,37 @@ header.top h1{font-size:22px;margin:0;font-weight:800;flex:1;letter-spacing:.02e
 .qmeta .tag.rv{background:var(--warn-bg);color:var(--warn)}
 .qtext{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px 0 8px;font-weight:800}
 .qtext.f{font-size:44px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
-.qtext.w{font-size:20px;line-height:1.6}
+.qtext.w{font-size:20px;line-height:1.6;flex-direction:column}
+/* お金（お札・硬貨） */
+.money{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;margin:10px 0 4px}
+.m{display:inline-grid;place-items:center;font-weight:800;font-variant-numeric:tabular-nums;color:#1F1C18;flex:0 0 auto;line-height:1;font-family:system-ui,sans-serif}
+.m.b{width:64px;height:34px;border-radius:5px;font-size:13px;border:2px solid rgba(0,0,0,.18)}
+.m.c{width:38px;height:38px;border-radius:50%;font-size:12px;border:2px solid rgba(0,0,0,.22)}
+.m.c.s{width:32px;height:32px;font-size:11px}
+.money.sm{gap:4px;margin:0}
+.money.sm .m.b{width:46px;height:24px;font-size:10px}
+.money.sm .m.c{width:28px;height:28px;font-size:10px}
+.money.sm .m.c.s{width:24px;height:24px;font-size:9px}
+.miss .money,.ex .money,.lvlist .money{justify-content:flex-start}
+.miss .money .m.b,.ex .money .m.b{width:46px;height:24px;font-size:10px}
+.miss .money .m.c,.ex .money .m.c{width:28px;height:28px;font-size:10px}
+/* おつりトレー */
+.ans.trayans{flex-direction:column;gap:2px;padding:6px;min-height:64px}
+#v-play.traymode .qcard{min-height:0;padding-bottom:10px}
+#v-play.traymode .qtext{padding:6px 0 4px;font-size:18px}
+#v-play.traymode .tools{margin:8px 0 6px}
+#v-play.traymode .tools button{padding:6px}
+#v-play.traymode .money{margin:6px 0 2px}
+.ans .tsum{font-size:26px}
+.ans .tph{font-size:16px;color:var(--muted);font-weight:700}
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tgrid button{border:0;background:var(--key);box-shadow:0 2px 0 var(--key-shadow);border-radius:12px;height:48px;display:grid;place-items:center}
+.tgrid button:active{transform:translateY(2px);box-shadow:none}
+.tact{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:6px;margin-top:6px}
+.tact button{border:0;border-radius:12px;height:50px;font-weight:800;font-size:16px;background:var(--surface2)}
+.tact .ok{background:var(--primary);color:var(--on-primary);font-size:19px}
+.ghead{font-size:13px;font-weight:800;color:var(--muted);margin:14px 0 0;letter-spacing:.04em}
+.ghead:first-child{margin-top:6px}
 .ans{display:flex;align-items:center;justify-content:center;gap:6px;min-height:58px;border-radius:14px;background:var(--surface2);
      font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;border:2px solid transparent}
 .ans.ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
@@ -200,7 +232,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
       <li><b>1日5分・15問</b>だけ。毎日続けるのがいちばん効きます</li>
       <li>難しさは<b>自動で調整</b>。やさしい問題から始まります</li>
       <li>まちがえたら<b>解き方のコツ</b>を表示。あとで<b>復習問題</b>としてまた出ます</li>
-      <li>おつり・割引・消費税・時間など<b>生活で使う計算</b>も練習できます</li>
+      <li><b>現金のお会計</b>が中心。受け取ったお金を数える・おつりを出す・おつりを渡す、を実際の場面で練習します</li>
     </ol>
     <button class="btn sub" id="welcomeOk">わかった</button>
   </div>
@@ -253,6 +285,10 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
       <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
       <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
       <button data-k="bs" class="bs" aria-label="1文字消す">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok">答える</button>
+    </div>
+    <div class="tray" id="tray" hidden>
+      <div class="tgrid" id="tgrid"></div>
+      <div class="tact"><button id="tUndo">⌫ 1枚戻す</button><button id="tClear">やり直し</button><button id="tOk" class="ok">渡す</button></div>
     </div>
   </div>
   <div class="fb card" id="fb">
@@ -316,6 +352,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
 <section id="v-settings" class="view">
   <header class="top"><button class="back" data-go="home">‹ 戻る</button><h1>設定</h1></header>
   <div class="card">
+    <div class="opt"><span>練習の重点</span><div class="seg" id="focusSeg"><button data-v="cash">現金・実用</button><button data-v="all">バランス</button></div></div>
     <div class="opt"><span>1セットの問題数</span><div class="seg" id="lenSeg"><button data-v="10">10</button><button data-v="15">15</button><button data-v="20">20</button></div></div>
     <div class="opt"><span>経過時間を表示</span><input type="checkbox" class="sw" id="optTimer"></div>
     <div class="opt"><span>効果音</span><input type="checkbox" class="sw" id="optSound"></div>
@@ -395,8 +432,77 @@ function kukuSteps(a, b) {
   return [`${x}×${y - 1} = ${x * (y - 1)} に ${x} を足す`, `${x * (y - 1)} + ${x} = ${p}`];
 }
 
+/* ---- お金 ---- */
+const DEN = [10000, 5000, 1000, 500, 100, 50, 10, 5, 1];
+const DNAME = { 10000: '1万円札', 5000: '5千円札', 1000: '千円札', 500: '500円玉', 100: '100円玉', 50: '50円玉', 10: '10円玉', 5: '5円玉', 1: '1円玉' };
+const DLAB = { 10000: '1万円', 5000: '5千円', 1000: '千円', 500: '500', 100: '100', 50: '50', 10: '10', 5: '5', 1: '1' };
+const DCOL = { 10000: '#CDB98F', 5000: '#C9B3E0', 1000: '#A7C8EA', 500: '#E6CB72', 100: '#D3D3D3', 50: '#E6E6E6', 10: '#D39062', 5: '#E6CB72', 1: '#F4F4F4' };
+function breakdown(v) { const out = {}; for (const d of DEN) { const k = Math.floor(v / d); if (k) { out[d] = k; v -= d * k; } } return out; }
+function piecesOf(v) { const b = breakdown(v), arr = []; for (const d of DEN) for (let i = 0; i < (b[d] || 0); i++) arr.push(d); return arr; }
+function fromCounts(c) { const arr = []; for (const d of DEN) for (let i = 0; i < (c[d] || 0); i++) arr.push(d); return arr; }
+const chip = d => `<span class="m ${d >= 1000 ? 'b' : 'c'}${d === 1 || d === 5 || d === 50 ? ' s' : ''}" style="background:${DCOL[d]}">${DLAB[d]}</span>`;
+const moneyHtml = (arr, cls = '') => `<span class="money ${cls}">${arr.map(chip).join('')}</span>`;
+const sum = arr => arr.reduce((a, b) => a + b, 0);
+function countSteps(arr) {
+  const c = {}; arr.forEach(d => c[d] = (c[d] || 0) + 1);
+  return [...DEN.filter(d => c[d]).map(d => `${DNAME[d]} ${c[d]}枚 → ${F(d * c[d])}円`), `合計 ${F(sum(arr))}円`];
+}
+function giveSteps(v) {
+  const b = breakdown(v), n = Object.values(b).reduce((a, x) => a + x, 0);
+  return [...DEN.filter(d => b[d]).map(d => `${DNAME[d]} × ${b[d]}`), `→ ${F(v)}円を ${n}枚で（いちばん少ない枚数）`];
+}
+const ctx = () => P(['お会計', 'お会計', 'タクシー料金', 'お買い物']);
+const price = (a, b) => R(a, b) * 10 - P([0, 0, 0, 2]); // 1,280円・398円 のような値段
+// お客様が端数を足して払う（2,380円に 3,000円＋380円 など）
+function oddPay() {
+  let p, extra;
+  do { p = price(51, 899); const m = P(['k', 'h', 'f']); extra = m === 'k' ? p % 1000 : m === 'h' ? p % 100 : p % 500; } while (!extra || extra === p);
+  const base = [1000, 2000, 3000, 5000, 10000].find(b => b > p - extra);
+  return { p, base, extra, paid: [...piecesOf(base), ...piecesOf(extra)], ch: base + extra - p };
+}
+function oddSteps(o) {
+  return [`受け取った合計：${F(o.base)} + ${F(o.extra)} = ${F(o.base + o.extra)}円`, `${F(o.base + o.extra)} − ${F(o.p)} = ${F(o.ch)}円`, `端数の ${F(o.extra)}円 を足してもらうと、細かいおつりが出ずにすむ`];
+}
+
 const SKILLS = [
-  { id: 'add', name: 'たし算', icon: '＋', levels: [
+  { id: 'count', g: 'cash', name: 'お金を数える', icon: '数', levels: [
+    { name: '千円札と100円玉', t: 6, tip: '大きいお金から数える。千円札3枚で3,000、100円玉4枚で400、合わせて3,400円。',
+      gen() { const arr = fromCounts({ 1000: R(1, 4), 100: R(1, 6) }); return { w: 1, u: '円', q: `受け取ったお金はいくら？${moneyHtml(arr)}`, a: sum(arr), steps: countSteps(arr) }; } },
+    { name: '500円玉・50円玉・10円玉も', t: 9, tip: '種類ごとにまとめて数える。お札 → 500円玉 → 100円玉 → 50円玉 → 10円玉 の順。',
+      gen() { let arr; do { arr = fromCounts({ 1000: R(0, 3), 500: R(0, 1), 100: R(0, 4), 50: R(0, 1), 10: R(0, 4) }); } while (arr.length < 4); return { w: 1, u: '円', q: `受け取ったお金はいくら？${moneyHtml(arr)}`, a: sum(arr), steps: countSteps(arr) }; } },
+    { name: '5千円札・5円玉・1円玉も', t: 12, tip: '小銭は「50円玉と10円玉で何十円」「5円玉と1円玉で何円」と、まとめて数えると速い。',
+      gen() { let arr; do { arr = fromCounts({ 5000: R(0, 1), 1000: R(0, 4), 500: R(0, 1), 100: R(0, 4), 50: R(0, 1), 10: R(0, 4), 5: R(0, 1), 1: R(0, 4) }); } while (arr.length < 6 || arr.length > 13); return { w: 1, u: '円', q: `受け取ったお金はいくら？${moneyHtml(arr)}`, a: sum(arr), steps: countSteps(arr) }; } },
+    { name: 'バラバラに出されたお金', t: 15, tip: '実際は順番バラバラで渡される。まずお札だけ、次に500円玉…と種類ごとに拾って数える。',
+      gen() { let arr; do { arr = fromCounts({ 10000: R(0, 1), 5000: R(0, 1), 1000: R(0, 4), 500: R(0, 2), 100: R(0, 6), 50: R(0, 2), 10: R(0, 5), 5: R(0, 1), 1: R(0, 3) }); } while (arr.length < 7 || arr.length > 15);
+        const sh = arr.slice().sort(() => Math.random() - .5); return { w: 1, u: '円', q: `受け取ったお金はいくら？${moneyHtml(sh)}`, a: sum(arr), steps: countSteps(arr) }; } },
+  ] },
+  { id: 'change', g: 'cash', name: 'おつりを出す', icon: '¥', levels: [
+    { name: '1,000円札・キリのいい値段', t: 6, tip: 'おつりは「引く」より「足して数える」。380円なら 380→400（20）→1,000（600）で、おつり620円。',
+      gen() { const p = R(11, 99) * 10; return { w: 1, u: '円', q: `${ctx()} ${F(p)}円。<br>1,000円札を受け取りました。<br>おつりは？`, a: 1000 - p, steps: countUp(p, 1000) }; } },
+    { name: '1,000円札・端数のある値段', t: 9, tip: '一の位 → 十の位 → 千 の順に「あといくつ」を数えて足す。468円なら 470（2）→500（30）→1,000（500）で532円。',
+      gen() { let p; do { p = R(101, 989); } while (p % 10 === 0 && Math.random() < .7); return { w: 1, u: '円', q: `${ctx()} ${p}円。<br>1,000円札を受け取りました。<br>おつりは？`, a: 1000 - p, steps: countUp(p, 1000) }; } },
+    { name: '5千円札・1万円札', t: 12, tip: '大きいお札でも同じ。2,780円を5,000円で受け取ったら 2,800（20）→3,000（200）→5,000（2,000）で2,220円。',
+      gen() { const p = price(101, 999), paid = p < 5000 && Math.random() < .5 ? 5000 : 10000; return { w: 1, u: '円', q: `${ctx()} ${F(p)}円。<br>${DNAME[paid]}を受け取りました。<br>おつりは？`, a: paid - p, steps: countUp(p, paid) }; } },
+    { name: '端数を足して出されたとき', t: 13, tip: '2,380円に「3,000円と380円」を出されたら、380円同士が消えて 3,000−2,000＝1,000円。まず受け取った合計を確かめる。',
+      gen() { const o = oddPay(); return { w: 1, u: '円', q: `${ctx()} ${F(o.p)}円。<br>受け取ったお金：${moneyHtml(o.paid)}おつりは？`, a: o.ch, steps: oddSteps(o) }; } },
+    { name: '2〜3品の合計とおつり', t: 16, tip: 'まず合計を出してから、おつりを数える。合計は「大きい位から足す」。',
+      gen() { const items = Array.from({ length: R(2, 3) }, () => price(12, 69)), t = sum(items), paid = [1000, 2000, 3000, 5000, 10000].find(b => b > t);
+        return { w: 1, u: '円', q: `${items.map(F).join('円・')}円 の品。<br>${F(paid)}円 受け取りました。<br>おつりは？`, a: paid - t, steps: [`合計：${items.map(F).join(' + ')} = ${F(t)}円`, ...countUp(t, paid)] }; } },
+  ] },
+  { id: 'give', g: 'cash', name: 'おつりを渡す', icon: '渡', levels: [
+    { name: '小銭のおつり（10円単位）', t: 9, tip: '大きいお金から順に、取れるだけ取る。380円なら 100円玉3枚 → 50円玉1枚 → 10円玉3枚。',
+      gen() { const v = R(1, 99) * 10; return { w: 1, f: 'tray', u: '円', q: `おつり ${F(v)}円 を<br>いちばん少ない枚数で用意しよう`, a: v, steps: giveSteps(v) }; } },
+    { name: '小銭のおつり（1円単位）', t: 11, tip: '「500円玉が使えるか？」「50円玉・5円玉が使えるか？」を必ず確かめる。',
+      gen() { let v; do { v = R(11, 999); } while (v % 10 === 0); return { w: 1, f: 'tray', u: '円', q: `おつり ${F(v)}円 を<br>いちばん少ない枚数で用意しよう`, a: v, steps: giveSteps(v) }; } },
+    { name: 'お札まじりのおつり', t: 14, tip: 'お札から先に。7,620円なら 5千円札1枚・千円札2枚 → 500円玉1枚 → 100円玉1枚 → 10円玉2枚。',
+      gen() { const v = R(101, 999) * 10 - P([0, 0, 2, 8]); return { w: 1, f: 'tray', u: '円', q: `おつり ${F(v)}円 を<br>いちばん少ない枚数で用意しよう`, a: v, steps: giveSteps(v) }; } },
+    { name: 'お会計からおつりを用意', t: 18, tip: 'おつりを計算してから、大きいお金から順に用意する。渡すときは「〇〇円のお返しです」と金額を確認。',
+      gen() { const p = price(31, 999), paid = [1000, 5000, 10000].find(b => b > p);
+        return { w: 1, f: 'tray', u: '円', q: `${ctx()} ${F(p)}円。<br>${DNAME[paid]}を受け取りました。<br>おつりを用意しよう`, a: paid - p, steps: [...countUp(p, paid), ...giveSteps(paid - p)] }; } },
+    { name: '受け取ったお金を見て用意', t: 20, tip: '受け取ったお金を数える → おつりを出す → 用意する。実際のお会計と同じ流れ。',
+      gen() { const o = oddPay(); return { w: 1, f: 'tray', u: '円', q: `${ctx()} ${F(o.p)}円。<br>受け取ったお金：${moneyHtml(o.paid)}おつりを用意しよう`, a: o.ch, steps: [...oddSteps(o).slice(0, 2), ...giveSteps(o.ch)] }; } },
+  ] },
+  { id: 'add', g: 'base', name: 'たし算', icon: '＋', levels: [
     { name: '1けた＋1けた', t: 4, tip: '「10のまとまり」を作る。8＋5なら、8はあと2で10。5を2と3に分けて、10＋3＝13。',
       gen() { let a, b; do { a = R(2, 9); b = R(2, 9); } while (a + b < 11 && Math.random() < .85);
         const s = a + b, need = 10 - a;
@@ -416,7 +522,7 @@ const SKILLS = [
       gen() { const a = R(123, 899), b = R(111, 899);
         return { q: `${a} + ${b}`, a: a + b, steps: seqAdd(a, b) }; } },
   ] },
-  { id: 'sub', name: 'ひき算', icon: '−', levels: [
+  { id: 'sub', g: 'base', name: 'ひき算', icon: '−', levels: [
     { name: '10いくつ − 1けた', t: 5, tip: 'いったん10まで引いて、残りを引く。13−7なら、13−3＝10、あと4を引いて6。',
       gen() { const a = R(11, 18), o = a % 10, b = R(o + 1, 9);
         return { q: `${a} − ${b}`, a: a - b, steps: [`${b} を ${o} と ${b - o} に分ける`, `${a} − ${o} = 10`, `10 − ${b - o} = ${a - b}`] }; } },
@@ -439,7 +545,7 @@ const SKILLS = [
       gen() { const a = R(400, 999); let b; do { b = R(111, a - 100); } while (b % 10 === 0 && Math.random() < .8);
         return { q: `${a} − ${b}`, a: a - b, steps: seqSub(a, b) }; } },
   ] },
-  { id: 'mul', name: 'かけ算', icon: '×', levels: [
+  { id: 'mul', g: 'base', name: 'かけ算', icon: '×', levels: [
     { name: '九九（2〜5の段）', t: 3, tip: '思い出せない時は「×5」を使って分ける。4×7なら 4×5＝20 と 4×2＝8 で 28。小さい段なら「1つ前＋1つ分」（3×4＝3×3＋3）でもOK。',
       gen() { let x = R(2, 5), y = R(2, 9); if (Math.random() < .3) [x, y] = [y, x];
         return { q: `${x} × ${y}`, a: x * y, steps: kukuSteps(x, y) }; } },
@@ -461,7 +567,7 @@ const SKILLS = [
         const t = b - b % 10, o = b % 10;
         return { q: `${a} × ${b}`, a: a * b, steps: [`${b} を ${t} と ${o} に分ける`, `${a}×${t} = ${F(a * t)}`, `${a}×${o} = ${a * o}`, `${F(a * t)} + ${a * o} = ${F(a * b)}`] }; } },
   ] },
-  { id: 'div', name: 'わり算', icon: '÷', levels: [
+  { id: 'div', g: 'base', name: 'わり算', icon: '÷', levels: [
     { name: '九九のわり算', t: 4, tip: '「□をかけると何になる？」と九九で探す。56÷7なら、7×□＝56 → 7×8＝56 なので 8。',
       gen() { const d = R(2, 9), q = R(2, 9); return { q: `${d * q} ÷ ${d}`, a: q, steps: [`${d} × □ = ${d * q} を考える`, `${d} × ${q} = ${d * q} → 答え ${q}`] }; } },
     { name: '2けた ÷ 1けた', t: 8, tip: '割りやすい数に分ける。84÷6なら 84＝60＋24、60÷6＝10、24÷6＝4、合わせて14。',
@@ -474,21 +580,7 @@ const SKILLS = [
         if (k === '25') { const a = R(3, 39) * 25; return { q: `${a} ÷ 25`, a: a / 25, steps: ['÷25 は「×4 して ÷100」', `${a} × 4 = ${F(a * 4)}`, `${F(a * 4)} ÷ 100 = ${a / 25}`] }; }
         const a = R(26, 249) * 4; return { q: `${a} ÷ 4`, a: a / 4, steps: ['÷4 は「半分の半分」', `${a} ÷ 2 = ${a / 2}`, `${a / 2} ÷ 2 = ${a / 4}`] }; } },
   ] },
-  { id: 'change', name: 'おつり', icon: '¥', levels: [
-    { name: '1,000円 − キリのいい値段', t: 6, tip: 'おつりは「引く」より「足して数える」。380円なら 380→400（20）→1,000（600）で、おつり620円。',
-      gen() { const p = R(11, 99) * 10; return { w: 1, u: '円', q: `${F(p)}円の買い物で<br>1,000円札を出しました。<br>おつりは？`, a: 1000 - p, steps: countUp(p, 1000) }; } },
-    { name: '1,000円 − 3けた', t: 9, tip: '一の位 → 十の位 → 千 の順に「あといくつ」を数えて足す。468円なら 470（2）→500（30）→1,000（500）で532円。',
-      gen() { let p; do { p = R(101, 989); } while (p % 10 === 0); return { w: 1, u: '円', q: `${p}円の買い物で<br>1,000円札を出しました。<br>おつりは？`, a: 1000 - p, steps: countUp(p, 1000) }; } },
-    { name: '5千円・1万円 − 4けた', t: 12, tip: '大きいお札でも同じ。2,780円を5,000円で払うなら 2,800（20）→3,000（200）→5,000（2,000）で2,220円。',
-      gen() { const paid = P([5000, 10000]); const p = R(101, paid / 10 - 1) * 10 - P([0, 0, 2, 8]); return { w: 1, u: '円', q: `${F(p)}円の買い物で<br>${F(paid)}円札を出しました。<br>おつりは？`, a: paid - p, steps: countUp(p, paid) }; } },
-    { name: '2品の合計とおつり', t: 14, tip: 'まず合計を出してから、おつりを数える。合計は「十の位から足す」。',
-      gen() { const a = R(12, 69) * 10 - P([0, 2, 0]), b = R(12, 69) * 10 - P([0, 0, 2]), t = a + b, paid = t < 1000 ? 1000 : t < 2000 ? 2000 : 5000;
-        return { w: 1, u: '円', q: `${a}円と${b}円の品を買い、<br>${F(paid)}円出しました。<br>おつりは？`, a: paid - t, steps: [`合計：${a} + ${b} = ${F(t)}円`, ...countUp(t, paid)] }; } },
-    { name: '小銭を足して払う', t: 12, tip: '1,380円に2,080円を出すと、下2けたの「80」が消えて 2,000−1,300＝700円。小銭を減らすワザ。',
-      gen() { let p; do { p = R(101, 499) * 10; } while (p % 100 === 0 || Math.floor(p / 100) % 10 === 0); const c = p % 100, paid = Math.ceil(p / 1000) * 1000 + c;
-        return { w: 1, u: '円', q: `${F(p)}円の買い物で、<br>${F(paid - c)}円と${c}円を出しました。<br>おつりは？`, a: paid - p, steps: [`出したのは合計 ${F(paid)}円`, `下2けたの ${c} は同じなので消える`, `${F(paid - c)} − ${F(p - c)} = ${F(paid - p)}円`] }; } },
-  ] },
-  { id: 'pct', name: '割引・%', icon: '%', levels: [
+  { id: 'pct', g: 'life', name: '割引・%', icon: '%', levels: [
     { name: '10%（1割）', t: 5, tip: '10%（1割）は「÷10」。0を1つ取るだけ。2,400円の10%は240円。',
       gen() { const b = R(10, 300) * 10; return { w: 1, u: '円', q: `${F(b)}円の10%（1割）は？`, a: b / 10, steps: ['10% は「÷10」＝ 0を1つ取る', `${F(b)} ÷ 10 = ${F(b / 10)}円`] }; } },
     { name: '20%・5%・25%など', t: 9, tip: 'まず10%を出してから組み立てる。20%は10%の2倍、5%は10%の半分、25%は4分の1、50%は半分。',
@@ -513,7 +605,7 @@ const SKILLS = [
       gen() { const k = P([10, 20, 25, 30, 40, 50]), b = k === 25 ? R(1, 12) * 400 : R(4, 50) * 100, n = b * (100 - k) / 100;
         return { w: 1, u: '%', q: `${F(b)}円の品が<br>${F(n)}円になりました。<br>何%引き？`, a: k, steps: [`値下がりした額：${F(b)} − ${F(n)} = ${F(b - n)}円`, `${F(b)}円の10% = ${F(b / 10)}円`, `${F(b - n)} ÷ ${F(b / 10)} = ${k / 10} → ${k}%`] }; } },
   ] },
-  { id: 'time', name: '時間', icon: '⏱', levels: [
+  { id: 'time', g: 'life', name: '時間', icon: '⏱', levels: [
     { name: '時間と分の換算', t: 8, tip: '1時間＝60分。「1時間25分」は 60＋25＝85分。「150分」は 60が2つで120、残り30 → 2時間30分。',
       gen() { if (Math.random() < .5) { const h = R(1, 3), m = R(1, 11) * 5; return { w: 1, u: '分', q: `${h}時間${m}分は<br>何分？`, a: h * 60 + m, steps: clean(['1時間 = 60分', h > 1 && `${h}時間 = ${h * 60}分`, `${h * 60} + ${m} = ${h * 60 + m}分`]) }; }
         let t; do { t = R(13, 47) * 5; } while (t % 60 === 0); const h = Math.floor(t / 60), m = t % 60;
@@ -532,7 +624,7 @@ const SKILLS = [
       gen() { const rate = P([1000, 1050, 1100, 1150, 1200, 1250, 1300, 1500]), h = R(2, 7), a = rate * h + rate / 2;
         return { w: 1, u: '円', q: `時給${F(rate)}円で<br>${h}時間30分働くと？`, a, steps: [`${h}時間分：${F(rate)} × ${h} = ${F(rate * h)}円`, `30分は時給の半分：${F(rate / 2)}円`, `${F(rate * h)} + ${F(rate / 2)} = ${F(a)}円`] }; } },
   ] },
-  { id: 'split', name: '割り勘', icon: '÷人', levels: [
+  { id: 'split', g: 'life', name: '割り勘', icon: '÷人', levels: [
     { name: '百円単位の割り勘', t: 7, tip: '「百円玉何枚？」と考えると簡単。3,600円を4人なら 36÷4＝9 → 900円。',
       gen() { const n = R(2, 5), per = R(3, 30) * 100, t = n * per; return { w: 1, u: '円', q: `${F(t)}円を${n}人で割り勘。<br>1人いくら？`, a: per, steps: [`百円玉の枚数で考える：${t / 100} ÷ ${n} = ${per / 100}`, `→ ${F(per)}円`] }; } },
     { name: '十円単位の割り勘', t: 10, tip: '割り切れる大きい数と残りに分ける。4,500円を6人なら 4,200÷6＝700、300÷6＝50 → 750円。',
@@ -549,6 +641,8 @@ const SKILLS = [
         return { w: 1, u: '円', q: `${F(t)}円を${n}人で割り勘。<br>100円単位で切り上げると<br>1人いくら？`, a: x, steps: [`${n}人 × ${F(x - 100)}円 = ${F(n * (x - 100))}円 → 足りない`, `${n}人 × ${F(x)}円 = ${F(n * x)}円 → 足りる`, `→ 1人 ${F(x)}円`] }; } },
   ] },
 ];
+const GROUPS = [['cash', 'お金・現金のお会計'], ['life', '生活の計算'], ['base', '基礎の計算']];
+SKILLS.sort((a, b) => GROUPS.findIndex(g => g[0] === a.g) - GROUPS.findIndex(g => g[0] === b.g));
 const SK = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 
 function makeProblem(skillId, lv) {
@@ -557,6 +651,7 @@ function makeProblem(skillId, lv) {
 }
 function showAnswer(p, v) {
   if (p.f === 'clock') return `${Math.floor(v / 100)}:${pad2(v % 100)}`;
+  if (p.f === 'tray') return F(v) + '円';
   if (p.f === 'dur') { const h = Math.floor(v / 100), m = v % 100; return h ? `${h}時間${m ? m + '分' : ''}` : `${m}分`; }
   return F(v) + p.u;
 }
@@ -565,7 +660,7 @@ function showAnswer(p, v) {
    保存データ
    ============================================================ */
 const KEY = 'anzan-gym-v1';
-function defaults() { return { skills: {}, weak: [], days: {}, tips: {}, settings: { len: 15, timer: true, sound: true, off: [] }, welcomed: false }; }
+function defaults() { return { skills: {}, weak: [], days: {}, tips: {}, settings: { len: 15, timer: true, sound: true, off: [], focus: 'cash' }, welcomed: false }; }
 let db = (() => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.skills) { const base = defaults(); return { ...base, ...d, settings: { ...base.settings, ...d.settings } }; } } catch (e) {} return defaults(); })();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
 function sk(id) { return db.skills[id] || (db.skills[id] = { lv: 1, max: 1, st: 0, hist: [], n: 0, c: 0, last: 0 }); }
@@ -641,14 +736,14 @@ function renderHome() {
     $('heroText').innerHTML = `<span class="done">✓ 今日のぶんは完了！</span> 今日は ${today.n}問 解きました。${due ? `<br>復習待ちの問題が${due}問あります。` : ''}`;
     $('startDaily').textContent = 'もう1セットやる';
   } else {
-    $('heroText').innerHTML = `約5分・${len}問。あなたのレベルに合わせて出題します。${due ? `<br><b>復習問題${due}問</b>も含まれます。` : ''}`;
+    $('heroText').innerHTML = `約5分・${len}問。${db.settings.focus === 'cash' ? '現金のお会計・おつりを中心に、' : ''}あなたのレベルに合わせて出題します。${due ? `<br><b>復習問題${due}問</b>も含まれます。` : ''}`;
     $('startDaily').textContent = 'はじめる';
   }
-  $('skillList').innerHTML = SKILLS.map(s => {
+  $('skillList').innerHTML = GROUPS.map(([g, label]) => `<div class="ghead">${label}</div>` + SKILLS.filter(s => s.g === g).map(s => {
     const k = sk(s.id), L = s.levels[k.lv - 1], max = s.levels.length;
     const pct = Math.round(((k.lv - 1) + Math.min(k.st / needUp(k), 1)) / max * 100);
     return `<button class="skill" data-skill="${s.id}"><span class="ic">${s.icon}</span><span class="nm"><b>${s.name}</b><small>${L.name}${k.n ? `・正答率${Math.round(k.c / k.n * 100)}%` : ''}</small><span class="bar"><i style="width:${k.master ? 100 : pct}%"></i></span></span><span class="lv">${k.master ? '★マスター' : `Lv ${k.lv}/${max}`}</span></button>`;
-  }).join('');
+  }).join('')).join('');
 }
 $('skillList').addEventListener('click', e => { const b = e.target.closest('[data-skill]'); if (b) startFree(b.dataset.skill); });
 $('welcomeOk').onclick = () => { db.welcomed = true; save(); renderHome(); };
@@ -666,8 +761,14 @@ function startDaily() {
   const nGen = len - reviews.length;
   const nBlocks = Math.min(nGen <= 7 ? 2 : 3, enabledSkills().length);
   // しばらくやっていない分野・まだ伸びしろのある分野を優先（同点はランダム）
-  const pick = enabledSkills().map(id => { const k = sk(id); const days = k.last ? (now - k.last) / DAY : 4; return { id, score: Math.min(days, 5) + (k.master ? 0 : 1.5) + Math.random() * 2 }; })
-    .sort((a, b) => b.score - a.score).slice(0, nBlocks).map(x => x.id);
+  const ranked = enabledSkills().map(id => { const k = sk(id); const days = k.last ? (now - k.last) / DAY : 4; return { id, score: Math.min(days, 5) + (k.master ? 0 : 1.5) + Math.random() * 2 }; })
+    .sort((a, b) => b.score - a.score).map(x => x.id);
+  // 「現金・実用」重点：お金の分野から2つ（なければあるだけ）＋ ほかの分野から1つ
+  let pick = ranked.slice(0, nBlocks);
+  if (db.settings.focus === 'cash') {
+    const cash = ranked.filter(id => SK[id].g === 'cash').slice(0, nBlocks - 1);
+    pick = [...cash, ...ranked.filter(id => !cash.includes(id))].slice(0, nBlocks);
+  }
   const queue = [], per = Math.floor(nGen / nBlocks), extra = nGen - per * nBlocks;
   const rvChunk = Math.ceil(reviews.length / nBlocks);
   pick.forEach((id, i) => {
@@ -717,13 +818,14 @@ function showTip(id) {
 $('tipGo').onclick = () => next();
 
 /* ---- 問題 ---- */
-let input = '', locked = false, t0 = 0, timerH = 0, hintUsed = false, qid = 0;
+let trayStack = [], input = '', locked = false, t0 = 0, timerH = 0, hintUsed = false, qid = 0;
 function showProblem(item) {
   let p;
   if (item.type === 'gen') { const k = sk(item.s); let tries = 0; do { p = makeProblem(item.s, k.lv); } while (S.cur && p.q === S.cur.q && tries++ < 5); }
   else p = item.p;
   S.cur = p; S.curItem = item; qid++;
-  input = ''; locked = false; hintUsed = false;
+  input = ''; trayStack = []; locked = false; hintUsed = false;
+  $('pad').hidden = p.f === 'tray'; $('tray').hidden = p.f !== 'tray'; $('v-play').classList.toggle('traymode', p.f === 'tray');
   const s = SK[p.s];
   const tag = $('qtag');
   tag.className = 'tag' + (item.type !== 'gen' ? ' rv' : '');
@@ -734,7 +836,7 @@ function showProblem(item) {
   $('hintbox').hidden = true;
   $('inputArea').hidden = false;
   $('fb').classList.remove('on');
-  $('ans').className = 'ans';
+  $('ans').className = 'ans' + (p.f === 'tray' ? ' trayans' : '');
   drawInput();
   setProg('prog', 'pcount');
   go('play');
@@ -743,8 +845,13 @@ function showProblem(item) {
   $('timer').textContent = '';
   if (db.settings.timer) timerH = setInterval(() => { $('timer').textContent = ((performance.now() - t0) / 1000).toFixed(0) + '秒'; }, 500);
 }
+function drawTray() {
+  const a = $('ans'); a.classList.add('trayans');
+  a.innerHTML = trayStack.length ? moneyHtml(trayStack.slice().sort((x, y) => y - x), 'sm') + `<span class="tsum">${F(sum(trayStack))}<span class="u">円・${trayStack.length}枚</span></span>` : '<span class="tph">下のお金をタップして用意</span>';
+}
 function drawInput() {
   const p = S.cur; let txt;
+  if (p.f === 'tray') return drawTray();
   if (!input) txt = `<span class="ph">${p.f === 'clock' ? '--:--' : p.f === 'dur' ? '-時間--分' : '?'}</span>`;
   else if (p.f === 'clock' || p.f === 'dur') {
     const v = input.padStart(3, ' '); const h = v.slice(0, -2).trim(), m = v.slice(-2).trim();
@@ -759,9 +866,19 @@ function press(k) {
   else if (input.length < 7) { if (input === '0') input = ''; input += k; }
   drawInput();
 }
+$('tgrid').innerHTML = DEN.map(d => `<button data-d="${d}" aria-label="${DNAME[d]}">${chip(d)}</button>`).join('');
+$('tgrid').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b || locked) return; if (trayStack.length < 30) trayStack.push(Number(b.dataset.d)); drawTray(); });
+$('tUndo').onclick = () => { if (!locked) { trayStack.pop(); drawTray(); } };
+$('tClear').onclick = () => { if (!locked) { trayStack = []; drawTray(); } };
+$('tOk').onclick = () => { if (!locked && trayStack.length) submit(false); };
 $('pad').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) press(b.dataset.k); });
 document.addEventListener('keydown', e => {
   if (!$('v-play').classList.contains('on')) { if (e.key === 'Enter' && $('v-tip').classList.contains('on')) { e.preventDefault(); next(); } return; }
+  if (S && S.cur && S.cur.f === 'tray') {
+    if (e.key === 'Enter') { e.preventDefault(); locked ? ($('fb').classList.contains('on') && $('nextBtn').click()) : $('tOk').click(); }
+    else if (e.key === 'Backspace') $('tUndo').click();
+    return;
+  }
   if (/^[0-9]$/.test(e.key)) press(e.key);
   else if (e.key === 'Backspace') press('bs');
   else if (e.key === 'Enter') { e.preventDefault(); press('ok'); }
@@ -779,9 +896,11 @@ $('skipBtn').onclick = () => { if (!locked) submit(true); };
 function submit(skipped) {
   locked = true; clearInterval(timerH);
   const p = S.cur, item = S.curItem, ms = performance.now() - t0;
-  const ok = !skipped && Number(input) === p.a;
-  const fast = ok && !hintUsed && ms <= p.t * 1000;
-  S.results.push({ p, ok, ms, kind: item.type, given: skipped ? null : input });
+  const isTray = p.f === 'tray', val = isTray ? sum(trayStack) : Number(input);
+  const ok = !skipped && val === p.a;
+  const minN = isTray ? piecesOf(p.a).length : 0, notMin = isTray && ok && trayStack.length > minN;
+  const fast = ok && !notMin && !hintUsed && ms <= p.t * 1000;
+  S.results.push({ p, ok, ms, kind: item.type, given: skipped ? null : String(val) });
   let change = 0, rv = null;
   if (item.type === 'gen') {
     change = adapt(p.s, ok, fast);
@@ -798,7 +917,7 @@ function submit(skipped) {
   save();
   sound(ok); if (navigator.vibrate && !ok) navigator.vibrate(40);
 
-  $('ans').className = 'ans ' + (ok ? 'ok' : 'ng');
+  $('ans').className = 'ans ' + (ok ? 'ok' : 'ng') + (isTray ? ' trayans' : '');
   drawInput();
   $('inputArea').hidden = true;
   const sec = (ms / 1000).toFixed(1);
@@ -809,17 +928,20 @@ function submit(skipped) {
   if (rv === 'grad') body += `<div class="lvup">🎓 この問題は復習卒業です！</div>`;
   if (ok) {
     $('fbHead').className = 'fbhead ok';
-    $('fbHead').textContent = `⭕ 正解！ ${sec}秒` + (fast ? '' : hintUsed ? '' : '　（次はもう少し速く）');
+    $('fbHead').textContent = notMin ? `⭕ 金額は正解！ ${sec}秒` : `⭕ 正解！ ${sec}秒` + (fast ? '' : hintUsed ? '' : '　（次はもう少し速く）');
+    if (notMin) body += `<div class="lvdn">${trayStack.length}枚で用意しました。${minN}枚で渡せます：${moneyHtml(piecesOf(p.a), 'sm')}</div>`;
     body += `<details class="st"><summary>解き方を見る</summary><ol class="steps">${p.steps.map(x => `<li>${x}</li>`).join('')}</ol></details>`;
   } else {
     $('fbHead').className = 'fbhead ng';
     $('fbHead').textContent = `答えは ${showAnswer(p, p.a)}`;
+    if (isTray && !skipped) body += `<div class="muted small">用意した金額：${F(val)}円</div>`;
+    if (isTray) body += moneyHtml(piecesOf(p.a), 'sm');
     body += `<div class="muted small">${skipped ? '大丈夫、解き方を見て覚えましょう。' : 'おしい！こう考えると解きやすいです。'}少しあとでもう一度出ます。</div><ol class="steps">${p.steps.map(x => `<li>${x}</li>`).join('')}</ol>`;
   }
   $('fbBody').innerHTML = body;
   $('fb').classList.add('on');
   $('fb').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  if (ok && !change && rv !== 'grad') { const my = qid; setTimeout(() => { if (S && qid === my && $('fb').classList.contains('on')) next(); }, 900); }
+  if (ok && !notMin && !change && rv !== 'grad') { const my = qid; setTimeout(() => { if (S && qid === my && $('fb').classList.contains('on')) next(); }, 900); }
 }
 $('nextBtn').onclick = () => next();
 
@@ -899,11 +1021,13 @@ function renderStats() {
    設定
    ============================================================ */
 function renderSettings() {
+  document.querySelectorAll('#focusSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === db.settings.focus));
   document.querySelectorAll('#lenSeg button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === db.settings.len));
   $('optTimer').checked = db.settings.timer;
   $('optSound').checked = db.settings.sound;
   $('skillToggles').innerHTML = SKILLS.map(s => `<label class="opt"><span>${s.icon}　${s.name}</span><input type="checkbox" class="sw" data-tg="${s.id}" ${db.settings.off.includes(s.id) ? '' : 'checked'}></label>`).join('');
 }
+$('focusSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; db.settings.focus = b.dataset.v; save(); renderSettings(); });
 $('lenSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; db.settings.len = Number(b.dataset.v); save(); renderSettings(); });
 $('optTimer').onchange = e => { db.settings.timer = e.target.checked; save(); };
 $('optSound').onchange = e => { db.settings.sound = e.target.checked; save(); };
