@@ -2938,14 +2938,6 @@ function openRide(id, dir = 0) {
         ${u.disc ? frow('Uber割引', '−' + yen(u.disc), 'disc') : ''}
         ${frow('お客さまから受け取る', yen(u.shown), 'sum')}
       </div>
-    </section>
-    <section class="rp-sec">
-      <h3><span>日報・精算</span></h3>
-      <div class="rd-fare num">
-        ${frow('現金収入', yen(u.gross - u.uber))}
-        ${u.uber ? frow('Uber', yen(u.uber)) : ''}
-        ${u.salary ? frow('給与から回収（手配料）', yen(u.salary)) : frow('給与からの回収', 'なし', 'zero')}
-      </div>
     </section>` : '')(uberCash(r))}
     <section class="rp-sec">
       <h3><span>乗車・降車</span><span class="num">${r.start ? Math.round((r.ts - r.start) / 60000) + '分' : ''}</span></h3>
