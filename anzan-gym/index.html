@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F3EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="暗算ジム">
+<meta name="description" content="計算・暗算が苦手な大人のための1日5分トレーニング。レベル自動調整・解き方の解説・間違えた問題の復習で、買い物やおつり・割引・時間の計算に強くなります。">
+<title>暗算ジム</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<!--
+  暗算ジム：計算が苦手な大人向けの暗算トレーニング
+  効果を出すための仕組み
+   1. レベル自動調整   … 分野ごとに「速く正解が続けば上へ、2回まちがえたら下へ」。ちょうど良い難しさを保つ
+   2. 解き方を教える   … まちがえたら答えだけでなく「分けて・まとめて」解く手順を表示（暗算のコツ）
+   3. その場で解き直し … まちがえた問題は3問後にもう一度出す
+   4. 間隔をあけた復習 … まちがえた問題は 1日後 → 3日後 → 7日後 に復習。3回続けて正解で卒業
+   5. 生活の計算       … おつり・割引・消費税・時間・割り勘など、実際に使う場面の問題
+   6. 毎日5分         … 1セット15問。連続日数で習慣化
+  データは端末の localStorage のみに保存（外部送信なし）
+-->
+<style>
+:root{
+  --bg:#F6F3EE; --surface:#FFFFFF; --surface2:#EFEAE2; --border:#DED7CC;
+  --text:#1F1C18; --muted:#6E675D; --primary:#1F6FEB; --on-primary:#FFFFFF;
+  --ok:#1A8F4C; --ok-bg:#E3F4EA; --ng:#C93C2E; --ng-bg:#FBE7E4; --warn:#B86E00; --warn-bg:#FFF1DA;
+  --key:#FFFFFF; --key-shadow:#D4CCBF;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#121212; --surface:#1E1E1E; --surface2:#2A2A2A; --border:#3A3A3A;
+    --text:#F2EFEA; --muted:#A39D94; --primary:#5B9BFF; --on-primary:#0B1220;
+    --ok:#4CD98A; --ok-bg:#16301F; --ng:#FF7A6B; --ng-bg:#3A1C18; --warn:#FFB547; --warn-bg:#352812;
+    --key:#2C2C2C; --key-shadow:#0A0A0A;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;line-height:1.55;
+     padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 20px);
+     -webkit-text-size-adjust:100%}
+main{max-width:520px;margin:0 auto}
+button{font:inherit;color:inherit;cursor:pointer}
+.view{display:none}
+.view.on{display:block}
+header.top{display:flex;align-items:center;gap:10px;margin:2px 0 14px}
+header.top h1{font-size:22px;margin:0;font-weight:800;flex:1;letter-spacing:.02em}
+.streak{font-weight:800;font-size:14px;background:var(--warn-bg);color:var(--warn);padding:5px 12px;border-radius:999px;white-space:nowrap}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px;margin-bottom:12px}
+.card h2{font-size:17px;margin:0 0 6px;font-weight:800}
+.muted{color:var(--muted);font-size:14px}
+.small{font-size:13px}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px 16px;font-size:18px;font-weight:800;
+     background:var(--primary);color:var(--on-primary);margin-top:12px}
+.btn.sub{background:var(--surface2);color:var(--text);font-size:16px;padding:13px}
+.btn:active{transform:translateY(1px)}
+.row{display:flex;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.nav button{border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:12px 4px;font-weight:700;font-size:14px}
+.nav button span{display:block;font-size:20px;line-height:1.2}
+.hero .big{font-size:15px;color:var(--muted);margin:2px 0 0}
+.hero .done{color:var(--ok);font-weight:800}
+.skill{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:transparent;padding:10px 2px;border-top:1px solid var(--border)}
+.skill:first-of-type{border-top:0}
+.skill .ic{flex:0 0 40px;height:40px;border-radius:12px;background:var(--surface2);display:grid;place-items:center;font-weight:800;font-size:18px}
+.skill .nm{flex:1;min-width:0}
+.skill .nm b{display:block;font-size:16px}
+.skill .nm small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;background:var(--primary);border-radius:3px}
+.lv{font-weight:800;font-size:13px;color:var(--primary);white-space:nowrap}
+.welcome ol{margin:6px 0 0;padding-left:22px;font-size:14px}
+.welcome li{margin:4px 0}
+
+/* 問題画面 */
+#v-play{user-select:none}
+.ptop{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.x{border:0;background:var(--surface2);border-radius:999px;width:38px;height:38px;font-size:18px;font-weight:800;flex:0 0 auto}
+.prog{flex:1;height:8px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.pcount{font-size:13px;color:var(--muted);font-weight:700;min-width:46px;text-align:right}
+.qcard{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:14px 16px 16px;min-height:200px;display:flex;flex-direction:column}
+.qmeta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);font-weight:700}
+.qmeta .tag{background:var(--surface2);padding:2px 9px;border-radius:999px}
+.qmeta .tag.rv{background:var(--warn-bg);color:var(--warn)}
+.qtext{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px 0 8px;font-weight:800}
+.qtext.f{font-size:44px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.qtext.w{font-size:20px;line-height:1.6}
+.ans{display:flex;align-items:center;justify-content:center;gap:6px;min-height:58px;border-radius:14px;background:var(--surface2);
+     font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;border:2px solid transparent}
+.ans.ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.ans.ng{background:var(--ng-bg);border-color:var(--ng);color:var(--ng)}
+.ans .u{font-size:18px;color:var(--muted)}
+.ans .ph{color:var(--muted);opacity:.5}
+.ans .cur{display:inline-block;width:3px;height:34px;background:var(--primary);animation:blink 1s steps(1) infinite;margin-left:2px}
+@keyframes blink{50%{opacity:0}}
+.fmt-hint{text-align:center;font-size:12px;color:var(--muted);margin-top:4px}
+.tools{display:flex;gap:8px;margin:10px 0}
+.tools button{flex:1;border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:9px;font-weight:700;font-size:14px}
+.timer{font-variant-numeric:tabular-nums}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pad button{border:0;background:var(--key);box-shadow:0 2px 0 var(--key-shadow);border-radius:14px;height:60px;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.pad button:active{transform:translateY(2px);box-shadow:none}
+.pad .ok{background:var(--primary);color:var(--on-primary);font-size:20px;font-weight:800}
+.pad .bs{font-size:22px}
+.hintbox{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:8px 12px;font-size:14px;font-weight:700;margin-top:10px}
+
+/* フィードバック */
+.fb{display:none;margin-top:10px}
+.fb.on{display:block}
+.fbhead{font-size:20px;font-weight:800;margin-bottom:4px}
+.fbhead.ok{color:var(--ok)}
+.fbhead.ng{color:var(--ng)}
+.steps{list-style:none;margin:8px 0 0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--border);font-size:16px;font-variant-numeric:tabular-nums}
+.steps li:first-child{border-top:0}
+.steps li::before{content:counter(s);flex:0 0 24px;height:24px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-weight:800;font-size:13px;margin-top:1px}
+.lvup{background:var(--ok-bg);color:var(--ok);font-weight:800;border-radius:12px;padding:8px 12px;margin-top:8px;font-size:15px}
+.lvdn{background:var(--surface2);color:var(--muted);font-weight:700;border-radius:12px;padding:8px 12px;margin-top:8px;font-size:14px}
+
+/* コツカード */
+.tipcard .kicker{font-size:13px;font-weight:800;color:var(--primary)}
+.tipcard h2{font-size:22px;margin:2px 0 8px}
+.tipcard .tip{font-size:17px;font-weight:700;line-height:1.7}
+.ex{background:var(--surface2);border-radius:14px;padding:10px 14px;margin-top:12px}
+.ex .q{font-weight:800;font-size:18px}
+
+/* 結果 */
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 4px}
+.kpi{background:var(--surface2);border-radius:14px;padding:10px 6px;text-align:center}
+.kpi b{display:block;font-size:24px;font-variant-numeric:tabular-nums;line-height:1.2}
+.kpi span{font-size:12px;color:var(--muted);font-weight:700}
+.miss{border-top:1px solid var(--border);padding:10px 0}
+.miss:first-of-type{border-top:0}
+.miss .q{font-weight:800}
+.miss .a{color:var(--ok);font-weight:800}
+.miss .y{color:var(--ng);font-size:13px}
+details.st summary{cursor:pointer;color:var(--primary);font-size:14px;font-weight:700;margin-top:4px}
+
+/* 記録 */
+.chart{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:10px;border-bottom:1px solid var(--border)}
+.chart .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.chart .c i{display:block;width:100%;max-width:22px;background:var(--primary);border-radius:4px 4px 0 0;min-height:0}
+.chart .c i.z{background:transparent}
+.chart .c b{font-size:10px;color:var(--muted);font-weight:700;margin-bottom:2px}
+.xlab{display:flex;gap:4px;margin-top:4px}
+.xlab span{flex:1;text-align:center;font-size:10px;color:var(--muted)}
+table.t{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+table.t th,table.t td{padding:8px 4px;border-top:1px solid var(--border);text-align:left}
+table.t th{font-size:12px;color:var(--muted);border-top:0}
+table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
+
+/* 設定 */
+.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--border);font-size:16px}
+.opt:first-of-type{border-top:0}
+.seg{display:flex;background:var(--surface2);border-radius:10px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;border-radius:8px;padding:6px 12px;font-weight:700;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.sw{appearance:none;-webkit-appearance:none;width:50px;height:30px;border-radius:15px;background:var(--border);position:relative;flex:0 0 auto;cursor:pointer;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.sw:checked{background:var(--ok)}
+.sw:checked::after{left:23px}
+.back{border:0;background:var(--surface2);border-radius:999px;padding:7px 14px;font-weight:800;font-size:14px}
+.lvlist{margin:8px 0 0;padding:0;list-style:none}
+.lvlist li{border-top:1px solid var(--border);padding:10px 0}
+.lvlist li:first-child{border-top:0}
+.lvlist .h{display:flex;justify-content:space-between;gap:8px;font-weight:800}
+.lvlist .h small{color:var(--muted);font-weight:700}
+.lvlist .tp{font-size:14px;margin-top:2px}
+.lvlist button{border:0;background:transparent;color:var(--primary);font-weight:700;padding:4px 0;font-size:14px}
+.danger{color:var(--ng)}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+.toast.on{opacity:.92}
+@media (max-height:700px){
+  .pad button{height:52px}
+  .qcard{min-height:170px}
+  .qtext.f{font-size:38px}
+}
+</style>
+</head>
+<body>
+<main>
+
+<!-- ===== ホーム ===== -->
+<section id="v-home" class="view on">
+  <header class="top"><h1>暗算ジム</h1><span class="streak" id="streak"></span></header>
+
+  <div class="card welcome" id="welcome" hidden>
+    <h2>ようこそ！</h2>
+    <div class="muted">計算が苦手でも大丈夫。こんな仕組みで、少しずつ確実に強くなります。</div>
+    <ol>
+      <li><b>1日5分・15問</b>だけ。毎日続けるのがいちばん効きます</li>
+      <li>難しさは<b>自動で調整</b>。やさしい問題から始まります</li>
+      <li>まちがえたら<b>解き方のコツ</b>を表示。あとで<b>復習問題</b>としてまた出ます</li>
+      <li>おつり・割引・消費税・時間など<b>生活で使う計算</b>も練習できます</li>
+    </ol>
+    <button class="btn sub" id="welcomeOk">わかった</button>
+  </div>
+
+  <div class="card hero">
+    <h2>今日のトレーニング</h2>
+    <p class="big" id="heroText"></p>
+    <button class="btn" id="startDaily">はじめる</button>
+  </div>
+
+  <div class="nav">
+    <button data-go="tips"><span>💡</span>コツ集</button>
+    <button data-go="stats"><span>📈</span>記録</button>
+    <button data-go="settings"><span>⚙️</span>設定</button>
+  </div>
+
+  <div class="card">
+    <h2>分野を選んで練習</h2>
+    <div class="muted small">タップすると、その分野だけを10問練習します</div>
+    <div id="skillList"></div>
+  </div>
+</section>
+
+<!-- ===== コツカード（ブロック開始時） ===== -->
+<section id="v-tip" class="view">
+  <div class="ptop"><button class="x" data-quit aria-label="やめる">×</button><div class="prog"><i id="tipProg"></i></div><span class="pcount" id="tipCount"></span></div>
+  <div class="card tipcard">
+    <div class="kicker" id="tipKicker"></div>
+    <h2 id="tipTitle"></h2>
+    <div class="tip" id="tipText"></div>
+    <div class="ex"><div class="muted small">例</div><div class="q" id="tipExQ"></div><ol class="steps" id="tipExSteps"></ol></div>
+    <button class="btn" id="tipGo">やってみる</button>
+  </div>
+</section>
+
+<!-- ===== 問題 ===== -->
+<section id="v-play" class="view">
+  <div class="ptop"><button class="x" data-quit aria-label="やめる">×</button><div class="prog"><i id="prog"></i></div><span class="pcount" id="pcount"></span></div>
+  <div class="qcard">
+    <div class="qmeta"><span class="tag" id="qtag"></span><span class="timer" id="timer"></span></div>
+    <div class="qtext" id="qtext"></div>
+    <div class="ans" id="ans"></div>
+    <div class="fmt-hint" id="fmtHint"></div>
+  </div>
+  <div id="inputArea">
+    <div class="hintbox" id="hintbox" hidden></div>
+    <div class="tools"><button id="hintBtn">💡 ヒント</button><button id="skipBtn">わからない</button></div>
+    <div class="pad" id="pad">
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="bs" class="bs" aria-label="1文字消す">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok">答える</button>
+    </div>
+  </div>
+  <div class="fb card" id="fb">
+    <div class="fbhead" id="fbHead"></div>
+    <div id="fbBody"></div>
+    <button class="btn" id="nextBtn">次へ</button>
+  </div>
+</section>
+
+<!-- ===== 結果 ===== -->
+<section id="v-result" class="view">
+  <header class="top"><h1>おつかれさまでした</h1></header>
+  <div class="card">
+    <div id="resMsg" style="font-weight:800;font-size:17px"></div>
+    <div class="kpis">
+      <div class="kpi"><b id="rAcc"></b><span>正答率</span></div>
+      <div class="kpi"><b id="rTime"></b><span>平均時間</span></div>
+      <div class="kpi"><b id="rStreak"></b><span>連続日数</span></div>
+    </div>
+    <div id="rLv"></div>
+  </div>
+  <div class="card" id="rMissCard">
+    <h2>まちがえた問題のふりかえり</h2>
+    <div class="muted small">これらは明日以降に「復習」として出題されます</div>
+    <div id="rMiss"></div>
+  </div>
+  <button class="btn" id="resHome">ホームへ</button>
+  <button class="btn sub" id="resAgain">もう1セット</button>
+</section>
+
+<!-- ===== コツ集 ===== -->
+<section id="v-tips" class="view">
+  <header class="top"><button class="back" data-go="home">‹ 戻る</button><h1>コツ集</h1></header>
+  <div class="muted" style="margin:-6px 2px 12px">暗算は「数を分けて」「キリのいい数を使う」のが基本です。各レベルの考え方と例を見られます。</div>
+  <div id="tipsList"></div>
+</section>
+
+<!-- ===== 記録 ===== -->
+<section id="v-stats" class="view">
+  <header class="top"><button class="back" data-go="home">‹ 戻る</button><h1>記録</h1></header>
+  <div class="card">
+    <div class="kpis" id="sKpis"></div>
+  </div>
+  <div class="card">
+    <h2>最近14日間の問題数</h2>
+    <div class="chart" id="chart"></div>
+    <div class="xlab" id="xlab"></div>
+  </div>
+  <div class="card">
+    <h2>分野ごとの成績</h2>
+    <table class="t" id="sTable"></table>
+  </div>
+  <div class="card">
+    <h2>復習リスト</h2>
+    <div class="muted small">まちがえた問題は 1日後 → 3日後 → 7日後 に出題され、3回続けて正解すると卒業します。</div>
+    <div id="weakList"></div>
+  </div>
+</section>
+
+<!-- ===== 設定 ===== -->
+<section id="v-settings" class="view">
+  <header class="top"><button class="back" data-go="home">‹ 戻る</button><h1>設定</h1></header>
+  <div class="card">
+    <div class="opt"><span>1セットの問題数</span><div class="seg" id="lenSeg"><button data-v="10">10</button><button data-v="15">15</button><button data-v="20">20</button></div></div>
+    <div class="opt"><span>経過時間を表示</span><input type="checkbox" class="sw" id="optTimer"></div>
+    <div class="opt"><span>効果音</span><input type="checkbox" class="sw" id="optSound"></div>
+  </div>
+  <div class="card">
+    <h2>「今日のトレーニング」に入れる分野</h2>
+    <div id="skillToggles"></div>
+  </div>
+  <div class="card">
+    <h2>データ</h2>
+    <div class="muted small">記録はこの端末のブラウザ内だけに保存されます。</div>
+    <button class="btn sub danger" id="resetBtn">記録をすべて消す</button>
+  </div>
+</section>
+
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   小道具
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const P = arr => arr[Math.floor(Math.random() * arr.length)];
+const F = n => Number(n).toLocaleString('ja-JP');
+const pad2 = n => String(n).padStart(2, '0');
+const DAY = 86400000;
+const dur = m => { const h = Math.floor(m / 60), r = m % 60; return h ? `${h}時間${r ? r + '分' : ''}` : `${r}分`; };
+const todayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+const clean = a => a.filter(Boolean);
+
+/* ============================================================
+   問題の作り方（分野 × レベル）
+   各ジェネレーターは { q: 問題文, a: 正解(数値), w: 文章題か, u: 単位, f: 'num'|'clock'|'dur', steps: 解き方 } を返す
+   f='clock' は時刻（10:25 → 1025）、f='dur' は時間の長さ（2時間25分 → 225）
+   ============================================================ */
+function digitsSplit(n) { // 368 → [300,60,8]（0は除く）
+  const s = String(n), out = [];
+  for (let i = 0; i < s.length; i++) { const v = Number(s[i]) * 10 ** (s.length - 1 - i); if (v) out.push(v); }
+  return out;
+}
+function seqAdd(a, b) { // a に b を位ごとに足していく手順
+  const parts = digitsSplit(b), steps = [`${b} を ${parts.join(' と ')} に分ける`];
+  let cur = a;
+  for (const p of parts) { steps.push(`${cur} + ${p} = ${cur + p}`); cur += p; }
+  return steps;
+}
+function seqSub(a, b) {
+  const parts = digitsSplit(b), steps = [`${b} を ${parts.join(' と ')} に分ける`];
+  let cur = a;
+  for (const p of parts) { steps.push(`${cur} − ${p} = ${cur - p}`); cur -= p; }
+  return steps;
+}
+function splitDiv(a, d, q, unit = 10) { // 84÷6 → 84 = 60 + 24
+  const t = Math.floor(q / unit) * unit, p1 = d * t, p2 = a - p1;
+  if (!p2) return [`${F(a)} ÷ ${d}：${d} × ${F(t)} = ${F(a)}`, `答え ${F(q)}`];
+  return [`${F(a)} を ${F(p1)} と ${F(p2)} に分ける（${d}で割りやすい形）`, `${F(p1)} ÷ ${d} = ${F(t)}`, `${F(p2)} ÷ ${d} = ${F(p2 / d)}`, `${F(t)} + ${F(p2 / d)} = ${F(q)}`];
+}
+function countUp(price, paid) { // おつりは「足して数える」：380 → 400 → 1,000
+  const steps = []; let cur = price, total = 0;
+  for (const unit of [10, 100, 1000]) {
+    if (cur % unit && cur + (unit - cur % unit) <= paid) {
+      const add = unit - cur % unit; steps.push(`${F(cur)} → ${F(cur + add)}（あと ${F(add)}）`); cur += add; total += add;
+    }
+  }
+  if (cur < paid) { steps.push(`${F(cur)} → ${F(paid)}（あと ${F(paid - cur)}）`); total += paid - cur; }
+  steps.push(`足すと おつりは ${F(total)}円`);
+  return steps;
+}
+function kukuSteps(a, b) {
+  const p = a * b;
+  if (a === 9 || b === 9) { const o = a === 9 ? b : a; return [`9×${o} は「10×${o} から ${o} を引く」`, `${10 * o} − ${o} = ${p}`]; }
+  const x = Math.min(a, b), y = Math.max(a, b);
+  if (y >= 6) return [`${x}×${y} を「${x}×5」と「${x}×${y - 5}」に分ける`, `${x}×5 = ${x * 5}、${x}×${y - 5} = ${x * (y - 5)}`, `${x * 5} + ${x * (y - 5)} = ${p}`];
+  return [`${x}×${y - 1} = ${x * (y - 1)} に ${x} を足す`, `${x * (y - 1)} + ${x} = ${p}`];
+}
+
+const SKILLS = [
+  { id: 'add', name: 'たし算', icon: '＋', levels: [
+    { name: '1けた＋1けた', t: 4, tip: '「10のまとまり」を作る。8＋5なら、8はあと2で10。5を2と3に分けて、10＋3＝13。',
+      gen() { let a, b; do { a = R(2, 9); b = R(2, 9); } while (a + b < 11 && Math.random() < .85);
+        const s = a + b, need = 10 - a;
+        return { q: `${a} + ${b}`, a: s, steps: s > 10 ? [`${a} はあと ${need} で 10`, `${b} を ${need} と ${b - need} に分ける`, `10 + ${b - need} = ${s}`] : [`${a} + ${b} = ${s}`] }; } },
+    { name: '2けた＋1けた', t: 5, tip: '次の「キリのいい数」まで足して、残りを足す。47＋8なら、47→50（あと3）、残り5で55。',
+      gen() { let a, b; do { a = R(11, 89); b = R(3, 9); } while (a % 10 + b <= 10 || a % 10 === 0);
+        const need = 10 - a % 10, up = a + need;
+        return { q: `${a} + ${b}`, a: a + b, steps: [`${a} はあと ${need} で ${up}`, `${b} を ${need} と ${b - need} に分ける`, `${up} + ${b - need} = ${a + b}`] }; } },
+    { name: '2けた＋2けた', t: 8, tip: '十の位から先に足す。47＋38なら、47＋30＝77、77＋8＝85。左から計算すると暗算しやすい。',
+      gen() { let a, b; do { a = R(15, 89); b = R(12, 79); } while (b % 10 === 0 || (a % 10 + b % 10 < 10 && Math.random() < .7));
+        return { q: `${a} + ${b}`, a: a + b, steps: seqAdd(a, b) }; } },
+    { name: '9に近い数をたす', t: 8, tip: '29や38は「30−1」「40−2」と考える。56＋29なら、56＋30＝86、1多いので86−1＝85。',
+      gen() { const b = R(1, 8) * 10 + P([7, 8, 9]), a = Math.random() < .6 ? R(13, 89) : R(120, 899);
+        const diff = 10 - b % 10, up = b + diff;
+        return { q: `${a} + ${b}`, a: a + b, steps: [`${b} は ${up} より ${diff} 小さい`, `${a} + ${up} = ${a + up}`, `${a + up} − ${diff} = ${a + b}`] }; } },
+    { name: '3けた＋3けた', t: 14, tip: '百の位 → 十の位 → 一の位 の順に1つずつ足す。途中の数を声に出すと覚えやすい。',
+      gen() { const a = R(123, 899), b = R(111, 899);
+        return { q: `${a} + ${b}`, a: a + b, steps: seqAdd(a, b) }; } },
+  ] },
+  { id: 'sub', name: 'ひき算', icon: '−', levels: [
+    { name: '10いくつ − 1けた', t: 5, tip: 'いったん10まで引いて、残りを引く。13−7なら、13−3＝10、あと4を引いて6。',
+      gen() { const a = R(11, 18), o = a % 10, b = R(o + 1, 9);
+        return { q: `${a} − ${b}`, a: a - b, steps: [`${b} を ${o} と ${b - o} に分ける`, `${a} − ${o} = 10`, `10 − ${b - o} = ${a - b}`] }; } },
+    { name: '2けた − 1けた', t: 6, tip: 'キリのいい数まで引いてから、残りを引く。52−7なら、52−2＝50、あと5を引いて45。',
+      gen() { let a, b; do { a = R(21, 95); b = R(3, 9); } while (a % 10 === 0 || a % 10 >= b);
+        const o = a % 10;
+        return { q: `${a} − ${b}`, a: a - b, steps: [`${b} を ${o} と ${b - o} に分ける`, `${a} − ${o} = ${a - o}`, `${a - o} − ${b - o} = ${a - b}`] }; } },
+    { name: '2けた − 2けた', t: 9, tip: '十の位を先に引く。83−47なら、83−40＝43、43−7＝36。',
+      gen() { let a, b; do { a = R(41, 98); b = R(12, a - 10); } while (b % 10 === 0 || (b % 10 <= a % 10 && Math.random() < .7));
+        return { q: `${a} − ${b}`, a: a - b, steps: seqSub(a, b) }; } },
+    { name: '100・1000 から引く', t: 9, tip: '1000から引くときは「9から引く、最後の位だけ10から引く」。1000−468なら 9−4＝5、9−6＝3、10−8＝2 で 532。',
+      gen() { const big = Math.random() < .5; const base = big ? 1000 : 100;
+        let b; do { b = big ? R(101, 989) : R(11, 98); } while (b % 10 === 0);
+        const ds = String(b).split('').map(Number), names = big ? ['百', '十', '一'] : ['十', '一'];
+        const steps = [`${base} から引くときは「9から引く・最後の位は10から」`];
+        ds.forEach((d, i) => steps.push(i < ds.length - 1 ? `${names[i]}の位：9 − ${d} = ${9 - d}` : `${names[i]}の位：10 − ${d} = ${10 - d}`));
+        steps.push(`並べて ${base - b}`);
+        return { q: `${F(base)} − ${b}`, a: base - b, steps }; } },
+    { name: '3けた − 3けた', t: 15, tip: '百の位 → 十の位 → 一の位 の順に引いていく。または「引く数から何を足せば届くか」を数える方法も。',
+      gen() { const a = R(400, 999); let b; do { b = R(111, a - 100); } while (b % 10 === 0 && Math.random() < .8);
+        return { q: `${a} − ${b}`, a: a - b, steps: seqSub(a, b) }; } },
+  ] },
+  { id: 'mul', name: 'かけ算', icon: '×', levels: [
+    { name: '九九（2〜5の段）', t: 3, tip: '思い出せない時は「×5」を使って分ける。4×7なら 4×5＝20 と 4×2＝8 で 28。小さい段なら「1つ前＋1つ分」（3×4＝3×3＋3）でもOK。',
+      gen() { let x = R(2, 5), y = R(2, 9); if (Math.random() < .3) [x, y] = [y, x];
+        return { q: `${x} × ${y}`, a: x * y, steps: kukuSteps(x, y) }; } },
+    { name: '九九（6〜9の段）', t: 4, tip: '6〜9の段は「5の段＋のこり」に分ける。7×8なら 7×5＝35、7×3＝21、合わせて56。9の段は「10倍から1つ分引く」。',
+      gen() { const x = R(6, 9), y = Math.random() < .75 ? R(6, 9) : R(3, 5);
+        const [a, b] = Math.random() < .5 ? [x, y] : [y, x];
+        return { q: `${a} × ${b}`, a: a * b, steps: kukuSteps(a, b) }; } },
+    { name: '2けた × 1けた', t: 8, tip: '十の位と一の位に分けてかける。37×6なら 30×6＝180、7×6＝42、合わせて222。',
+      gen() { let a; do { a = R(12, 98); } while (a % 10 === 0); const b = R(3, 9), t = a - a % 10, o = a % 10;
+        return { q: `${a} × ${b}`, a: a * b, steps: [`${a} を ${t} と ${o} に分ける`, `${t}×${b} = ${t * b}`, `${o}×${b} = ${o * b}`, `${t * b} + ${o * b} = ${a * b}`] }; } },
+    { name: 'かけ算の裏ワザ', t: 9, tip: '×5は「÷2して×10」、×25は「÷4して×100」、×9は「×10から1つ分引く」、×11は「×10＋もう1つ」。',
+      gen() { const k = P(['5', '25', '9', '11']);
+        if (k === '5') { const a = R(6, 49) * 2; return { q: `${a} × 5`, a: a * 5, steps: ['×5 は「÷2 して ×10」', `${a} ÷ 2 = ${a / 2}`, `${a / 2} × 10 = ${a * 5}`] }; }
+        if (k === '25') { const a = R(3, 24) * 4; return { q: `${a} × 25`, a: a * 25, steps: ['×25 は「÷4 して ×100」', `${a} ÷ 4 = ${a / 4}`, `${a / 4} × 100 = ${F(a * 25)}`] }; }
+        if (k === '9') { const a = R(12, 98); return { q: `${a} × 9`, a: a * 9, steps: ['×9 は「×10 して 1つ分引く」', `${a} × 10 = ${a * 10}`, `${a * 10} − ${a} = ${a * 9}`] }; }
+        const a = R(12, 98); return { q: `${a} × 11`, a: a * 11, steps: ['×11 は「×10 ＋ もう1つ分」', `${a} × 10 = ${a * 10}`, `${a * 10} + ${a} = ${F(a * 11)}`] }; } },
+    { name: '2けた × 2けた', t: 16, tip: 'かける数を十の位と一の位に分ける。23×14なら 23×10＝230、23×4＝92、合わせて322。',
+      gen() { const a = R(12, 49); let b; do { b = Math.random() < .6 ? R(11, 19) : R(21, 39); } while (b % 10 === 0);
+        const t = b - b % 10, o = b % 10;
+        return { q: `${a} × ${b}`, a: a * b, steps: [`${b} を ${t} と ${o} に分ける`, `${a}×${t} = ${F(a * t)}`, `${a}×${o} = ${a * o}`, `${F(a * t)} + ${a * o} = ${F(a * b)}`] }; } },
+  ] },
+  { id: 'div', name: 'わり算', icon: '÷', levels: [
+    { name: '九九のわり算', t: 4, tip: '「□をかけると何になる？」と九九で探す。56÷7なら、7×□＝56 → 7×8＝56 なので 8。',
+      gen() { const d = R(2, 9), q = R(2, 9); return { q: `${d * q} ÷ ${d}`, a: q, steps: [`${d} × □ = ${d * q} を考える`, `${d} × ${q} = ${d * q} → 答え ${q}`] }; } },
+    { name: '2けた ÷ 1けた', t: 8, tip: '割りやすい数に分ける。84÷6なら 84＝60＋24、60÷6＝10、24÷6＝4、合わせて14。',
+      gen() { const d = R(2, 9), q = R(11, Math.floor(99 / d)); return { q: `${d * q} ÷ ${d}`, a: q, steps: splitDiv(d * q, d, q) }; } },
+    { name: '3けた ÷ 1けた', t: 12, tip: '「十の位の答え」を先に決める。432÷8なら 8×50＝400、残り32÷8＝4、答え54。',
+      gen() { const d = R(3, 9), q = R(Math.ceil(100 / d) + 1, Math.floor(999 / d)); return { q: `${d * q} ÷ ${d}`, a: q, steps: splitDiv(d * q, d, q) }; } },
+    { name: 'わり算の裏ワザ', t: 9, tip: '÷5は「×2して÷10」、÷25は「×4して÷100」、÷4は「半分の半分」。',
+      gen() { const k = P(['5', '25', '4']);
+        if (k === '5') { const a = R(21, 199) * 5; return { q: `${a} ÷ 5`, a: a / 5, steps: ['÷5 は「×2 して ÷10」', `${a} × 2 = ${F(a * 2)}`, `${F(a * 2)} ÷ 10 = ${a / 5}`] }; }
+        if (k === '25') { const a = R(3, 39) * 25; return { q: `${a} ÷ 25`, a: a / 25, steps: ['÷25 は「×4 して ÷100」', `${a} × 4 = ${F(a * 4)}`, `${F(a * 4)} ÷ 100 = ${a / 25}`] }; }
+        const a = R(26, 249) * 4; return { q: `${a} ÷ 4`, a: a / 4, steps: ['÷4 は「半分の半分」', `${a} ÷ 2 = ${a / 2}`, `${a / 2} ÷ 2 = ${a / 4}`] }; } },
+  ] },
+  { id: 'change', name: 'おつり', icon: '¥', levels: [
+    { name: '1,000円 − キリのいい値段', t: 6, tip: 'おつりは「引く」より「足して数える」。380円なら 380→400（20）→1,000（600）で、おつり620円。',
+      gen() { const p = R(11, 99) * 10; return { w: 1, u: '円', q: `${F(p)}円の買い物で<br>1,000円札を出しました。<br>おつりは？`, a: 1000 - p, steps: countUp(p, 1000) }; } },
+    { name: '1,000円 − 3けた', t: 9, tip: '一の位 → 十の位 → 千 の順に「あといくつ」を数えて足す。468円なら 470（2）→500（30）→1,000（500）で532円。',
+      gen() { let p; do { p = R(101, 989); } while (p % 10 === 0); return { w: 1, u: '円', q: `${p}円の買い物で<br>1,000円札を出しました。<br>おつりは？`, a: 1000 - p, steps: countUp(p, 1000) }; } },
+    { name: '5千円・1万円 − 4けた', t: 12, tip: '大きいお札でも同じ。2,780円を5,000円で払うなら 2,800（20）→3,000（200）→5,000（2,000）で2,220円。',
+      gen() { const paid = P([5000, 10000]); const p = R(101, paid / 10 - 1) * 10 - P([0, 0, 2, 8]); return { w: 1, u: '円', q: `${F(p)}円の買い物で<br>${F(paid)}円札を出しました。<br>おつりは？`, a: paid - p, steps: countUp(p, paid) }; } },
+    { name: '2品の合計とおつり', t: 14, tip: 'まず合計を出してから、おつりを数える。合計は「十の位から足す」。',
+      gen() { const a = R(12, 69) * 10 - P([0, 2, 0]), b = R(12, 69) * 10 - P([0, 0, 2]), t = a + b, paid = t < 1000 ? 1000 : t < 2000 ? 2000 : 5000;
+        return { w: 1, u: '円', q: `${a}円と${b}円の品を買い、<br>${F(paid)}円出しました。<br>おつりは？`, a: paid - t, steps: [`合計：${a} + ${b} = ${F(t)}円`, ...countUp(t, paid)] }; } },
+    { name: '小銭を足して払う', t: 12, tip: '1,380円に2,080円を出すと、下2けたの「80」が消えて 2,000−1,300＝700円。小銭を減らすワザ。',
+      gen() { let p; do { p = R(101, 499) * 10; } while (p % 100 === 0 || Math.floor(p / 100) % 10 === 0); const c = p % 100, paid = Math.ceil(p / 1000) * 1000 + c;
+        return { w: 1, u: '円', q: `${F(p)}円の買い物で、<br>${F(paid - c)}円と${c}円を出しました。<br>おつりは？`, a: paid - p, steps: [`出したのは合計 ${F(paid)}円`, `下2けたの ${c} は同じなので消える`, `${F(paid - c)} − ${F(p - c)} = ${F(paid - p)}円`] }; } },
+  ] },
+  { id: 'pct', name: '割引・%', icon: '%', levels: [
+    { name: '10%（1割）', t: 5, tip: '10%（1割）は「÷10」。0を1つ取るだけ。2,400円の10%は240円。',
+      gen() { const b = R(10, 300) * 10; return { w: 1, u: '円', q: `${F(b)}円の10%（1割）は？`, a: b / 10, steps: ['10% は「÷10」＝ 0を1つ取る', `${F(b)} ÷ 10 = ${F(b / 10)}円`] }; } },
+    { name: '20%・5%・25%など', t: 9, tip: 'まず10%を出してから組み立てる。20%は10%の2倍、5%は10%の半分、25%は4分の1、50%は半分。',
+      gen() { const k = P([20, 30, 40, 5, 15, 25, 50]); let b;
+        if (k === 5 || k === 15) b = R(2, 30) * 200; else if (k === 25) b = R(1, 25) * 400; else b = R(2, 90) * 100;
+        const a = b * k / 100, ten = b / 10; let steps;
+        if (k === 25) steps = ['25% は「4分の1」', `${F(b)} ÷ 4 = ${F(a)}円`];
+        else if (k === 50) steps = ['50% は「半分」', `${F(b)} ÷ 2 = ${F(a)}円`];
+        else if (k === 5) steps = [`10% = ${F(ten)}円`, `5% はその半分 → ${F(a)}円`];
+        else if (k === 15) steps = [`10% = ${F(ten)}円`, `5% = その半分の ${F(ten / 2)}円`, `15% = ${F(ten)} + ${F(ten / 2)} = ${F(a)}円`];
+        else steps = [`10% = ${F(ten)}円`, `${k}% は その${k / 10}倍：${F(ten)} × ${k / 10} = ${F(a)}円`];
+        return { w: 1, u: '円', q: `${F(b)}円の${k}%は？`, a, steps }; } },
+    { name: '〇割引きの値段', t: 12, tip: '「2割引き」は「8割を払う」と考える。3,600円の2割引きなら 1割＝360円、×8で2,880円。',
+      gen() { const k = R(1, 5), b = R(10, 99) * 100, a = b * (10 - k) / 10;
+        return { w: 1, u: '円', q: `${F(b)}円の品が<br>${k}割引き（${k * 10}%オフ）。<br>いくら？`, a, steps: [`${k}割引き ＝ ${10 - k}割を払う`, `1割 = ${F(b / 10)}円`, `${F(b / 10)} × ${10 - k} = ${F(a)}円`] }; } },
+    { name: '消費税込みの値段', t: 14, tip: '税込10%は「元の値段＋10%」。8%は「10%−2%」で出す。1,250円なら 10%＝125、2%＝25、8%＝100 → 1,350円。',
+      gen() { if (Math.random() < .6) { const b = R(10, 999) * 10, a = b + b / 10;
+          return { w: 1, u: '円', q: `税抜${F(b)}円。<br>消費税10%込みでいくら？`, a, steps: [`10% = ${F(b / 10)}円`, `${F(b)} + ${F(b / 10)} = ${F(a)}円`] }; }
+        const b = R(2, 60) * 50, t = b * 8 / 100;
+        return { w: 1, u: '円', q: `税抜${F(b)}円。<br>消費税8%込みでいくら？`, a: b + t, steps: ['8% は「10% − 2%」', `10% = ${F(b / 10)}、2% = ${F(b / 50)}`, `8% = ${F(b / 10)} − ${F(b / 50)} = ${F(t)}円`, `${F(b)} + ${F(t)} = ${F(b + t)}円`] }; } },
+    { name: '何%引き？', t: 18, tip: '値下がりした額が、元の値段の10%の何倍かを考える。800円→600円なら 200円引き、10%＝80円、200÷80＝2.5 → 25%。',
+      gen() { const k = P([10, 20, 25, 30, 40, 50]), b = k === 25 ? R(1, 12) * 400 : R(4, 50) * 100, n = b * (100 - k) / 100;
+        return { w: 1, u: '%', q: `${F(b)}円の品が<br>${F(n)}円になりました。<br>何%引き？`, a: k, steps: [`値下がりした額：${F(b)} − ${F(n)} = ${F(b - n)}円`, `${F(b)}円の10% = ${F(b / 10)}円`, `${F(b - n)} ÷ ${F(b / 10)} = ${k / 10} → ${k}%`] }; } },
+  ] },
+  { id: 'time', name: '時間', icon: '⏱', levels: [
+    { name: '時間と分の換算', t: 8, tip: '1時間＝60分。「1時間25分」は 60＋25＝85分。「150分」は 60が2つで120、残り30 → 2時間30分。',
+      gen() { if (Math.random() < .5) { const h = R(1, 3), m = R(1, 11) * 5; return { w: 1, u: '分', q: `${h}時間${m}分は<br>何分？`, a: h * 60 + m, steps: clean(['1時間 = 60分', h > 1 && `${h}時間 = ${h * 60}分`, `${h * 60} + ${m} = ${h * 60 + m}分`]) }; }
+        let t; do { t = R(13, 47) * 5; } while (t % 60 === 0); const h = Math.floor(t / 60), m = t % 60;
+        return { w: 1, f: 'dur', q: `${t}分は<br>何時間何分？`, a: h * 100 + m, steps: ['60分ごとに1時間', `${t} = 60×${h} + ${m}`, `→ ${h}時間${m}分`] }; } },
+    { name: '〇分後の時刻', t: 10, tip: 'まず「ちょうど○時」まで進めて、残りを足す。9:45の40分後なら 10:00まで15分、残り25分で10:25。',
+      gen() { const h = R(6, 20), m = R(2, 11) * 5, add = Math.random() < .7 ? R(3, 11) * 5 : R(13, 23) * 5;
+        const tot = h * 60 + m + add, eh = Math.floor(tot / 60) % 24, em = tot % 60, to = 60 - m;
+        const steps = m + add >= 60 ? [`${h}:${pad2(m)} → ${h + 1}:00 まで ${to}分`, `残り ${dur(add - to)}`, `${h + 1}:00 の ${dur(add - to)}後 → ${eh}:${pad2(em)}`] : [`${m} + ${add} = ${m + add}分`, `→ ${eh}:${pad2(em)}`];
+        return { w: 1, f: 'clock', q: `${h}:${pad2(m)} の ${dur(add)}後は<br>何時何分？`, a: eh * 100 + em, steps }; } },
+    { name: '時刻と時刻の間', t: 14, tip: '「ちょうど○時」で区切って足す。8:50→11:15 なら 9:00まで10分、11:00まで2時間、残り15分 → 2時間25分。',
+      gen() { const h1 = R(7, 15), m1 = R(2, 11) * 5, dh = R(1, 4), m2 = R(0, m1 / 5 - 1) * 5, h2 = h1 + dh;
+        const tot = (h2 * 60 + m2) - (h1 * 60 + m1), mm = 60 - m1 + m2;
+        return { w: 1, f: 'dur', q: `${h1}:${pad2(m1)} から ${h2}:${pad2(m2)} まで<br>何時間何分？`, a: Math.floor(tot / 60) * 100 + tot % 60,
+          steps: clean([`${h1}:${pad2(m1)} → ${h1 + 1}:00 で ${60 - m1}分`, dh > 1 && `${h1 + 1}:00 → ${h2}:00 で ${dh - 1}時間`, m2 && `${h2}:00 → ${h2}:${pad2(m2)} で ${m2}分`, `合計 ${dur(tot)}${m2 ? `（${60 - m1}分＋${m2}分＝${mm}分）` : ''}`]) }; } },
+    { name: '時給の計算', t: 14, tip: '「〇時間分」と「30分＝半分」に分けて足す。時給1,100円で3時間30分なら 3,300＋550＝3,850円。',
+      gen() { const rate = P([1000, 1050, 1100, 1150, 1200, 1250, 1300, 1500]), h = R(2, 7), a = rate * h + rate / 2;
+        return { w: 1, u: '円', q: `時給${F(rate)}円で<br>${h}時間30分働くと？`, a, steps: [`${h}時間分：${F(rate)} × ${h} = ${F(rate * h)}円`, `30分は時給の半分：${F(rate / 2)}円`, `${F(rate * h)} + ${F(rate / 2)} = ${F(a)}円`] }; } },
+  ] },
+  { id: 'split', name: '割り勘', icon: '÷人', levels: [
+    { name: '百円単位の割り勘', t: 7, tip: '「百円玉何枚？」と考えると簡単。3,600円を4人なら 36÷4＝9 → 900円。',
+      gen() { const n = R(2, 5), per = R(3, 30) * 100, t = n * per; return { w: 1, u: '円', q: `${F(t)}円を${n}人で割り勘。<br>1人いくら？`, a: per, steps: [`百円玉の枚数で考える：${t / 100} ÷ ${n} = ${per / 100}`, `→ ${F(per)}円`] }; } },
+    { name: '十円単位の割り勘', t: 10, tip: '割り切れる大きい数と残りに分ける。4,500円を6人なら 4,200÷6＝700、300÷6＝50 → 750円。',
+      gen() { const n = R(3, 8); let per; do { per = R(21, 199) * 10; } while (per % 100 === 0); const t = n * per;
+        return { w: 1, u: '円', q: `${F(t)}円を${n}人で割り勘。<br>1人いくら？`, a: per, steps: splitDiv(t, n, per, 100).map((x, i, arr) => i === arr.length - 1 ? x + '円' : x) }; } },
+    { name: '1個あたり・〇個分', t: 10, tip: 'まず「1個いくら」を出す。3個で540円なら1個180円。5個なら180×5＝900円。',
+      gen() { const k = R(2, 6), unit = R(6, 60) * 10, m = R(2, 9);
+        if (Math.random() < .5) return { w: 1, u: '円', q: `${k}個で${F(k * unit)}円。<br>1個いくら？`, a: unit, steps: splitDiv(k * unit, k, unit) };
+        let mm = m; while (mm === k) mm = R(2, 9);
+        return { w: 1, u: '円', q: `${k}個で${F(k * unit)}円。<br>${mm}個だといくら？`, a: unit * mm, steps: [`1個 = ${F(k * unit)} ÷ ${k} = ${unit}円`, `${unit} × ${mm} = ${F(unit * mm)}円`] }; } },
+    { name: '100円単位で切り上げ', t: 15, tip: '人数×金額で「足りるか」を確かめる。5,000円を3人なら 3×1,600＝4,800（足りない）、3×1,700＝5,100（足りる）→ 1,700円。',
+      gen() { const n = R(3, 7); let t; do { t = R(30, 150) * 100; } while (t % (n * 100) === 0);
+        const x = Math.ceil(t / n / 100) * 100;
+        return { w: 1, u: '円', q: `${F(t)}円を${n}人で割り勘。<br>100円単位で切り上げると<br>1人いくら？`, a: x, steps: [`${n}人 × ${F(x - 100)}円 = ${F(n * (x - 100))}円 → 足りない`, `${n}人 × ${F(x)}円 = ${F(n * x)}円 → 足りる`, `→ 1人 ${F(x)}円`] }; } },
+  ] },
+];
+const SK = Object.fromEntries(SKILLS.map(s => [s.id, s]));
+
+function makeProblem(skillId, lv) {
+  const s = SK[skillId], L = s.levels[lv - 1], p = L.gen();
+  return { s: skillId, lv, f: p.f || 'num', u: p.u || '', w: !!p.w, q: p.q, a: p.a, steps: p.steps, t: L.t };
+}
+function showAnswer(p, v) {
+  if (p.f === 'clock') return `${Math.floor(v / 100)}:${pad2(v % 100)}`;
+  if (p.f === 'dur') { const h = Math.floor(v / 100), m = v % 100; return h ? `${h}時間${m ? m + '分' : ''}` : `${m}分`; }
+  return F(v) + p.u;
+}
+
+/* ============================================================
+   保存データ
+   ============================================================ */
+const KEY = 'anzan-gym-v1';
+function defaults() { return { skills: {}, weak: [], days: {}, tips: {}, settings: { len: 15, timer: true, sound: true, off: [] }, welcomed: false }; }
+let db = (() => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.skills) { const base = defaults(); return { ...base, ...d, settings: { ...base.settings, ...d.settings } }; } } catch (e) {} return defaults(); })();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+function sk(id) { return db.skills[id] || (db.skills[id] = { lv: 1, max: 1, st: 0, hist: [], n: 0, c: 0, last: 0 }); }
+function needUp(s) { return s.n < 15 ? 3 : 4; }
+
+function streakDays() {
+  let n = 0, t = Date.now();
+  if (!db.days[todayKey(t)]?.sets) t -= DAY;
+  while (db.days[todayKey(t)]?.sets) { n++; t -= DAY; }
+  return n;
+}
+
+/* レベル自動調整：速く正解 +1、遅い正解 +0.5、規定数たまれば上へ。直近6問で2回まちがえたら下へ */
+function adapt(id, ok, fast) {
+  const s = sk(id), maxLv = SK[id].levels.length;
+  s.n++; if (ok) s.c++; s.last = Date.now();
+  s.hist.push(ok ? 1 : 0); if (s.hist.length > 6) s.hist.shift();
+  if (ok) {
+    s.st += fast ? 1 : 0.5;
+    if (s.st >= needUp(s) && s.lv < maxLv) { s.lv++; s.max = Math.max(s.max, s.lv); s.st = 0; s.hist = []; return 1; }
+    if (s.st >= needUp(s) && s.lv === maxLv && !s.master) { s.master = true; return 2; }
+  } else {
+    s.st = 0;
+    if (s.hist.filter(x => !x).length >= 2 && s.lv > 1) { s.lv--; s.hist = []; return -1; }
+  }
+  return 0;
+}
+
+/* 復習（間隔反復）：box1=1日後、box2=3日後、box3=7日後。box3で正解すると卒業 */
+const BOX_DAYS = [0, 1, 3, 7];
+function dueAt(box) { const d = new Date(); d.setHours(3, 0, 0, 0); return d.getTime() + BOX_DAYS[box] * DAY; }
+function addWeak(p) {
+  const old = db.weak.find(w => w.q === p.q);
+  if (old) { old.box = 1; old.due = dueAt(1); return; }
+  db.weak.push({ s: p.s, lv: p.lv, f: p.f, u: p.u, w: p.w, q: p.q, a: p.a, steps: p.steps, t: p.t, box: 1, due: dueAt(1) });
+  if (db.weak.length > 120) db.weak.splice(0, db.weak.length - 120);
+}
+function reviewWeak(p, ok) {
+  const w = db.weak.find(x => x.q === p.q); if (!w) return null;
+  if (!ok) { w.box = 1; w.due = dueAt(1); return 'again'; }
+  if (w.box >= 3) { db.weak.splice(db.weak.indexOf(w), 1); return 'grad'; }
+  w.box++; w.due = dueAt(w.box); return 'next';
+}
+const dueList = () => db.weak.filter(w => w.due <= Date.now()).sort((a, b) => a.due - b.due);
+
+/* ============================================================
+   画面切り替え
+   ============================================================ */
+function go(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + name));
+  window.scrollTo(0, 0);
+  if (name === 'home') renderHome();
+  if (name === 'tips') renderTips();
+  if (name === 'stats') renderStats();
+  if (name === 'settings') renderSettings();
+}
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go);
+  if (e.target.closest('[data-quit]')) quitSession();
+});
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); }
+
+/* ============================================================
+   ホーム
+   ============================================================ */
+function renderHome() {
+  const st = streakDays();
+  $('streak').textContent = st ? `🔥 ${st}日連続` : '🔥 0日';
+  $('welcome').hidden = db.welcomed;
+  const today = db.days[todayKey()], due = dueList().length;
+  const len = db.settings.len;
+  if (today?.sets) {
+    $('heroText').innerHTML = `<span class="done">✓ 今日のぶんは完了！</span> 今日は ${today.n}問 解きました。${due ? `<br>復習待ちの問題が${due}問あります。` : ''}`;
+    $('startDaily').textContent = 'もう1セットやる';
+  } else {
+    $('heroText').innerHTML = `約5分・${len}問。あなたのレベルに合わせて出題します。${due ? `<br><b>復習問題${due}問</b>も含まれます。` : ''}`;
+    $('startDaily').textContent = 'はじめる';
+  }
+  $('skillList').innerHTML = SKILLS.map(s => {
+    const k = sk(s.id), L = s.levels[k.lv - 1], max = s.levels.length;
+    const pct = Math.round(((k.lv - 1) + Math.min(k.st / needUp(k), 1)) / max * 100);
+    return `<button class="skill" data-skill="${s.id}"><span class="ic">${s.icon}</span><span class="nm"><b>${s.name}</b><small>${L.name}${k.n ? `・正答率${Math.round(k.c / k.n * 100)}%` : ''}</small><span class="bar"><i style="width:${k.master ? 100 : pct}%"></i></span></span><span class="lv">${k.master ? '★マスター' : `Lv ${k.lv}/${max}`}</span></button>`;
+  }).join('');
+}
+$('skillList').addEventListener('click', e => { const b = e.target.closest('[data-skill]'); if (b) startFree(b.dataset.skill); });
+$('welcomeOk').onclick = () => { db.welcomed = true; save(); renderHome(); };
+$('startDaily').onclick = () => startDaily();
+
+/* ============================================================
+   セッション
+   ============================================================ */
+let S = null;
+function enabledSkills() { const e = SKILLS.map(s => s.id).filter(id => !db.settings.off.includes(id)); return e.length ? e : SKILLS.map(s => s.id); }
+
+function startDaily() {
+  const len = db.settings.len, now = Date.now();
+  const reviews = dueList().slice(0, Math.floor(len / 3)).map(item => ({ type: 'review', p: { ...item } }));
+  const nGen = len - reviews.length;
+  const nBlocks = Math.min(nGen <= 7 ? 2 : 3, enabledSkills().length);
+  // しばらくやっていない分野・まだ伸びしろのある分野を優先（同点はランダム）
+  const pick = enabledSkills().map(id => { const k = sk(id); const days = k.last ? (now - k.last) / DAY : 4; return { id, score: Math.min(days, 5) + (k.master ? 0 : 1.5) + Math.random() * 2 }; })
+    .sort((a, b) => b.score - a.score).slice(0, nBlocks).map(x => x.id);
+  const queue = [], per = Math.floor(nGen / nBlocks), extra = nGen - per * nBlocks;
+  const rvChunk = Math.ceil(reviews.length / nBlocks);
+  pick.forEach((id, i) => {
+    queue.push({ type: 'tip', s: id });
+    for (let j = 0; j < per + (i < extra ? 1 : 0); j++) queue.push({ type: 'gen', s: id });
+    queue.push(...reviews.splice(0, rvChunk));
+  });
+  queue.push(...reviews);
+  begin('daily', queue);
+}
+function startFree(id) {
+  const queue = [{ type: 'tip', s: id, force: true }];
+  for (let i = 0; i < 10; i++) queue.push({ type: 'gen', s: id });
+  begin('free', queue, id);
+}
+function begin(mode, queue, skill) {
+  S = { mode, skill, queue, idx: -1, results: [], changes: {}, startLv: Object.fromEntries(SKILLS.map(s => [s.id, sk(s.id).lv])), cur: null };
+  next();
+}
+function totalQ() { return S.queue.filter(x => x.type !== 'tip').length; }
+function doneQ() { return S.results.length; }
+function setProg(elBar, elCount) { const t = totalQ(), d = doneQ(); $(elBar).style.width = (d / t * 100) + '%'; $(elCount).textContent = `${Math.min(d + 1, t)} / ${t}`; }
+
+function next() {
+  S.idx++;
+  if (S.idx >= S.queue.length) return finish();
+  const item = S.queue[S.idx];
+  if (item.type === 'tip') {
+    const k = sk(item.s), key = item.s + k.lv;
+    if (!item.force && (db.tips[key] || 0) >= 2) return next(); // 2回見たコツは省略（問題画面のヒントでいつでも見られる）
+    db.tips[key] = (db.tips[key] || 0) + 1; save();
+    return showTip(item.s);
+  }
+  showProblem(item);
+}
+
+function showTip(id) {
+  const s = SK[id], k = sk(id), L = s.levels[k.lv - 1], ex = makeProblem(id, k.lv);
+  $('tipKicker').textContent = `${s.name}　Lv ${k.lv}`;
+  $('tipTitle').textContent = L.name;
+  $('tipText').textContent = L.tip;
+  $('tipExQ').innerHTML = (ex.w ? ex.q.replace(/<br>/g, '') : ex.q + ' = ?') + `　→ <span style="color:var(--ok)">${showAnswer(ex, ex.a)}</span>`;
+  $('tipExSteps').innerHTML = ex.steps.map(x => `<li>${x}</li>`).join('');
+  setProg('tipProg', 'tipCount');
+  go('tip');
+}
+$('tipGo').onclick = () => next();
+
+/* ---- 問題 ---- */
+let input = '', locked = false, t0 = 0, timerH = 0, hintUsed = false, qid = 0;
+function showProblem(item) {
+  let p;
+  if (item.type === 'gen') { const k = sk(item.s); let tries = 0; do { p = makeProblem(item.s, k.lv); } while (S.cur && p.q === S.cur.q && tries++ < 5); }
+  else p = item.p;
+  S.cur = p; S.curItem = item; qid++;
+  input = ''; locked = false; hintUsed = false;
+  const s = SK[p.s];
+  const tag = $('qtag');
+  tag.className = 'tag' + (item.type !== 'gen' ? ' rv' : '');
+  tag.textContent = item.type === 'review' ? `復習・${s.name}` : item.type === 'retry' ? `もう一度・${s.name}` : `${s.name} Lv${p.lv}`;
+  $('qtext').className = 'qtext ' + (p.w ? 'w' : 'f');
+  $('qtext').innerHTML = p.w ? p.q : `${p.q} = ?`;
+  $('fmtHint').textContent = p.f === 'clock' ? '時刻を数字だけで入力（例：10時25分 → 1025）' : p.f === 'dur' ? '時間と分を続けて入力（例：2時間25分 → 225）' : '';
+  $('hintbox').hidden = true;
+  $('inputArea').hidden = false;
+  $('fb').classList.remove('on');
+  $('ans').className = 'ans';
+  drawInput();
+  setProg('prog', 'pcount');
+  go('play');
+  t0 = performance.now();
+  clearInterval(timerH);
+  $('timer').textContent = '';
+  if (db.settings.timer) timerH = setInterval(() => { $('timer').textContent = ((performance.now() - t0) / 1000).toFixed(0) + '秒'; }, 500);
+}
+function drawInput() {
+  const p = S.cur; let txt;
+  if (!input) txt = `<span class="ph">${p.f === 'clock' ? '--:--' : p.f === 'dur' ? '-時間--分' : '?'}</span>`;
+  else if (p.f === 'clock' || p.f === 'dur') {
+    const v = input.padStart(3, ' '); const h = v.slice(0, -2).trim(), m = v.slice(-2).trim();
+    txt = p.f === 'clock' ? `${h || ''}${input.length >= 3 ? ':' : ''}${m}` : (input.length >= 3 ? `${h}<span class="u">時間</span>${m}<span class="u">分</span>` : `${m}<span class="u">分</span>`);
+  } else txt = F(Number(input));
+  $('ans').innerHTML = txt + (locked ? '' : '<span class="cur"></span>') + (p.u && input && p.f === 'num' ? `<span class="u">${p.u}</span>` : '');
+}
+function press(k) {
+  if (locked) { if (k === 'ok' && $('fb').classList.contains('on')) $('nextBtn').click(); return; }
+  if (k === 'bs') input = input.slice(0, -1);
+  else if (k === 'ok') { if (input) submit(false); return; }
+  else if (input.length < 7) { if (input === '0') input = ''; input += k; }
+  drawInput();
+}
+$('pad').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) press(b.dataset.k); });
+document.addEventListener('keydown', e => {
+  if (!$('v-play').classList.contains('on')) { if (e.key === 'Enter' && $('v-tip').classList.contains('on')) { e.preventDefault(); next(); } return; }
+  if (/^[0-9]$/.test(e.key)) press(e.key);
+  else if (e.key === 'Backspace') press('bs');
+  else if (e.key === 'Enter') { e.preventDefault(); press('ok'); }
+});
+$('hintBtn').onclick = () => {
+  if (locked) return;
+  const p = S.cur, L = SK[p.s].levels[p.lv - 1];
+  hintUsed = true;
+  const hb = $('hintbox');
+  hb.textContent = hb.hidden ? '💡 ' + L.tip : '💡 最初の一歩：' + p.steps[0];
+  hb.hidden = false;
+};
+$('skipBtn').onclick = () => { if (!locked) submit(true); };
+
+function submit(skipped) {
+  locked = true; clearInterval(timerH);
+  const p = S.cur, item = S.curItem, ms = performance.now() - t0;
+  const ok = !skipped && Number(input) === p.a;
+  const fast = ok && !hintUsed && ms <= p.t * 1000;
+  S.results.push({ p, ok, ms, kind: item.type, given: skipped ? null : input });
+  let change = 0, rv = null;
+  if (item.type === 'gen') {
+    change = adapt(p.s, ok, fast);
+    if (change) S.changes[p.s] = sk(p.s).lv;
+  }
+  if (item.type === 'review') rv = reviewWeak(p, ok);
+  if (!ok) {
+    if (item.type !== 'review') addWeak(p);
+    const tries = (item.tries || 0) + 1;
+    if (tries <= 2) S.queue.splice(Math.min(S.idx + 4, S.queue.length), 0, { type: 'retry', p, tries });
+  }
+  const dk = todayKey(); const d = db.days[dk] || (db.days[dk] = { n: 0, c: 0, ms: 0, sets: 0 });
+  d.n++; if (ok) d.c++; d.ms += Math.min(ms, 60000);
+  save();
+  sound(ok); if (navigator.vibrate && !ok) navigator.vibrate(40);
+
+  $('ans').className = 'ans ' + (ok ? 'ok' : 'ng');
+  drawInput();
+  $('inputArea').hidden = true;
+  const sec = (ms / 1000).toFixed(1);
+  let body = '';
+  if (change === 1) body += `<div class="lvup">⬆ レベルアップ！「${SK[p.s].levels[sk(p.s).lv - 1].name}」に進みます</div>`;
+  if (change === 2) body += `<div class="lvup">★ ${SK[p.s].name}をマスターしました！</div>`;
+  if (change === -1) body += `<div class="lvdn">少しやさしいレベルで練習しましょう（Lv${sk(p.s).lv}）</div>`;
+  if (rv === 'grad') body += `<div class="lvup">🎓 この問題は復習卒業です！</div>`;
+  if (ok) {
+    $('fbHead').className = 'fbhead ok';
+    $('fbHead').textContent = `⭕ 正解！ ${sec}秒` + (fast ? '' : hintUsed ? '' : '　（次はもう少し速く）');
+    body += `<details class="st"><summary>解き方を見る</summary><ol class="steps">${p.steps.map(x => `<li>${x}</li>`).join('')}</ol></details>`;
+  } else {
+    $('fbHead').className = 'fbhead ng';
+    $('fbHead').textContent = `答えは ${showAnswer(p, p.a)}`;
+    body += `<div class="muted small">${skipped ? '大丈夫、解き方を見て覚えましょう。' : 'おしい！こう考えると解きやすいです。'}少しあとでもう一度出ます。</div><ol class="steps">${p.steps.map(x => `<li>${x}</li>`).join('')}</ol>`;
+  }
+  $('fbBody').innerHTML = body;
+  $('fb').classList.add('on');
+  $('fb').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  if (ok && !change && rv !== 'grad') { const my = qid; setTimeout(() => { if (S && qid === my && $('fb').classList.contains('on')) next(); }, 900); }
+}
+$('nextBtn').onclick = () => next();
+
+function quitSession() {
+  if (S && S.results.length && !confirm('途中でやめますか？（ここまでの記録は残ります）')) return;
+  clearInterval(timerH); S = null; go('home');
+}
+
+let actx = null;
+function sound(ok) {
+  if (!db.settings.sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    o.type = 'sine'; o.connect(g); g.connect(actx.destination);
+    if (ok) { o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + .08); }
+    else { o.frequency.setValueAtTime(330, t); o.frequency.setValueAtTime(247, t + .12); }
+    g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + .28);
+    o.start(t); o.stop(t + .3);
+  } catch (e) {}
+}
+
+/* ---- 結果 ---- */
+function finish() {
+  clearInterval(timerH);
+  const r = S.results, n = r.length, c = r.filter(x => x.ok).length;
+  const dk = todayKey(); const d = db.days[dk] || (db.days[dk] = { n: 0, c: 0, ms: 0, sets: 0 });
+  d.sets++; save();
+  const first = r.filter(x => x.kind !== 'retry'), fc = first.filter(x => x.ok).length;
+  const acc = first.length ? Math.round(fc / first.length * 100) : 0;
+  const avg = first.length ? first.reduce((a, x) => a + x.ms, 0) / first.length / 1000 : 0;
+  $('rAcc').textContent = acc + '%';
+  $('rTime').textContent = avg.toFixed(1) + '秒';
+  $('rStreak').textContent = streakDays() + '日';
+  $('resMsg').textContent = acc >= 90 ? 'すばらしい！この調子で続けましょう。' : acc >= 70 ? 'よくできました！まちがえた所は復習で身につきます。' : 'おつかれさまでした。まちがえるのは伸びる途中のしるしです。';
+  const lv = Object.keys(S.changes).map(id => { const a = S.startLv[id], b = sk(id).lv; return a === b ? '' : `<div class="${b > a ? 'lvup' : 'lvdn'}">${SK[id].name}：Lv${a} → Lv${b}${b > a ? ' ⬆' : ''}</div>`; }).join('');
+  $('rLv').innerHTML = lv;
+  const seen = new Set(), miss = r.filter(x => !x.ok && x.kind !== 'retry' && !seen.has(x.p.q) && seen.add(x.p.q));
+  $('rMissCard').hidden = !miss.length;
+  $('rMiss').innerHTML = miss.map(x => `<div class="miss"><div class="q">${x.p.w ? x.p.q.replace(/<br>/g, ' ') : x.p.q + ' = ?'}</div><div>答え <span class="a">${showAnswer(x.p, x.p.a)}</span>${x.given ? `　<span class="y">あなたの答え ${showAnswer(x.p, Number(x.given))}</span>` : ''}</div><details class="st"><summary>解き方</summary><ol class="steps">${x.p.steps.map(s => `<li>${s}</li>`).join('')}</ol></details></div>`).join('');
+  $('resAgain').textContent = S.mode === 'free' ? `${SK[S.skill].name}をもう10問` : 'もう1セット';
+  go('result');
+}
+$('resHome').onclick = () => { S = null; go('home'); };
+$('resAgain').onclick = () => { const m = S.mode, s = S.skill; m === 'free' ? startFree(s) : startDaily(); };
+
+/* ============================================================
+   コツ集
+   ============================================================ */
+function renderTips() {
+  $('tipsList').innerHTML = SKILLS.map(s => `<div class="card"><h2>${s.icon}　${s.name}</h2><ul class="lvlist">${s.levels.map((L, i) => `<li><div class="h"><span>Lv${i + 1}　${L.name}</span>${sk(s.id).lv === i + 1 ? '<small>いまここ</small>' : ''}</div><div class="tp">${L.tip}</div><button data-ex="${s.id}:${i + 1}">例を見る</button><div class="exbox"></div></li>`).join('')}</ul></div>`).join('');
+}
+$('tipsList').addEventListener('click', e => {
+  const b = e.target.closest('[data-ex]'); if (!b) return;
+  const [id, lv] = b.dataset.ex.split(':'), ex = makeProblem(id, Number(lv));
+  b.textContent = '別の例';
+  b.nextElementSibling.innerHTML = `<div class="ex"><div class="q">${ex.w ? ex.q.replace(/<br>/g, '') : ex.q + ' = ?'}　→ <span style="color:var(--ok)">${showAnswer(ex, ex.a)}</span></div><ol class="steps">${ex.steps.map(x => `<li>${x}</li>`).join('')}</ol></div>`;
+});
+
+/* ============================================================
+   記録
+   ============================================================ */
+function renderStats() {
+  const days = Object.values(db.days), N = days.reduce((a, d) => a + d.n, 0), C = days.reduce((a, d) => a + d.c, 0);
+  $('sKpis').innerHTML = `<div class="kpi"><b>${streakDays()}日</b><span>連続日数</span></div><div class="kpi"><b>${F(N)}</b><span>解いた問題</span></div><div class="kpi"><b>${N ? Math.round(C / N * 100) : 0}%</b><span>正答率</span></div>`;
+  const cols = [], labs = []; let mx = 1;
+  for (let i = 13; i >= 0; i--) { const t = Date.now() - i * DAY, d = db.days[todayKey(t)]; cols.push(d ? d.n : 0); labs.push(new Date(t).getDate()); }
+  mx = Math.max(mx, ...cols);
+  $('chart').innerHTML = cols.map(v => `<div class="c">${v ? `<b>${v}</b>` : ''}<i class="${v ? '' : 'z'}" style="height:${v / mx * 85}%"></i></div>`).join('');
+  $('xlab').innerHTML = labs.map(x => `<span>${x}</span>`).join('');
+  $('sTable').innerHTML = `<tr><th>分野</th><th>いまのレベル</th><th style="text-align:right">問題数</th><th style="text-align:right">正答率</th></tr>` + SKILLS.map(s => { const k = sk(s.id); return `<tr><td>${s.name}</td><td>${k.master ? '★' : ''}Lv${k.lv}/${s.levels.length}</td><td class="n">${k.n}</td><td class="n">${k.n ? Math.round(k.c / k.n * 100) + '%' : '−'}</td></tr>`; }).join('');
+  const w = db.weak.slice().sort((a, b) => a.due - b.due);
+  $('weakList').innerHTML = w.length ? w.map(x => { const dd = Math.ceil((x.due - Date.now()) / DAY); return `<div class="miss"><div class="q">${x.w ? x.q.replace(/<br>/g, ' ') : x.q + ' = ' + showAnswer(x, x.a)}</div><div class="muted small">${x.w ? '答え ' + showAnswer(x, x.a) + '・' : ''}${dd <= 0 ? '今日の復習' : dd + '日後に復習'}・あと${4 - x.box}回で卒業</div></div>`; }).join('') : '<div class="muted" style="margin-top:8px">いまは復習待ちの問題はありません。</div>';
+}
+
+/* ============================================================
+   設定
+   ============================================================ */
+function renderSettings() {
+  document.querySelectorAll('#lenSeg button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === db.settings.len));
+  $('optTimer').checked = db.settings.timer;
+  $('optSound').checked = db.settings.sound;
+  $('skillToggles').innerHTML = SKILLS.map(s => `<label class="opt"><span>${s.icon}　${s.name}</span><input type="checkbox" class="sw" data-tg="${s.id}" ${db.settings.off.includes(s.id) ? '' : 'checked'}></label>`).join('');
+}
+$('lenSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; db.settings.len = Number(b.dataset.v); save(); renderSettings(); });
+$('optTimer').onchange = e => { db.settings.timer = e.target.checked; save(); };
+$('optSound').onchange = e => { db.settings.sound = e.target.checked; save(); };
+$('skillToggles').addEventListener('change', e => {
+  const id = e.target.dataset.tg; if (!id) return;
+  const off = new Set(db.settings.off); e.target.checked ? off.delete(id) : off.add(id);
+  if (off.size >= SKILLS.length) { e.target.checked = true; toast('1つ以上の分野を選んでください'); return; }
+  db.settings.off = [...off]; save();
+});
+$('resetBtn').onclick = () => { if (confirm('レベル・記録・復習リストをすべて消します。よろしいですか？')) { db = defaults(); db.welcomed = true; save(); toast('記録を消しました'); go('home'); } };
+
+go('home');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
