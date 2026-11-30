@@ -1,6 +1,6 @@
 // 暗算ジム Service Worker
 // 画面（HTML）はネット優先：つながる時は常に最新を取得してキャッシュを更新、圏外ではキャッシュで起動
-const CACHE = 'anzan-gym-v2';
+const CACHE = 'anzan-gym-v4';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
