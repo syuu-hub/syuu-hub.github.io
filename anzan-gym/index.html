@@ -181,6 +181,27 @@ header.top h1{font-size:22px;margin:0;font-weight:800;flex:1;letter-spacing:.02e
 .tools{display:flex;gap:8px;margin:10px 0}
 .tools button{flex:1;border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:9px;font-weight:700;font-size:14px}
 .timer{font-variant-numeric:tabular-nums}
+.timer.in{color:var(--ok)}
+.timer.over{color:var(--warn)}
+.fast{color:var(--ok);font-weight:800}
+/* スプリント */
+.drill{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;background:transparent;padding:11px 2px;border-top:1px solid var(--border)}
+.drill:first-child{border-top:0}
+.drill .ic{flex:0 0 40px;height:40px;border-radius:12px;background:var(--warn-bg);color:var(--warn);display:grid;place-items:center;font-weight:800;font-size:18px}
+.drill .nm{flex:1;min-width:0}
+.drill .nm b{display:block;font-size:16px}
+.drill .nm small{display:block;color:var(--muted);font-size:12px}
+.drill .best{font-weight:800;font-size:13px;color:var(--warn);white-space:nowrap;text-align:right}
+.sbar{flex:1;height:10px;background:var(--surface2);border-radius:5px;overflow:hidden}
+.sbar i{display:block;height:100%;background:var(--warn);transition:width .1s linear}
+.sstat{display:flex;justify-content:space-between;font-size:14px;font-weight:800;margin:0 2px 8px;font-variant-numeric:tabular-nums}
+.sstat .ok{color:var(--ok)} .sstat .ng{color:var(--ng)}
+#sQ{font-size:48px}
+.sbig{font-size:56px;font-weight:800;text-align:center;line-height:1.1;font-variant-numeric:tabular-nums}
+.newbest{text-align:center;font-weight:800;color:var(--warn);font-size:18px;margin-top:4px}
+.hist{display:flex;align-items:flex-end;gap:3px;height:44px;margin-top:6px}
+.hist i{flex:1;max-width:16px;background:var(--warn);border-radius:3px 3px 0 0;opacity:.75}
+.goal{font-size:13px;font-weight:800;color:var(--ok);background:var(--ok-bg);border-radius:8px;padding:3px 9px;display:inline-block;margin-bottom:6px}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .pad button{border:0;background:var(--key);box-shadow:0 2px 0 var(--key-shadow);border-radius:14px;height:60px;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
 .pad button:active{transform:translateY(2px);box-shadow:none}
@@ -272,6 +293,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
     <h2>ようこそ！</h2>
     <div class="muted">計算が苦手でも大丈夫。こんな仕組みで、少しずつ確実に強くなります。</div>
     <ol>
+      <li>目標は<b>早く・正確に</b>。まず正確さを固め、目標タイムと<b>1分スプリント</b>で速さを伸ばします</li>
       <li><b>1日5分・15問</b>だけ。毎日続けるのがいちばん効きます</li>
       <li>難しさは<b>自動で調整</b>。やさしい問題から始まります</li>
       <li>まちがえたら<b>解き方のコツ</b>を表示。あとで<b>復習問題</b>としてまた出ます</li>
@@ -282,9 +304,16 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
   </div>
 
   <div class="card hero">
+    <span class="goal">🎯 目標：早く・正確に</span>
     <h2>今日のトレーニング</h2>
     <p class="big" id="heroText"></p>
     <button class="btn" id="startDaily">はじめる</button>
+  </div>
+
+  <div class="card">
+    <h2>⚡ 1分スプリント</h2>
+    <div class="muted" id="sprText"></div>
+    <button class="btn" id="sprGo">スプリントを選ぶ</button>
   </div>
 
   <div class="card">
@@ -362,6 +391,49 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
   </div>
 </section>
 
+<!-- ===== スプリント一覧 ===== -->
+<section id="v-sprints" class="view">
+  <header class="top"><button class="back" data-go="home">‹ 戻る</button><h1>1分スプリント</h1></header>
+  <div class="muted" style="margin:-6px 2px 12px">基本の計算を「考えなくても出る」ところまで速くする練習です。60秒で何問解けるか挑戦します。<br><b>スコア＝正解数 − ミス数</b>。あてずっぽうでは伸びないので、<b>速さと正確さの両方</b>が必要です。答えのけた数まで入力すると自動で判定します。</div>
+  <div class="card" id="drillList"></div>
+</section>
+
+<!-- ===== スプリント ===== -->
+<section id="v-sprint" class="view">
+  <div class="ptop"><button class="x" id="sQuit" aria-label="やめる">×</button><div class="sbar"><i id="sBar"></i></div><span class="pcount" id="sLeft"></span></div>
+  <div id="sPlay">
+    <div class="sstat"><span id="sName"></span><span><span class="ok" id="sOk">0</span> ・ <span class="ng" id="sNg">0</span>　スコア <span id="sScore">0</span></span></div>
+    <div class="qcard">
+      <div class="qtext f" id="sQ"></div>
+      <div class="ans" id="sAns"></div>
+    </div>
+    <div class="pad" id="sPad" style="margin-top:12px">
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="bs" class="bs" aria-label="1文字消す">⌫</button><button data-k="0">0</button><button data-k="bs2" class="bs" aria-label="全部消す">C</button>
+    </div>
+  </div>
+  <div id="sRes" hidden>
+    <div class="card">
+      <div class="muted small" id="sResName" style="text-align:center"></div>
+      <div class="sbig" id="sResScore"></div>
+      <div class="newbest" id="sResBest"></div>
+      <div class="kpis">
+        <div class="kpi"><b id="sResOk"></b><span>正解</span></div>
+        <div class="kpi"><b id="sResAcc"></b><span>正確さ</span></div>
+        <div class="kpi"><b id="sResPer"></b><span>1問あたり</span></div>
+      </div>
+      <div class="muted small" style="margin-top:8px">最近のスコア</div>
+      <div class="hist" id="sResHist"></div>
+      <div id="sResMsg" class="mind"></div>
+    </div>
+    <div class="card" id="sMissCard"><h2>まちがえた問題</h2><div class="muted small">復習リストに入り、あとで出題されます</div><div id="sMiss"></div></div>
+    <button class="btn" id="sAgain">もう一度</button>
+    <button class="btn sub" id="sMenu">ほかのスプリント</button>
+  </div>
+</section>
+
 <!-- ===== 講座一覧 ===== -->
 <section id="v-lessons" class="view">
   <header class="top"><button class="back" data-go="home">‹ 戻る</button><h1>テクニック講座</h1></header>
@@ -385,7 +457,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="kpis">
       <div class="kpi"><b id="rAcc"></b><span>正答率</span></div>
       <div class="kpi"><b id="rTime"></b><span>平均時間</span></div>
-      <div class="kpi"><b id="rStreak"></b><span>連続日数</span></div>
+      <div class="kpi"><b id="rStreak"></b><span>⚡目標タイム内</span></div>
     </div>
     <div id="rLv"></div>
   </div>
@@ -417,6 +489,16 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="xlab" id="xlab"></div>
   </div>
   <div class="card">
+    <h2>正解までの平均時間（日ごと）</h2>
+    <div class="muted small">低くなるほど速くなっています。</div>
+    <div class="chart" id="chart2"></div>
+    <div class="xlab" id="xlab2"></div>
+  </div>
+  <div class="card">
+    <h2>⚡ 1分スプリントの自己ベスト</h2>
+    <table class="t" id="sprTable"></table>
+  </div>
+  <div class="card">
     <h2>分野ごとの成績</h2>
     <table class="t" id="sTable"></table>
   </div>
@@ -433,7 +515,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
   <div class="card">
     <div class="opt"><span>練習の重点</span><div class="seg" id="focusSeg"><button data-v="cash">現金・実用</button><button data-v="all">バランス</button></div></div>
     <div class="opt"><span>1セットの問題数</span><div class="seg" id="lenSeg"><button data-v="10">10</button><button data-v="15">15</button><button data-v="20">20</button></div></div>
-    <div class="opt"><span>ゆっくりモード<br><small class="muted">速さを求めない（正解だけでレベルが上がる）・時間を表示しない</small></span><input type="checkbox" class="sw" id="optSlow"></div>
+    <div class="opt"><span>ゆっくりモード<br><small class="muted">まず正確さを固めたい時に。速さを求めず、時間も表示しません（慣れたらオフにして速さを伸ばしましょう）</small></span><input type="checkbox" class="sw" id="optSlow"></div>
     <div class="opt"><span>経過時間を表示</span><input type="checkbox" class="sw" id="optTimer"></div>
     <div class="opt"><span>効果音</span><input type="checkbox" class="sw" id="optSound"></div>
   </div>
@@ -1064,10 +1146,14 @@ function makeLesson(id, kind) {
    保存データ
    ============================================================ */
 const KEY = 'anzan-gym-v1';
-function defaults() { return { skills: {}, weak: [], days: {}, tips: {}, settings: { len: 15, timer: true, sound: true, off: [], focus: 'cash', slow: false, plan: '' }, lessons: {}, welcomed: false }; }
-let db = (() => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.skills) { const base = defaults(); return { ...base, ...d, lessons: d.lessons || {}, settings: { ...base.settings, ...d.settings } }; } } catch (e) {} return defaults(); })();
+function defaults() { return { skills: {}, weak: [], days: {}, tips: {}, settings: { len: 15, timer: true, sound: true, off: [], focus: 'cash', slow: false, plan: '' }, lessons: {}, sprints: {}, welcomed: false }; }
+let db = (() => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.skills) { const base = defaults(); return { ...base, ...d, lessons: d.lessons || {}, sprints: d.sprints || {}, settings: { ...base.settings, ...d.settings } }; } } catch (e) {} return defaults(); })();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
-function sk(id) { return db.skills[id] || (db.skills[id] = { lv: 1, max: 1, st: 0, hist: [], n: 0, c: 0, last: 0 }); }
+function sk(id) { const k = db.skills[id] || (db.skills[id] = { lv: 1, max: 1, st: 0, hist: [], n: 0, c: 0, last: 0 }); k.tm = k.tm || []; return k; }
+/* 速さ×正確さ：直近20問のうち「正解かつ目標タイム内」の割合 */
+function logTime(id, ok, fast, ms) { const k = sk(id); k.tm.push([ok ? 1 : 0, fast ? 1 : 0, Math.round(ms)]); if (k.tm.length > 20) k.tm.shift(); }
+function fluency(id) { const t = sk(id).tm; return t.length ? Math.round(t.filter(x => x[0] && x[1]).length / t.length * 100) : null; }
+function avgOkTime(id) { const t = sk(id).tm.filter(x => x[0]); return t.length ? sum(t.map(x => x[2])) / t.length / 1000 : null; }
 function needUp(s) { return s.n < 15 ? 3 : 4; }
 
 function streakDays() {
@@ -1121,6 +1207,7 @@ function go(name) {
   if (name === 'stats') renderStats();
   if (name === 'settings') renderSettings();
   if (name === 'lessons') renderLessons();
+  if (name === 'sprints') renderSprints();
   if (name === 'science') renderScience();
 }
 document.addEventListener('click', e => {
@@ -1146,6 +1233,8 @@ function renderHome() {
     $('startDaily').textContent = 'はじめる';
   }
   if (db.settings.plan) $('heroText').innerHTML += `<div class="plan">📌 ${db.settings.plan.replace(/[<>&]/g, '')}、暗算ジムを5分</div>`;
+  const tried = DRILLS.filter(d => sprState(d.id).hist.length);
+  $('sprText').innerHTML = `九九・10をつくる・1,000円のおつりなど、基本の計算を60秒で。<b>速さと正確さの両方</b>で点が決まります。${tried.length ? `<br>自己ベスト：${tried.slice(0, 3).map(d => `${d.name} ${sprState(d.id).best}`).join('・')}` : ''}`;
   const cleared = LESSONS.filter(l => db.lessons[l.id]?.cleared).length, nx = LESSONS.find(l => !db.lessons[l.id]?.cleared);
   $('lesText').innerHTML = nx ? `${cleared} / ${LESSONS.length} クリア。次は<b>「${nx.title}」</b><br><small>${nx.area}</small>` : `全${LESSONS.length}レッスン クリア！ 気になるテクニックはいつでも復習できます。`;
   $('lesNext').textContent = nx ? `レッスン${LESSONS.indexOf(nx) + 1}をはじめる` : '講座の一覧を見る';
@@ -1153,7 +1242,7 @@ function renderHome() {
   $('skillList').innerHTML = GROUPS.map(([g, label]) => `<div class="ghead">${label}</div>` + SKILLS.filter(s => s.g === g).map(s => {
     const k = sk(s.id), L = s.levels[k.lv - 1], max = s.levels.length;
     const pct = Math.round(((k.lv - 1) + Math.min(k.st / needUp(k), 1)) / max * 100);
-    return `<button class="skill" data-skill="${s.id}"><span class="ic">${s.icon}</span><span class="nm"><b>${s.name}</b><small>${L.name}${k.n ? `・正答率${Math.round(k.c / k.n * 100)}%` : ''}</small><span class="bar"><i style="width:${k.master ? 100 : pct}%"></i></span></span><span class="lv">${k.master ? '★マスター' : `Lv ${k.lv}/${max}`}</span></button>`;
+    return `<button class="skill" data-skill="${s.id}"><span class="ic">${s.icon}</span><span class="nm"><b>${s.name}</b><small>${L.name}${k.n ? `・正答率${Math.round(k.c / k.n * 100)}%` : ''}${fluency(s.id) != null ? `・⚡${fluency(s.id)}%` : ''}</small><span class="bar"><i style="width:${k.master ? 100 : pct}%"></i></span></span><span class="lv">${k.master ? '★マスター' : `Lv ${k.lv}/${max}`}</span></button>`;
   }).join('')).join('');
 }
 $('skillList').addEventListener('click', e => { const b = e.target.closest('[data-skill]'); if (b) startFree(b.dataset.skill); });
@@ -1312,7 +1401,11 @@ function showProblem(item) {
   t0 = performance.now();
   clearInterval(timerH);
   $('timer').textContent = '';
-  if (db.settings.timer && !db.settings.slow) timerH = setInterval(() => { $('timer').textContent = ((performance.now() - t0) / 1000).toFixed(0) + '秒'; }, 500);
+  $('timer').className = 'timer';
+  if (db.settings.timer && !db.settings.slow && !guided && p.f !== 'choice') {
+    const tick = () => { const sec = (performance.now() - t0) / 1000; $('timer').textContent = `${sec.toFixed(0)}秒 / 目標${p.t}秒`; $('timer').className = 'timer ' + (sec <= p.t ? 'in' : 'over'); };
+    tick(); timerH = setInterval(tick, 250);
+  }
 }
 function drawTray() {
   const a = $('ans'); a.classList.add('trayans');
@@ -1347,6 +1440,7 @@ $('tOk').onclick = () => { if (!locked && trayStack.length) submit(false); };
 $('choices').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b && !locked) submit(false, { val: Number(b.dataset.c) }); });
 $('pad').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) press(b.dataset.k); });
 document.addEventListener('keydown', e => {
+  if ($('v-sprint').classList.contains('on')) { if (/^[0-9]$/.test(e.key)) sprPress(e.key); else if (e.key === 'Backspace') sprPress('bs'); return; }
   if (!$('v-play').classList.contains('on')) {
     if (e.key === 'Enter' && $('v-tip').classList.contains('on')) { e.preventDefault(); next(); }
     if (e.key === 'Enter' && $('v-learn').classList.contains('on')) { e.preventDefault(); $('lnGo').click(); }
@@ -1384,7 +1478,9 @@ function submit(skipped, forced) {
   const minN = isTray ? piecesOf(p.a).length : 0, notMin = isTray && ok && trayStack.length > minN;
   const fast = ok && !notMin && !hintUsed && (db.settings.slow || ms <= p.t * 1000);
   if (guided && skipped) { while (gi < p.g.length) { gVals[gi] = null; gi++; } drawGuide(); }
-  S.results.push({ p, ok, ms, kind: item.type, final: !!item.final, given: skipped || guided ? null : String(val) });
+  const inTime = ok && !notMin && ms <= p.t * 1000;
+  S.results.push({ p, ok, ms, fast: inTime, kind: item.type, final: !!item.final, given: skipped || guided ? null : String(val) });
+  if (!guided && p.f !== 'choice' && SK[p.s]) logTime(p.s, ok, inTime && !hintUsed, ms);
   let change = 0, rv = null;
   if (item.type === 'gen') {
     change = adapt(p.s, ok, fast);
@@ -1398,6 +1494,7 @@ function submit(skipped, forced) {
   }
   const dk = todayKey(); const d = db.days[dk] || (db.days[dk] = { n: 0, c: 0, ms: 0, sets: 0 });
   d.n++; if (ok) d.c++; d.ms += Math.min(ms, 60000);
+  if (ok && !guided && p.f !== 'choice') { d.cn = (d.cn || 0) + 1; d.cms = (d.cms || 0) + Math.min(ms, 60000); }
   save();
   sound(ok); if (navigator.vibrate && !ok) navigator.vibrate(40);
 
@@ -1415,7 +1512,7 @@ function submit(skipped, forced) {
   if (rv === 'grad') body += `<div class="lvup">🎓 この問題は復習卒業です！</div>`;
   if (ok) {
     $('fbHead').className = 'fbhead ok';
-    $('fbHead').textContent = guided ? '⭕ 全部の手順が正解！' : notMin ? `⭕ 金額は正解！ ${sec}秒` : `⭕ 正解！ ${sec}秒` + (fast || hintUsed || p.l ? '' : '　（次はもう少し速く）');
+    $('fbHead').textContent = guided ? '⭕ 全部の手順が正解！' : notMin ? `⭕ 金額は正解！ ${sec}秒` : `⭕ 正解！ ${sec}秒` + (db.settings.slow || p.f === 'choice' ? '' : ms <= p.t * 1000 ? `　⚡目標${p.t}秒以内` : `　（目標${p.t}秒まで あと${(ms / 1000 - p.t).toFixed(1)}秒）`);
     if (notMin) body += `<div class="lvdn">${trayStack.length}枚で用意しました。${minN}枚で渡せます：${moneyHtml(piecesOf(p.a), 'sm')}</div>`;
     body += guided ? vis : `<details class="st"><summary>解き方を見る</summary>${vis}${stepsHtml}</details>${altHtml}`;
   } else {
@@ -1463,8 +1560,10 @@ function finish() {
   const avg = first.length ? first.reduce((a, x) => a + x.ms, 0) / first.length / 1000 : 0;
   $('rAcc').textContent = acc + '%';
   $('rTime').textContent = avg.toFixed(1) + '秒';
-  $('rStreak').textContent = streakDays() + '日';
-  $('resMsg').textContent = acc >= 90 ? 'すばらしい！この調子で続けましょう。' : acc >= 70 ? 'よくできました！まちがえた所は復習で身につきます。' : 'おつかれさまでした。まちがえるのは伸びる途中のしるしです。';
+  const timed = first.filter(x => x.kind !== 'guided' && x.p.f !== 'choice');
+  $('rStreak').textContent = timed.length ? Math.round(timed.filter(x => x.ok && x.fast).length / timed.length * 100) + '%' : '−';
+  const fl = timed.length ? timed.filter(x => x.ok && x.fast).length / timed.length * 100 : 0;
+  $('resMsg').textContent = acc < 70 ? 'まずは正確さを固めましょう。まちがえた所は解説と復習で身につきます（焦るときは設定の「ゆっくりモード」も）。' : acc < 90 ? 'よくできました！正確さ9割をめざしましょう。速さは正確さのあとから自然についてきます。' : fl < 70 ? '正確さはばっちり！次は「⚡目標タイム内」を増やして速さを伸ばしましょう。1分スプリントも効果的です。' : 'すばらしい！早く・正確に解けています。この調子で続けましょう。';
   const lv = Object.keys(S.changes).map(id => { const a = S.startLv[id], b = sk(id).lv; return a === b ? '' : `<div class="${b > a ? 'lvup' : 'lvdn'}">${SK[id].name}：Lv${a} → Lv${b}${b > a ? ' ⬆' : ''}</div>`; }).join('');
   $('rLv').innerHTML = lv;
   const seen = new Set(), miss = r.filter(x => !x.ok && x.kind !== 'retry' && x.kind !== 'guided' && !seen.has(x.p.q) && seen.add(x.p.q));
@@ -1501,6 +1600,77 @@ $('tipsList').addEventListener('click', e => {
 });
 
 /* ============================================================
+   1分スプリント（基本の計算の自動化：速さ×正確さ）
+   ============================================================ */
+const DRILLS = [
+  { id: 'c10', name: '10をつくる', ex: '7 + □ = 10', icon: '10', s: 'add', gen() { const a = R(1, 9); return { w: 1, q: `${a} + □ = 10`, a: 10 - a, steps: [`${a} と ${10 - a} で 10`] }; } },
+  { id: 'add1', name: '1けたのたし算', ex: '8 + 6', icon: '＋', s: 'add', gen() { const a = R(2, 9), b = R(2, 9), need = 10 - a; return { q: `${a} + ${b}`, a: a + b, steps: a + b > 10 ? [`${a} はあと ${need} で 10`, `10 + ${b - need} = ${a + b}`] : [`${a} + ${b} = ${a + b}`] }; } },
+  { id: 'sub1', name: '10いくつ − 1けた', ex: '13 − 7', icon: '−', s: 'sub', gen() { const a = R(11, 18), o = a % 10, b = R(o + 1, 9); return { q: `${a} − ${b}`, a: a - b, steps: [`${a} − ${o} = 10`, `10 − ${b - o} = ${a - b}`] }; } },
+  { id: 'kuku', name: '九九', ex: '7 × 8', icon: '×', s: 'mul', gen() { const x = R(2, 9), y = R(2, 9); return { q: `${x} × ${y}`, a: x * y, steps: kukuSteps(x, y) }; } },
+  { id: 'c100', name: '100をつくる', ex: '64 + □ = 100', icon: '100', s: 'sub', gen() { const a = R(11, 99), t = Math.floor(a / 10), o = a % 10; return { w: 1, q: `${a} + □ = 100`, a: 100 - a, steps: o ? [`十の位は9から：9 − ${t} = ${9 - t}`, `一の位は10から：10 − ${o} = ${10 - o}`, `→ ${100 - a}`] : [`${a} + ${100 - a} = 100`] }; } },
+  { id: 'c1000', name: '1,000円のおつり', ex: '1,000 − 380', icon: '¥', s: 'change', gen() { const p = R(1, 99) * 10; return { q: `1,000 − ${p}`, a: 1000 - p, steps: countUp(p, 1000) }; } },
+  { id: 'mix', name: 'ミックス', ex: '上の6種類がまざる', icon: '混', s: '', gen() { const d = P(DRILLS.slice(0, 6)); return { ...d.gen(), s: d.s }; } },
+];
+const DR = Object.fromEntries(DRILLS.map(d => [d.id, d]));
+let SP = null, spT = 0;
+function sprState(id) { db.sprints = db.sprints || {}; return db.sprints[id] || (db.sprints[id] = { best: 0, hist: [] }); }
+function renderSprints() {
+  $('drillList').innerHTML = DRILLS.map(d => { const st = sprState(d.id); return `<button class="drill" data-drill="${d.id}"><span class="ic">${d.icon}</span><span class="nm"><b>${d.name}</b><small>例：${d.ex}</small></span><span class="best">${st.hist.length ? `自己ベスト<br>${st.best}` : '未挑戦'}</span></button>`; }).join('');
+}
+$('drillList').addEventListener('click', e => { const b = e.target.closest('[data-drill]'); if (b) startSprint(b.dataset.drill); });
+$('sprGo').onclick = () => go('sprints');
+function startSprint(id) {
+  const D = DR[id];
+  SP = { id, end: performance.now() + 60000, ok: 0, ng: 0, okMs: 0, miss: [], cur: null, input: '', busy: false };
+  $('sName').textContent = D.name; $('sPlay').hidden = false; $('sRes').hidden = true;
+  $('sBar').style.width = '100%'; $('sLeft').textContent = '60秒';
+  go('sprint'); sprNext();
+  clearInterval(spT);
+  spT = setInterval(() => { const left = Math.max(0, SP.end - performance.now()); $('sBar').style.width = (left / 600) + '%'; $('sLeft').textContent = Math.ceil(left / 1000) + '秒'; if (!left) sprEnd(); }, 100);
+}
+function sprNext() {
+  const D = DR[SP.id]; let p; do { const g = D.gen(); p = { s: g.s || D.s, lv: 0, f: 'num', u: '', w: 0, t: 5, ...g }; } while (SP.cur && p.q === SP.cur.q);
+  SP.cur = p; SP.input = ''; SP.busy = false; SP.t0 = performance.now();
+  $('sQ').innerHTML = p.q; sprDraw('');
+}
+function sprDraw(cls) { $('sAns').className = 'ans' + (cls ? ' ' + cls : ''); $('sAns').innerHTML = SP.input ? F(Number(SP.input)) : '<span class="ph">?</span>'; $('sOk').textContent = '⭕' + SP.ok; $('sNg').textContent = '✕' + SP.ng; $('sScore').textContent = Math.max(0, SP.ok - SP.ng); }
+function sprPress(k) {
+  if (!SP || SP.busy || !$('v-sprint').classList.contains('on') || !$('sRes').hidden) return;
+  if (k === 'bs') SP.input = SP.input.slice(0, -1);
+  else if (k === 'bs2') SP.input = '';
+  else if (SP.input.length < 5) SP.input = (SP.input === '0' ? '' : SP.input) + k;
+  sprDraw('');
+  const p = SP.cur;
+  if (SP.input.length >= String(p.a).length) { // 答えのけた数まで入れたら自動判定
+    const ok = Number(SP.input) === p.a, ms = performance.now() - SP.t0;
+    const d = db.days[todayKey()] || (db.days[todayKey()] = { n: 0, c: 0, ms: 0, sets: 0 }); d.n++; d.ms += Math.min(ms, 60000);
+    if (ok) { SP.ok++; SP.okMs += ms; d.c++; d.cn = (d.cn || 0) + 1; d.cms = (d.cms || 0) + Math.min(ms, 60000); sprDraw('ok'); SP.busy = true; setTimeout(() => SP && sprNext(), 120); }
+    else { SP.ng++; SP.miss.push({ p, given: SP.input }); addWeak(p); sound(false); SP.input = String(p.a); sprDraw('ng'); SP.busy = true; setTimeout(() => SP && sprNext(), 800); }
+  }
+}
+$('sPad').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) sprPress(b.dataset.k); });
+function sprEnd() {
+  clearInterval(spT); if (!SP) return;
+  const st = sprState(SP.id), score = Math.max(0, SP.ok - SP.ng), prev = st.best, tot = SP.ok + SP.ng;
+  st.hist.push(score); if (st.hist.length > 20) st.hist.shift(); if (score > st.best) st.best = score; save();
+  $('sPlay').hidden = true; $('sRes').hidden = false;
+  $('sResName').textContent = DR[SP.id].name + ' のスコア';
+  $('sResScore').textContent = score;
+  $('sResBest').textContent = score > prev && st.hist.length > 1 ? `🎉 自己ベスト更新！（前回まで ${prev}）` : `自己ベスト ${st.best}`;
+  $('sResOk').textContent = SP.ok;
+  $('sResAcc').textContent = tot ? Math.round(SP.ok / tot * 100) + '%' : '−';
+  $('sResPer').textContent = SP.ok ? (SP.okMs / SP.ok / 1000).toFixed(1) + '秒' : '−';
+  const mx = Math.max(1, ...st.hist); $('sResHist').innerHTML = st.hist.map(v => `<i style="height:${Math.max(4, v / mx * 100)}%" title="${v}"></i>`).join('');
+  const acc = tot ? SP.ok / tot : 0;
+  $('sResMsg').textContent = acc < .9 ? '🎯 正確さが9割を切っています。少しだけペースを落として、ミスを減らすほうがスコアは伸びます。' : '⚡ 正確さは十分。次は1問あたりの時間を縮めて、自己ベストをねらいましょう。';
+  $('sMissCard').hidden = !SP.miss.length;
+  $('sMiss').innerHTML = SP.miss.filter((x, i, arr) => arr.findIndex(y => y.p.q === x.p.q) === i).map(x => `<div class="miss"><div class="q">${x.p.q}</div><div>答え <span class="a">${F(x.p.a)}</span>　<span class="y">あなたの答え ${F(Number(x.given))}</span></div><div class="muted small">${x.p.steps.join(' → ')}</div></div>`).join('');
+}
+$('sAgain').onclick = () => startSprint(SP.id);
+$('sMenu').onclick = () => { SP = null; go('sprints'); };
+$('sQuit').onclick = () => { clearInterval(spT); SP = null; go('sprints'); };
+
+/* ============================================================
    講座一覧・学び方の根拠
    ============================================================ */
 function renderLessons() {
@@ -1509,6 +1679,7 @@ function renderLessons() {
 }
 $('lessonList').addEventListener('click', e => { const b = e.target.closest('[data-lesson]'); if (b) startLesson(b.dataset.lesson); });
 const SCIENCE = [
+  ['基本の計算の自動化（流暢性）', '認知心理学・数学教育', '九九や「10をつくる」などの基本が考えずに出るようになると、頭の作業スペースが空き、複雑な計算も速く正確になります。練習は「まず正確に、それから速く」の順が基本です。', '1分スプリント（スコア＝正解−ミス）、目標タイムの表示、⚡目標タイム内の割合'],
   ['間隔をあけた復習（分散学習）', '心理学', '一度にまとめて練習するより、日をあけてくり返すほうが長く記憶に残ることが、エビングハウス以来の多くの研究で示されています。', 'まちがえた問題を 1日後・3日後・7日後 に出題'],
   ['思い出す練習（テスト効果）', '認知心理学', '読み返すより、問題を解いて「思い出す」ほうが記憶が強くなります（Roediger と Karpicke の研究などが有名）。', '説明を読むだけで終わらせず、すべて問題として解く'],
   ['例題から自力へ（認知負荷理論・フェーディング）', '教育心理学', '慣れないうちは、いきなり解くより「解き方の例」を見るほうが効率的。慣れるにつれて手助けを減らしていくと、自力で解けるようになります（Sweller、Renkl ら）。', '講座は 例題 → 穴埋め → ヒントつき → 自力 の順'],
@@ -1537,7 +1708,13 @@ function renderStats() {
   mx = Math.max(mx, ...cols);
   $('chart').innerHTML = cols.map(v => `<div class="c">${v ? `<b>${v}</b>` : ''}<i class="${v ? '' : 'z'}" style="height:${v / mx * 85}%"></i></div>`).join('');
   $('xlab').innerHTML = labs.map(x => `<span>${x}</span>`).join('');
-  $('sTable').innerHTML = `<tr><th>分野</th><th>いまのレベル</th><th style="text-align:right">問題数</th><th style="text-align:right">正答率</th></tr>` + SKILLS.map(s => { const k = sk(s.id); return `<tr><td>${s.name}</td><td>${k.master ? '★' : ''}Lv${k.lv}/${s.levels.length}</td><td class="n">${k.n}</td><td class="n">${k.n ? Math.round(k.c / k.n * 100) + '%' : '−'}</td></tr>`; }).join('');
+  $('sTable').innerHTML = `<tr><th>分野</th><th>レベル</th><th style="text-align:right">正答率</th><th style="text-align:right">平均</th><th style="text-align:right">⚡目標内</th></tr>` + SKILLS.map(s => { const k = sk(s.id), at = avgOkTime(s.id), fl = fluency(s.id); return `<tr><td>${s.name}</td><td>${k.master ? '★' : ''}Lv${k.lv}</td><td class="n">${k.n ? Math.round(k.c / k.n * 100) + '%' : '−'}</td><td class="n">${at != null ? at.toFixed(1) + '秒' : '−'}</td><td class="n">${fl != null ? fl + '%' : '−'}</td></tr>`; }).join('') + `<tr><td colspan="5" class="muted small">平均＝直近の正解までの時間、⚡目標内＝直近20問で「正解かつ目標タイム内」だった割合</td></tr>`;
+  const c2 = [], l2 = [];
+  for (let i = 13; i >= 0; i--) { const t = Date.now() - i * DAY, d = db.days[todayKey(t)]; c2.push(d && d.cn ? d.cms / d.cn / 1000 : 0); l2.push(new Date(t).getDate()); }
+  const m2 = Math.max(1, ...c2);
+  $('chart2').innerHTML = c2.map(v => `<div class="c">${v ? `<b>${v.toFixed(1)}</b>` : ''}<i class="${v ? '' : 'z'}" style="height:${v / m2 * 85}%;background:var(--ok)"></i></div>`).join('');
+  $('xlab2').innerHTML = l2.map(x => `<span>${x}</span>`).join('');
+  $('sprTable').innerHTML = `<tr><th>種目</th><th style="text-align:right">自己ベスト</th><th style="text-align:right">最近5回</th></tr>` + DRILLS.map(d => { const st = sprState(d.id); return `<tr><td>${d.name}</td><td class="n">${st.hist.length ? st.best : '−'}</td><td class="n">${st.hist.slice(-5).join(' / ') || '−'}</td></tr>`; }).join('');
   const w = db.weak.slice().sort((a, b) => a.due - b.due);
   $('weakList').innerHTML = w.length ? w.map(x => { const dd = Math.ceil((x.due - Date.now()) / DAY); return `<div class="miss"><div class="q">${x.w ? x.q.replace(/<br>/g, ' ') : x.q + ' = ' + showAnswer(x, x.a)}</div><div class="muted small">${x.w ? '答え ' + showAnswer(x, x.a) + '・' : ''}${dd <= 0 ? '今日の復習' : dd + '日後に復習'}・あと${4 - x.box}回で卒業</div></div>`; }).join('') : '<div class="muted" style="margin-top:8px">いまは復習待ちの問題はありません。</div>';
 }
