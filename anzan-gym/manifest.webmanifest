@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "暗算ジム",
+  "short_name": "暗算ジム",
+  "description": "計算・暗算が苦手な大人のための1日5分トレーニング。レベル自動調整・解き方の解説・間違えた問題の復習つき",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F3EE",
+  "theme_color": "#F6F3EE",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
