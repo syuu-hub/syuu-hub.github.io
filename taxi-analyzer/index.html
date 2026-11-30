@@ -722,6 +722,9 @@ svg{display:block}
 .opt[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--bg)}
 .opt[aria-pressed="true"] small{color:#3A414C}
 .opts.kind .opt,.opts.pay .opt{min-height:56px;font-size:15px}
+.uber-shown{width:100%;margin-top:10px;min-height:56px;font-size:15px}
+.uber-shown small{font-variant-numeric:tabular-nums}
+.uber-shown.warn small{color:var(--danger,#FF453A)}
 .opts.kind .opt.app-opt{border-color:rgba(255,176,32,.45)}
 .opts.kind .opt.app-opt small{color:var(--accent)}
 .opts.kind .opt.app-opt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -1523,6 +1526,8 @@ svg{display:block}
             <div class="glabel" style="margin-top:10px"><span>チケットの種類</span></div>
             <div class="opts tk" id="eTicket"></div>
           </div>
+          <!-- Uberの現金決済：Uber端末の表示額（割引があるとメーター＋手配料より少ない） -->
+          <button class="opt uber-shown" id="eUber" hidden>Uber表示額<small id="eUberSub"></small></button>
         </div>
         <div class="group">
           <div class="glabel">メモ</div>
@@ -1948,6 +1953,19 @@ const ownPayKey = name => isGoName(name) ? 'gopay' : 'app';   // GO のアプリ
 const appFeeFor = (cfg, pay) => (pay === appPayKey(cfg) ? cfg.fee : cfg.feeOther) || 0;
 const handleFeeFor = (cfg, pay) => (pay === appPayKey(cfg) ? cfg.handle : cfg.handleOther) || 0;   // 取扱手数料
 const feeInFor = () => true;   // 手数料はいつも売上に含める（売上外にしない）
+// Uberの現金決済（アプリ手配料 2026年9月28日〜・訂正版 9月29日）
+// Uber端末にメーター金額 G を入れると、手配料100円と割引を反映した表示額 U が出る（割引 = G + 100 − U）。お客さまからは U を受け取る
+//   U ≧ G（割引が手配料以下）：日報「現金収入」は G、手配料と割引の差（U − G）は給与で回収
+//   U ＜ G（割引が手配料より多い）：日報「現金収入」は U、差額（G − U）は日報「Uber」、給与回収なし
+// 売上（合計）はいずれも G のまま。表示額を入れていない乗車は割引なし（U = G + 100）として扱う
+const UBER_FEE = 100;
+const isUberApp = app => !!app && /uber/i.test(app.name || '');
+function uberCashOf(r, G, U) {
+  const gross = G != null ? G : r.total + (r.toll || 0) + feeOut(r);
+  const shown = U != null ? U : r.uberShown != null ? r.uberShown : gross + UBER_FEE;
+  return { gross, shown, disc: gross + UBER_FEE - shown, uber: Math.max(0, gross - shown), salary: Math.max(0, shown - gross) };
+}
+const uberCash = r => r.kind === 'app' && r.pay === 'cash' && isUberApp(r.app) ? uberCashOf(r) : null;
 const feeOut = r => r.fare && r.fare.feeIn ? 0 : ((r.fare || {}).appFee || 0) + ((r.fare || {}).handleFee || 0);   // 売上外の手数料
 // 待機・休憩は一時的な状態：空車／実車、または同じボタンの再タップで解除して空車へ
 const PAUSE = ['wait'];
@@ -2816,17 +2834,23 @@ function endShift() {
 function reportPays(rides, withToll = false) {
   // 決済方法の並び順で。配車アプリの「アプリ決済」はアプリごとに分ける
   const g = new Map();
-  const add = (key, label, r) => {
-    if (!g.has(key)) g.set(key, { label, n: 0, amt: 0, toll: 0, rides: [] });
+  // part：その支払い種別に入る金額（Uber現金の割引分は「Uber」に分ける）。null は乗車の金額そのまま
+  const add = (key, label, r, part = null, toll = true) => {
+    if (!g.has(key)) g.set(key, { label, n: 0, amt: 0, toll: 0, rides: [], parts: [] });
     if (r) {
-      const x = g.get(key); x.n++; x.amt += r.total; x.rides.push(r);
-      if (withToll && r.toll) { x.amt += r.toll; x.toll += r.toll; }
+      const x = g.get(key); let a = part != null ? part : r.total;
+      if (withToll && toll && r.toll) { a += r.toll; x.toll += r.toll; }
+      x.n++; x.amt += a; x.rides.push(r); x.parts.push(a);
     }
   };
   for (const p of PAYS()) if (p.k !== 'app') add(p.k, p.label);
   for (const r of rides.slice().sort((a, b) => a.ts - b.ts)) {
     const key = r.pay === 'app' && r.app ? 'app:' + r.app.id : r.pay === 'ticket' && r.ticket ? 'ticket:' + r.ticket.name : r.pay;
-    add(key, rideLabel(r.pay, r.app, r.ticket), r);
+    const uc = uberCash(r);
+    if (uc && uc.uber) {   // 割引が手配料より多い Uber 現金：現金は受け取った額、差額は「Uber」へ
+      add(key, rideLabel(r.pay, r.app, r.ticket), r, r.total - uc.uber);
+      add('app:' + r.app.id, rideLabel('app', r.app), r, uc.uber, false);
+    } else add(key, rideLabel(r.pay, r.app, r.ticket), r);
   }
   // チケットを種類別に出した時は、種類なしの「チケット 0回」は省く
   if (g.has('ticket') && !g.get('ticket').n && [...g.keys()].some(k => k.startsWith('ticket:'))) g.delete('ticket');
@@ -2901,6 +2925,16 @@ function openRide(id, dir = 0) {
         ${frow('お支払い金額', yen(paid), 'sum')}
       </div>
     </section>` : ''}
+    ${(u => u ? `<section class="rp-sec">
+      <h3><span>Uber現金（日報）</span></h3>
+      <div class="rd-fare num">
+        ${frow('Uber表示額（受取）', yen(u.shown))}
+        ${u.disc ? frow('Uber割引', '−' + yen(u.disc), 'disc') : frow('Uber割引', 'なし', 'zero')}
+        ${frow('日報「現金収入」', yen(r.total + (r.toll || 0) - u.uber))}
+        ${u.uber ? frow('日報「Uber」', yen(u.uber)) : ''}
+        ${frow('給与から回収（手配料）', u.salary ? yen(u.salary) : 'なし', u.salary ? '' : 'zero')}
+      </div>
+    </section>` : '')(uberCash(r))}
     <section class="rp-sec">
       <h3><span>乗車・降車</span><span class="num">${r.start ? Math.round((r.ts - r.start) / 60000) + '分' : ''}</span></h3>
       <div class="rd-route">${stop('from', '乗', r.start ? hhmm(r.start) : '--:--', r.from)}${stop('to', '降', hhmm(r.ts), r.to)}</div>
@@ -2988,8 +3022,11 @@ function openReport(id, keep) {
     st.fare.long && row('遠距離割', cnt(r => r.fare.long), st.fare.long, 'disc', '差引済'),
     st.fare.handi && row('障害者割', cnt(r => r.fare.handi), st.fare.handi, 'disc', '差引済'),
   ].filter(Boolean);
+  // Uberの現金決済：アプリ手配料は納金せず、割引との差を給与で回収
+  const ucs = rides.map(uberCash).filter(Boolean), ucSal = ucs.filter(u => u.salary);
+  if (ucs.length) extras.push(row('Uber手配料', ucSal.length, ucSal.reduce((a, u) => a + u.salary, 0), 'out', '給与で回収・納金しない'));
   $('#rpDate').textContent = ymdShow(sh.start);
-  const pn = pays.reduce((a, p) => a + p.n, 0), pa = pays.reduce((a, p) => a + p.amt, 0);
+  const pn = rides.length, pa = pays.reduce((a, p) => a + p.amt, 0);   // Uber現金の割引分は2つの種別に分かれるので件数は乗車数で
   $('#rpBody').innerHTML = `
     <div class="rp-head">
       <div class="rp-times num"><span><small>出庫</small>${hhmm(sh.start)}</span><i>→</i><span><small>入庫</small>${sh.end ? hhmm(sh.end) : '営業中'}</span><span class="du"><small>営業時間</small>${dur(st.elapsed)}</span></div>
@@ -3006,12 +3043,12 @@ function openReport(id, keep) {
           return row(tk ? 'チケット' : p.label, p.n, p.amt, 'pay-fold', [tk, p.toll && `うち高速代 ${yen(p.toll)}`].filter(Boolean).join(' ・ ')).replace('<div class="rr pay-fold', `<div data-pf="${esc(p.k)}" role="button" tabindex="0" aria-expanded="${openPf.includes(p.k)}" class="rr pay-fold`) +
             `<div class="rp-rides"${openPf.includes(p.k) ? '' : ' hidden'}>${p.rides.map((r, i) => `<button class="rp-ride" data-rd="${r.id}">
               <span class="i num">${i + 1}</span><span class="t num">${r.start ? hhmm(r.start) : '<i class="nil">--:--</i>'}<i class="to">–</i>${hhmm(r.ts)}${r.kind !== 'street' ? `<em>${esc(kindLabel(r.kind, r.app))}</em>` : ''}</span>
-              <span class="a num">${yen(r.total)}${r.toll ? `<small>＋高速${yen(r.toll)}</small>` : ''}</span></button>`).join('')}</div>`; }).join('') || '<div class="rr zero"><span class="l">乗車記録なし</span></div>'}
+              <span class="a num">${p.parts[i] !== r.total + (r.toll || 0) ? `${yen(p.parts[i])}<small>乗車 ${yen(r.total)}</small>` : `${yen(r.total)}${r.toll ? `<small>＋高速${yen(r.toll)}</small>` : ''}`}</span></button>`).join('')}</div>`; }).join('') || '<div class="rr zero"><span class="l">乗車記録なし</span></div>'}
         ${st.toll && pays.length ? row('計', pn, pa, 'sum', '高速代込み') : ''}
       </div>
     </section>
     ${extras.length ? `<section class="rp-sec">
-      <h3><span>高速代・割引</span><span>件数・金額</span></h3>
+      <h3><span>高速代・割引・手配料</span><span>件数・金額</span></h3>
       <div class="rp-card num">${extras.join('')}</div>
     </section>` : ''}`;
   body.scrollTop = top;
@@ -4973,7 +5010,7 @@ function openEntry(rideId, shiftId) {
       editId: r.id, start: r.start, ts: r.ts,
       amount: r.total ? String(r.total + (r.toll || 0) + feeOut(r)) : '', app: r.app || null, noPickup: !!r.noPickup,
       handi: !!r.fare.handi,
-      pay: r.pay, kind: r.kind || 'street', ticket: r.ticket || null, toll: r.toll || 0,
+      pay: r.pay, kind: r.kind || 'street', ticket: r.ticket || null, toll: r.toll || 0, uberShown: r.uberShown != null ? r.uberShown : null,
       from: { ...(r.from || {}) }, to: { ...(r.to || {}) }, dirty: {},
     };
   } else {
@@ -4982,7 +5019,7 @@ function openEntry(rideId, shiftId) {
     const trip = pend || (sh && sh.trip);
     E = {
       editId: null, shiftId: past ? past.id : null, pend, start: trip ? trip.start : null, ts: past ? past.end || Date.now() : pend ? pend.end : Date.now(),
-      amount: '', app: null, noPickup: false,
+      amount: '', app: null, noPickup: false, uberShown: null,
       pay: 'cash', kind: trip && trip.prev === 'wait' ? 'stand' : 'street',   // 待機からの乗車は「乗り場」
       from: trip && trip.from ? { ...trip.from } : {}, to: pend && pend.to ? { ...pend.to } : {}, dirty: {},
       noFrom: !trip,   // 実車を使わずに追加した乗車は乗車地なし（現在地で補わない）
@@ -5172,6 +5209,17 @@ function renderEntry() {
     : PAYS().filter(p => p.k !== 'app');   // アプリ決済は配車アプリを選んだ時だけ（GO Pay はいつでも選べる）
   if (!pays.some(p => p.k === E.pay)) pays.push({ k: E.pay, label: payLabel(E.pay, E.app) });   // 削除済みの決済で記録した乗車
   $('#eTicketWrap').hidden = E.pay !== 'ticket';
+  // Uberの現金決済：Uber端末の表示額から割引と日報の分け方を出す
+  const eu = $('#eUber'), isUC = E.kind === 'app' && isUberApp(E.app) && E.pay === 'cash';
+  eu.hidden = !isUC;
+  if (isUC) {
+    const u = uberCashOf({}, total, E.uberShown);
+    eu.setAttribute('aria-pressed', E.uberShown != null && u.disc !== 0);
+    eu.classList.toggle('warn', total > 0 && u.disc < 0);
+    $('#eUberSub').textContent = !total ? 'メーター合計を先に入力'
+      : u.disc < 0 ? `${yen(u.shown)}：メーター＋${UBER_FEE}円より多い`
+      : `${yen(u.shown)}・` + (!u.disc ? '割引なし' : `割引${yen(u.disc)}`) + (u.uber ? `・Uber ${yen(u.uber)}` : `・給与回収 ${yen(u.salary)}`);
+  }
   if (E.pay === 'ticket') {
     const tks = TICKETS().slice();
     if (E.ticket && !tks.some(t => t.id === E.ticket.id)) tks.push(E.ticket);   // 削除済みの種類で記録した乗車
@@ -5305,11 +5353,15 @@ function saveEntry() {
   const noPickup = hasPickup(E.kind) && !!E.noPickup;
   const ticket = E.pay === 'ticket' && E.ticket ? { id: E.ticket.id, name: E.ticket.name } : null;
   const memo = $('#eMemo').value.trim().replace(/\s+/g, ' ').slice(0, 60);
+  const isUC = E.kind === 'app' && isUberApp(E.app) && E.pay === 'cash';
+  const uberShown = isUC && E.uberShown != null ? E.uberShown : null;
+  if (uberShown != null && uberCashOf({}, entryTotal(), uberShown).disc < 0) { toast(`Uber表示額がメーター合計＋${UBER_FEE}円より多くなっています`); return; }
   if (E.editId) {
     const r = S.rides.find(x => x.id === E.editId);
     Object.assign(r, { ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to });
     if (ticket) r.ticket = ticket; else delete r.ticket;
     if (E.toll) r.toll = E.toll; else delete r.toll;
+    if (uberShown != null) r.uberShown = uberShown; else delete r.uberShown;
     if (memo) r.memo = memo; else delete r.memo;
     const fixed = fixPauseForRide(r);
     toast(fixed ? `修正しました（${PL()}を${hhmm(fixed)}で終了）` : '修正しました');
@@ -5317,14 +5369,14 @@ function saveEntry() {
     // 入力忘れの追加：その営業の時間内であること
     const sh = S.shifts.find(x => x.id === E.shiftId), endT = sh.end || Date.now();
     if (E.ts < sh.start || E.ts > endT || (E.start != null && E.start < sh.start)) { toast(`${toHM(sh.start)}〜${toHM(endT)}（営業時間内）で入力してください`); return; }
-    const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(memo ? { memo } : {}) };
+    const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(uberShown != null ? { uberShown } : {}), ...(memo ? { memo } : {}) };
     S.rides.push(ride);
     const fixed = fixPauseForRide(ride);
     toast(`${yen(total)} を${ymd(sh.start).slice(5)}の営業に追加しました` + (fixed ? `・${PL()}は${hhmm(fixed)}まで` : ''));
   } else {
     const sh = curShift() || startShift();
     if (sh.status === 'off') { logEvent(sh, 'vacant', 'off'); sh.status = 'vacant'; sh.statusSince = Date.now(); }
-    const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(memo ? { memo } : {}) };
+    const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(uberShown != null ? { uberShown } : {}), ...(memo ? { memo } : {}) };
     S.rides.push(ride);
     if (E.pend) sh.pending = (sh.pending || []).filter(t => t !== E.pend && t.start !== E.pend.start);
     else sh.trip = null;
@@ -6351,6 +6403,12 @@ $('#ePay').addEventListener('click', e => {
 });
 $('#eNoPick').addEventListener('click', () => { haptic(); E.noPickup = !E.noPickup; renderEntry(); });
 $('#eToll').addEventListener('click', () => { haptic(); openNumpad('高速代', E.toll || 0, v => { if (E) { E.toll = v; renderEntry(); } }); });
+$('#eUber').addEventListener('click', () => {
+  haptic();
+  const G = entryTotal();
+  if (!G) { toast('先にメーター合計を入力してください'); return; }
+  openNumpad('Uber表示額', E.uberShown != null ? E.uberShown : G + UBER_FEE, v => { if (E) { E.uberShown = v > 0 && v !== G + UBER_FEE ? v : null; renderEntry(); } });
+});
 $('#eDiscHandi').addEventListener('click', () => { haptic(); E.handi = !E.handi; renderEntry(); });
 $('#eKind').addEventListener('click', e => { const b = e.target.closest('[data-kind],[data-app]'); if (b) { haptic(); selectKind(b.dataset.kind, b.dataset.app); renderEntry(); } });
 $$('[data-regps]').forEach(b => b.addEventListener('click', async () => {
