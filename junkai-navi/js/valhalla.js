@@ -1,5 +1,5 @@
 // Valhalla ルーティング API クライアント
-import { decodePolyline, cumulative } from './geo.js?v=54';
+import { decodePolyline, cumulative } from './geo.js?v=55';
 
 // Valhalla maneuver type → 日本語と矢印種別
 export const MANEUVER = {
@@ -48,7 +48,7 @@ export class ValhallaClient {
     const src = { lat: from.point[1], lon: from.point[0] };
     if (from.heading != null) { src.heading = Math.round(from.heading); src.heading_tolerance = 45; }
     const body = { sources: [src], targets: targets.map((p) => ({ lat: p[1], lon: p[0] })), costing: 'auto', units: 'kilometers',
-      costing_options: { auto: { use_highways: 0.1, use_tolls: 0, use_ferry: 0 } } };
+      costing_options: { auto: NO_EXPRESSWAY } };
     await this.throttle();
     const url = `${this.baseUrl}/sources_to_targets?json=${encodeURIComponent(JSON.stringify(body))}`;
     const ctl = new AbortController();
@@ -63,7 +63,7 @@ export class ValhallaClient {
 
   // from: {point:[lng,lat], heading?}, to: [lng,lat]
   // via: 途中で通り抜けるエリアの中心 [[lng,lat], …]（止まらずに通過する 'through' 地点。別ルート案は出ない）
-  async route(from, to, { alternates = 2, avoidTolls = true, via = [] } = {}) {
+  async route(from, to, { alternates = 2, via = [] } = {}) {
     const start = { lat: from.point[1], lon: from.point[0], type: 'break' };
     if (from.heading != null) { start.heading = Math.round(from.heading); start.heading_tolerance = 45; }
     const mids = via.map((p) => ({ lat: p[1], lon: p[0], type: 'through', radius: 150 }));
@@ -73,9 +73,7 @@ export class ValhallaClient {
       costing_options: {
         auto: {
           maneuver_penalty: 15, // 曲がる回数を減らす
-          use_highways: 0.1, // 流し営業なので高速は避ける
-          use_tolls: avoidTolls ? 0 : 0.5,
-          use_ferry: 0,
+          ...NO_EXPRESSWAY, // 高速道路・有料道路は使わない
           service_penalty: 30,
         },
       },
@@ -112,6 +110,11 @@ function pickName(names) {
   return names.find((n) => !/^[\d\-\s]+$/.test(n)) || '';
 }
 
+// 高速道路（自動車専用の道）・有料道路は使わない（流し営業なので乗れない道。料金もかかる）
+// exclude_*：ルートから外す（対応していないサーバーでは無視される）。use_*：0 ＝ できるだけ使わない。
+// どちらでも防げない時のため、返ってきたルートも調べる（parseTrip の hwyM・tollM、navcore の pickBest）
+export const NO_EXPRESSWAY = { use_highways: 0, use_tolls: 0, exclude_highways: true, exclude_tolls: true, toll_booth_penalty: 3600, use_ferry: 0, exclude_ferries: true };
+
 export function parseTrip(trip) {
   // 通過地点（through）だけなら区間は1つ。念のため複数の区間もつなげる
   let coords = [];
@@ -123,6 +126,17 @@ export function parseTrip(trip) {
     for (const m of leg.maneuvers) raw.push({ m, idx: m.begin_shape_index + off });
   }
   const cum = cumulative(coords);
+  // 高速道路・有料道路を走る長さ（m）と、出発点がすでに高速道路・有料道路の上か
+  let hwyM = 0, tollM = 0, startOn = false;
+  raw.forEach(({ m }, i) => {
+    const len = (m.length || 0) * 1000;
+    if (m.highway) hwyM += len;
+    if (m.toll) tollM += len;
+    if (i === 0 && (m.highway || m.toll)) startOn = true;
+  });
+  const sum = trip.summary || {};
+  if (sum.has_highway && !hwyM) hwyM = 1;
+  if (sum.has_toll && !tollM) tollM = 1;
   const maneuvers = [];
   for (const { m, idx } of raw) {
     const def = MANEUVER[m.type];
@@ -145,5 +159,6 @@ export function parseTrip(trip) {
     length: cum[cum.length - 1],
     time: trip.summary ? trip.summary.time : trip.legs.reduce((t, l) => t + l.summary.time, 0),
     maneuvers,
+    hwyM, tollM, startOn,
   };
 }

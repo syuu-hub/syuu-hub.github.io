@@ -1,7 +1,7 @@
 // 同じサイトの他アプリのキャッシュには触れない
 // アプリ本体のみキャッシュ（地図タイル・ルート・需要データは常に最新を取得）
-const CACHE = 'endless-navi-v54';
-const SHELL = ['./', 'index.html', 'css/app.css', 'js/main.js?v=54', 'js/navcore.js?v=54', 'js/geo.js?v=54', 'js/valhalla.js?v=54', 'js/demand.js?v=54', 'js/sources.js?v=54', 'js/csv.js?v=54', 'js/places.js?v=54', 'js/profile.js?v=54', 'js/region.js?v=54', 'js/calendar.js?v=54', 'js/model.js?v=54', 'js/fit-worker.js?v=54', 'js/poi.js?v=54', 'js/events.js?v=54', 'js/theme.js?v=54', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'endless-navi-v55';
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/main.js?v=55', 'js/navcore.js?v=55', 'js/geo.js?v=55', 'js/valhalla.js?v=55', 'js/demand.js?v=55', 'js/sources.js?v=55', 'js/csv.js?v=55', 'js/places.js?v=55', 'js/profile.js?v=55', 'js/region.js?v=55', 'js/calendar.js?v=55', 'js/model.js?v=55', 'js/fit-worker.js?v=55', 'js/poi.js?v=55', 'js/events.js?v=55', 'js/theme.js?v=55', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('endless-navi-') && k !== CACHE).map((k) => caches.delete(k)))));
