@@ -25,6 +25,9 @@
    5. 現金のお会計中心 … 受け取ったお金を数える・おつりを出す・お札と硬貨を選んでおつりを渡す（最少枚数）。
                         設定「練習の重点：現金・実用」（既定）では今日のトレーニングの3分の2がお金の分野
    6. 毎日5分         … 1セット15問。連続日数で習慣化
+   7. テクニック講座   … 13のレッスン。考え方と学問的な背景 → 例題（手順を予想してから見る）→ 穴埋め → 方法を選ぶ → 自力5問
+   8. 図とまちがいの分析 … 数直線・10のわく・面積図で解き方を表示し、まちがえた答えから原因（繰り上がり忘れなど）を推定
+   9. 学び方の根拠ページ・ゆっくりモード（数学不安への配慮）・「いつやるか」の設定（実行意図）
   データは端末の localStorage のみに保存（外部送信なし）
 -->
 <style>
@@ -65,7 +68,7 @@ header.top h1{font-size:22px;margin:0;font-weight:800;flex:1;letter-spacing:.02e
 .btn:active{transform:translateY(1px)}
 .row{display:flex;gap:10px;align-items:center}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
 .nav button{border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:12px 4px;font-weight:700;font-size:14px}
 .nav button span{display:block;font-size:20px;line-height:1.2}
 .hero .big{font-size:15px;color:var(--muted);margin:2px 0 0}
@@ -93,6 +96,7 @@ header.top h1{font-size:22px;margin:0;font-weight:800;flex:1;letter-spacing:.02e
 .qmeta{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);font-weight:700}
 .qmeta .tag{background:var(--surface2);padding:2px 9px;border-radius:999px}
 .qmeta .tag.rv{background:var(--warn-bg);color:var(--warn)}
+.qmeta .tag.ls{background:var(--surface2);color:var(--primary)}
 .qtext{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px 0 8px;font-weight:800}
 .qtext.f{font-size:44px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .qtext.w{font-size:20px;line-height:1.6;flex-direction:column}
@@ -126,6 +130,45 @@ header.top h1{font-size:22px;margin:0;font-weight:800;flex:1;letter-spacing:.02e
 .tact .ok{background:var(--primary);color:var(--on-primary);font-size:19px}
 .ghead{font-size:13px;font-weight:800;color:var(--muted);margin:14px 0 0;letter-spacing:.04em}
 .ghead:first-child{margin-top:6px}
+/* 図・分析 */
+.vis{margin:10px 0 4px;overflow-x:auto}
+.vis svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.vis .money{margin:0}
+.diag{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:9px 12px;font-weight:700;font-size:14px;margin-top:8px}
+.mind{font-size:13px;color:var(--muted);margin-top:6px}
+/* 穴埋め */
+.guide{margin:4px 0 8px;display:flex;flex-direction:column;gap:4px}
+.grow{display:flex;justify-content:space-between;gap:8px;align-items:center;background:var(--surface2);border-radius:10px;padding:7px 10px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;border:2px solid transparent}
+.grow.on{border-color:var(--primary);background:var(--surface)}
+.grow.fut{color:var(--muted);font-weight:600;opacity:.6}
+.grow b.ok{color:var(--ok)}
+.grow b.ng{color:var(--ng)}
+.grow s{color:var(--ng);opacity:.7;margin-right:6px}
+/* 選択肢 */
+.choices{display:flex;flex-direction:column;gap:8px}
+.choices button{border:2px solid var(--border);background:var(--surface);border-radius:14px;padding:14px 14px;font-size:17px;font-weight:700;text-align:left;display:flex;gap:10px;align-items:center}
+.choices button span{flex:0 0 28px;height:28px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-weight:800}
+.choices button:active{border-color:var(--primary)}
+/* 講座 */
+.area{display:inline-block;font-size:12px;font-weight:800;color:var(--primary);background:var(--surface2);border-radius:8px;padding:3px 9px;margin-bottom:8px}
+.why{background:var(--surface2);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:12px;line-height:1.7}
+.why b{display:block;margin-bottom:2px}
+.selfx{font-size:13px;font-weight:700;color:var(--warn);background:var(--warn-bg);border-radius:10px;padding:6px 10px;margin-top:10px}
+.steps li.hide{display:none}
+.lesson{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;background:transparent;padding:11px 2px;border-top:1px solid var(--border)}
+.lesson:first-child{border-top:0}
+.lesson .no{flex:0 0 36px;height:36px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-weight:800}
+.lesson .no.clr{background:var(--ok);color:var(--surface)}
+.lesson .nm{flex:1;min-width:0}
+.lesson .nm b{display:block;font-size:16px}
+.lesson .nm small{display:block;color:var(--muted);font-size:12px}
+.sci h2{font-size:16px}
+.sci p{margin:4px 0 0;font-size:14px}
+.sci .use{font-size:13px;color:var(--ok);font-weight:700;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{border:1px solid var(--border);background:var(--surface2);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700}
+.txt{width:100%;margin-top:10px;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.plan{font-size:14px;font-weight:700;color:var(--primary);margin-top:6px}
 .ans{display:flex;align-items:center;justify-content:center;gap:6px;min-height:58px;border-radius:14px;background:var(--surface2);
      font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;border:2px solid transparent}
 .ans.ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
@@ -233,6 +276,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
       <li>難しさは<b>自動で調整</b>。やさしい問題から始まります</li>
       <li>まちがえたら<b>解き方のコツ</b>を表示。あとで<b>復習問題</b>としてまた出ます</li>
       <li><b>現金のお会計</b>が中心。受け取ったお金を数える・おつりを出す・おつりを渡す、を実際の場面で練習します</li>
+      <li><b>テクニック講座</b>で、計算が楽になる「考え方」を、例題 → 穴埋め → 自力 の順に身につけます</li>
     </ol>
     <button class="btn sub" id="welcomeOk">わかった</button>
   </div>
@@ -243,7 +287,14 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
     <button class="btn" id="startDaily">はじめる</button>
   </div>
 
+  <div class="card">
+    <h2>📘 テクニック講座</h2>
+    <div class="muted" id="lesText"></div>
+    <button class="btn" id="lesNext"></button>
+  </div>
+
   <div class="nav">
+    <button data-go="lessons"><span>📘</span>講座</button>
     <button data-go="tips"><span>💡</span>コツ集</button>
     <button data-go="stats"><span>📈</span>記録</button>
     <button data-go="settings"><span>⚙️</span>設定</button>
@@ -274,6 +325,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
   <div class="qcard">
     <div class="qmeta"><span class="tag" id="qtag"></span><span class="timer" id="timer"></span></div>
     <div class="qtext" id="qtext"></div>
+    <div class="guide" id="guide" hidden></div>
     <div class="ans" id="ans"></div>
     <div class="fmt-hint" id="fmtHint"></div>
   </div>
@@ -286,6 +338,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
       <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
       <button data-k="bs" class="bs" aria-label="1文字消す">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok">答える</button>
     </div>
+    <div class="choices" id="choices" hidden></div>
     <div class="tray" id="tray" hidden>
       <div class="tgrid" id="tgrid"></div>
       <div class="tact"><button id="tUndo">⌫ 1枚戻す</button><button id="tClear">やり直し</button><button id="tOk" class="ok">渡す</button></div>
@@ -296,6 +349,32 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
     <div id="fbBody"></div>
     <button class="btn" id="nextBtn">次へ</button>
   </div>
+</section>
+
+<!-- ===== 講座：考え方・例題 ===== -->
+<section id="v-learn" class="view">
+  <div class="ptop"><button class="x" data-quit aria-label="やめる">×</button><div class="prog"><i id="lnProg"></i></div><span class="pcount" id="lnCount"></span></div>
+  <div class="card tipcard">
+    <div class="kicker" id="lnKicker"></div>
+    <h2 id="lnTitle"></h2>
+    <div id="lnBody"></div>
+    <button class="btn" id="lnGo"></button>
+  </div>
+</section>
+
+<!-- ===== 講座一覧 ===== -->
+<section id="v-lessons" class="view">
+  <header class="top"><button class="back" data-go="home">‹ 戻る</button><h1>テクニック講座</h1></header>
+  <div class="muted" style="margin:-6px 2px 12px">計算が楽になる「考え方」を13のレッスンで。各レッスンは <b>考え方 → 例題 → 穴埋め → 自力で5問</b> の順に進み、4問正解でクリア。クリアしたテクニックは「今日のトレーニング」で時々復習に出ます。</div>
+  <div class="card" id="lessonList"></div>
+  <button class="btn sub" data-go="science">🔬 この学び方の根拠（学習科学）</button>
+</section>
+
+<!-- ===== 学び方の根拠 ===== -->
+<section id="v-science" class="view">
+  <header class="top"><button class="back" data-go="lessons">‹ 戻る</button><h1>学び方の根拠</h1></header>
+  <div class="muted" style="margin:-6px 2px 12px">このアプリは、心理学・教育学・数学などの知見を組み合わせて作っています。効果の大きさは人や条件によって変わりますが、どれも「身につく練習」の土台として広く研究されている考え方です。</div>
+  <div id="sciList"></div>
 </section>
 
 <!-- ===== 結果 ===== -->
@@ -354,8 +433,15 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
   <div class="card">
     <div class="opt"><span>練習の重点</span><div class="seg" id="focusSeg"><button data-v="cash">現金・実用</button><button data-v="all">バランス</button></div></div>
     <div class="opt"><span>1セットの問題数</span><div class="seg" id="lenSeg"><button data-v="10">10</button><button data-v="15">15</button><button data-v="20">20</button></div></div>
+    <div class="opt"><span>ゆっくりモード<br><small class="muted">速さを求めない（正解だけでレベルが上がる）・時間を表示しない</small></span><input type="checkbox" class="sw" id="optSlow"></div>
     <div class="opt"><span>経過時間を表示</span><input type="checkbox" class="sw" id="optTimer"></div>
     <div class="opt"><span>効果音</span><input type="checkbox" class="sw" id="optSound"></div>
+  </div>
+  <div class="card">
+    <h2>📌 いつやるかを決める</h2>
+    <div class="muted small">「〇〇したら、暗算ジムを5分」と決めておくと続けやすくなります（心理学の「実行意図」）。</div>
+    <div class="chips" id="planChips"></div>
+    <input class="txt" id="planInput" maxlength="30" placeholder="例：朝のコーヒーを入れたら">
   </div>
   <div class="card">
     <h2>「今日のトレーニング」に入れる分野</h2>
@@ -478,13 +564,13 @@ const SKILLS = [
   ] },
   { id: 'change', g: 'cash', name: 'おつりを出す', icon: '¥', levels: [
     { name: '1,000円札・キリのいい値段', t: 6, tip: 'おつりは「引く」より「足して数える」。380円なら 380→400（20）→1,000（600）で、おつり620円。',
-      gen() { const p = R(11, 99) * 10; return { w: 1, u: '円', q: `${ctx()} ${F(p)}円。<br>1,000円札を受け取りました。<br>おつりは？`, a: 1000 - p, steps: countUp(p, 1000) }; } },
+      gen() { const p = R(11, 99) * 10; return { w: 1, u: '円', q: `${ctx()} ${F(p)}円。<br>1,000円札を受け取りました。<br>おつりは？`, a: 1000 - p, vis: { t: 'nl', s: p, j: hopsUp(p, 1000) }, steps: countUp(p, 1000) }; } },
     { name: '1,000円札・端数のある値段', t: 9, tip: '一の位 → 十の位 → 千 の順に「あといくつ」を数えて足す。468円なら 470（2）→500（30）→1,000（500）で532円。',
-      gen() { let p; do { p = R(101, 989); } while (p % 10 === 0 && Math.random() < .7); return { w: 1, u: '円', q: `${ctx()} ${p}円。<br>1,000円札を受け取りました。<br>おつりは？`, a: 1000 - p, steps: countUp(p, 1000) }; } },
+      gen() { let p; do { p = R(101, 989); } while (p % 10 === 0 && Math.random() < .7); return { w: 1, u: '円', q: `${ctx()} ${p}円。<br>1,000円札を受け取りました。<br>おつりは？`, a: 1000 - p, vis: { t: 'nl', s: p, j: hopsUp(p, 1000) }, steps: countUp(p, 1000) }; } },
     { name: '5千円札・1万円札', t: 12, tip: '大きいお札でも同じ。2,780円を5,000円で受け取ったら 2,800（20）→3,000（200）→5,000（2,000）で2,220円。',
-      gen() { const p = price(101, 999), paid = p < 5000 && Math.random() < .5 ? 5000 : 10000; return { w: 1, u: '円', q: `${ctx()} ${F(p)}円。<br>${DNAME[paid]}を受け取りました。<br>おつりは？`, a: paid - p, steps: countUp(p, paid) }; } },
+      gen() { const p = price(101, 999), paid = p < 5000 && Math.random() < .5 ? 5000 : 10000; return { w: 1, u: '円', q: `${ctx()} ${F(p)}円。<br>${DNAME[paid]}を受け取りました。<br>おつりは？`, a: paid - p, vis: { t: 'nl', s: p, j: hopsUp(p, paid) }, steps: countUp(p, paid) }; } },
     { name: '端数を足して出されたとき', t: 13, tip: '2,380円に「3,000円と380円」を出されたら、380円同士が消えて 3,000−2,000＝1,000円。まず受け取った合計を確かめる。',
-      gen() { const o = oddPay(); return { w: 1, u: '円', q: `${ctx()} ${F(o.p)}円。<br>受け取ったお金：${moneyHtml(o.paid)}おつりは？`, a: o.ch, steps: oddSteps(o) }; } },
+      gen() { const o = oddPay(); return { w: 1, u: '円', q: `${ctx()} ${F(o.p)}円。<br>受け取ったお金：${moneyHtml(o.paid)}おつりは？`, a: o.ch, traps: [{ v: o.base - o.p, m: `受け取った端数（${o.extra}円）を足し忘れています。まず受け取った合計を確かめましょう。` }], steps: oddSteps(o) }; } },
     { name: '2〜3品の合計とおつり', t: 16, tip: 'まず合計を出してから、おつりを数える。合計は「大きい位から足す」。',
       gen() { const items = Array.from({ length: R(2, 3) }, () => price(12, 69)), t = sum(items), paid = [1000, 2000, 3000, 5000, 10000].find(b => b > t);
         return { w: 1, u: '円', q: `${items.map(F).join('円・')}円 の品。<br>${F(paid)}円 受け取りました。<br>おつりは？`, a: paid - t, steps: [`合計：${items.map(F).join(' + ')} = ${F(t)}円`, ...countUp(t, paid)] }; } },
@@ -506,33 +592,33 @@ const SKILLS = [
     { name: '1けた＋1けた', t: 4, tip: '「10のまとまり」を作る。8＋5なら、8はあと2で10。5を2と3に分けて、10＋3＝13。',
       gen() { let a, b; do { a = R(2, 9); b = R(2, 9); } while (a + b < 11 && Math.random() < .85);
         const s = a + b, need = 10 - a;
-        return { q: `${a} + ${b}`, a: s, steps: s > 10 ? [`${a} はあと ${need} で 10`, `${b} を ${need} と ${b - need} に分ける`, `10 + ${b - need} = ${s}`] : [`${a} + ${b} = ${s}`] }; } },
+        return { q: `${a} + ${b}`, a: s, vis: s > 10 ? { t: 'tf', a, b } : null, steps: s > 10 ? [`${a} はあと ${need} で 10`, `${b} を ${need} と ${b - need} に分ける`, `10 + ${b - need} = ${s}`] : [`${a} + ${b} = ${s}`] }; } },
     { name: '2けた＋1けた', t: 5, tip: '次の「キリのいい数」まで足して、残りを足す。47＋8なら、47→50（あと3）、残り5で55。',
       gen() { let a, b; do { a = R(11, 89); b = R(3, 9); } while (a % 10 + b <= 10 || a % 10 === 0);
         const need = 10 - a % 10, up = a + need;
-        return { q: `${a} + ${b}`, a: a + b, steps: [`${a} はあと ${need} で ${up}`, `${b} を ${need} と ${b - need} に分ける`, `${up} + ${b - need} = ${a + b}`] }; } },
+        return { q: `${a} + ${b}`, a: a + b, vis: { t: 'nl', s: a, j: [need, b - need] }, steps: [`${a} はあと ${need} で ${up}`, `${b} を ${need} と ${b - need} に分ける`, `${up} + ${b - need} = ${a + b}`] }; } },
     { name: '2けた＋2けた', t: 8, tip: '十の位から先に足す。47＋38なら、47＋30＝77、77＋8＝85。左から計算すると暗算しやすい。',
       gen() { let a, b; do { a = R(15, 89); b = R(12, 79); } while (b % 10 === 0 || (a % 10 + b % 10 < 10 && Math.random() < .7));
-        return { q: `${a} + ${b}`, a: a + b, steps: seqAdd(a, b) }; } },
+        return { q: `${a} + ${b}`, a: a + b, vis: { t: 'nl', s: a, j: digitsSplit(b) }, traps: [{ v: a + b - 10, m: '一の位からの繰り上がり（＋10）が抜けています。' }], steps: seqAdd(a, b) }; } },
     { name: '9に近い数をたす', t: 8, tip: '29や38は「30−1」「40−2」と考える。56＋29なら、56＋30＝86、1多いので86−1＝85。',
       gen() { const b = R(1, 8) * 10 + P([7, 8, 9]), a = Math.random() < .6 ? R(13, 89) : R(120, 899);
         const diff = 10 - b % 10, up = b + diff;
-        return { q: `${a} + ${b}`, a: a + b, steps: [`${b} は ${up} より ${diff} 小さい`, `${a} + ${up} = ${a + up}`, `${a + up} − ${diff} = ${a + b}`] }; } },
+        return { q: `${a} + ${b}`, a: a + b, vis: { t: 'nl', s: a, j: [up, -diff] }, traps: [{ v: a + up + diff, m: '足しすぎた分は「引いて」直します。' }], steps: [`${b} は ${up} より ${diff} 小さい`, `${a} + ${up} = ${a + up}`, `${a + up} − ${diff} = ${a + b}`] }; } },
     { name: '3けた＋3けた', t: 14, tip: '百の位 → 十の位 → 一の位 の順に1つずつ足す。途中の数を声に出すと覚えやすい。',
       gen() { const a = R(123, 899), b = R(111, 899);
-        return { q: `${a} + ${b}`, a: a + b, steps: seqAdd(a, b) }; } },
+        return { q: `${a} + ${b}`, a: a + b, vis: { t: 'nl', s: a, j: digitsSplit(b) }, traps: [{ v: a + b - 10, m: '一の位からの繰り上がり（＋10）が抜けています。' }], steps: seqAdd(a, b) }; } },
   ] },
   { id: 'sub', g: 'base', name: 'ひき算', icon: '−', levels: [
     { name: '10いくつ − 1けた', t: 5, tip: 'いったん10まで引いて、残りを引く。13−7なら、13−3＝10、あと4を引いて6。',
       gen() { const a = R(11, 18), o = a % 10, b = R(o + 1, 9);
-        return { q: `${a} − ${b}`, a: a - b, steps: [`${b} を ${o} と ${b - o} に分ける`, `${a} − ${o} = 10`, `10 − ${b - o} = ${a - b}`] }; } },
+        return { q: `${a} − ${b}`, a: a - b, vis: { t: 'nl', s: a, j: [-o, -(b - o)] }, steps: [`${b} を ${o} と ${b - o} に分ける`, `${a} − ${o} = 10`, `10 − ${b - o} = ${a - b}`] }; } },
     { name: '2けた − 1けた', t: 6, tip: 'キリのいい数まで引いてから、残りを引く。52−7なら、52−2＝50、あと5を引いて45。',
       gen() { let a, b; do { a = R(21, 95); b = R(3, 9); } while (a % 10 === 0 || a % 10 >= b);
         const o = a % 10;
-        return { q: `${a} − ${b}`, a: a - b, steps: [`${b} を ${o} と ${b - o} に分ける`, `${a} − ${o} = ${a - o}`, `${a - o} − ${b - o} = ${a - b}`] }; } },
+        return { q: `${a} − ${b}`, a: a - b, vis: { t: 'nl', s: a, j: [-o, -(b - o)] }, steps: [`${b} を ${o} と ${b - o} に分ける`, `${a} − ${o} = ${a - o}`, `${a - o} − ${b - o} = ${a - b}`] }; } },
     { name: '2けた − 2けた', t: 9, tip: '十の位を先に引く。83−47なら、83−40＝43、43−7＝36。',
       gen() { let a, b; do { a = R(41, 98); b = R(12, a - 10); } while (b % 10 === 0 || (b % 10 <= a % 10 && Math.random() < .7));
-        return { q: `${a} − ${b}`, a: a - b, steps: seqSub(a, b) }; } },
+        return { q: `${a} − ${b}`, a: a - b, vis: { t: 'nl', s: a, j: digitsSplit(b).map(x => -x) }, traps: [{ v: a - b + 10, m: '繰り下がりで、十の位から借りた「1」を減らし忘れています。' }], alt: hopSteps(b, a), steps: seqSub(a, b) }; } },
     { name: '100・1000 から引く', t: 9, tip: '1000から引くときは「9から引く、最後の位だけ10から引く」。1000−468なら 9−4＝5、9−6＝3、10−8＝2 で 532。',
       gen() { const big = Math.random() < .5; const base = big ? 1000 : 100;
         let b; do { b = big ? R(101, 989) : R(11, 98); } while (b % 10 === 0);
@@ -543,7 +629,7 @@ const SKILLS = [
         return { q: `${F(base)} − ${b}`, a: base - b, steps }; } },
     { name: '3けた − 3けた', t: 15, tip: '百の位 → 十の位 → 一の位 の順に引いていく。または「引く数から何を足せば届くか」を数える方法も。',
       gen() { const a = R(400, 999); let b; do { b = R(111, a - 100); } while (b % 10 === 0 && Math.random() < .8);
-        return { q: `${a} − ${b}`, a: a - b, steps: seqSub(a, b) }; } },
+        return { q: `${a} − ${b}`, a: a - b, vis: { t: 'nl', s: a, j: digitsSplit(b).map(x => -x) }, traps: [{ v: a - b + 10, m: '繰り下がりで、十の位から借りた「1」を減らし忘れています。' }], alt: hopSteps(b, a), steps: seqSub(a, b) }; } },
   ] },
   { id: 'mul', g: 'base', name: 'かけ算', icon: '×', levels: [
     { name: '九九（2〜5の段）', t: 3, tip: '思い出せない時は「×5」を使って分ける。4×7なら 4×5＝20 と 4×2＝8 で 28。小さい段なら「1つ前＋1つ分」（3×4＝3×3＋3）でもOK。',
@@ -555,7 +641,7 @@ const SKILLS = [
         return { q: `${a} × ${b}`, a: a * b, steps: kukuSteps(a, b) }; } },
     { name: '2けた × 1けた', t: 8, tip: '十の位と一の位に分けてかける。37×6なら 30×6＝180、7×6＝42、合わせて222。',
       gen() { let a; do { a = R(12, 98); } while (a % 10 === 0); const b = R(3, 9), t = a - a % 10, o = a % 10;
-        return { q: `${a} × ${b}`, a: a * b, steps: [`${a} を ${t} と ${o} に分ける`, `${t}×${b} = ${t * b}`, `${o}×${b} = ${o * b}`, `${t * b} + ${o * b} = ${a * b}`] }; } },
+        return { q: `${a} × ${b}`, a: a * b, vis: { t: 'ar', p: [t, o], o: b }, traps: [{ v: t * b + o, m: `一の位の ${o} にも ×${b} をかけます。` }], steps: [`${a} を ${t} と ${o} に分ける`, `${t}×${b} = ${t * b}`, `${o}×${b} = ${o * b}`, `${t * b} + ${o * b} = ${a * b}`] }; } },
     { name: 'かけ算の裏ワザ', t: 9, tip: '×5は「÷2して×10」、×25は「÷4して×100」、×9は「×10から1つ分引く」、×11は「×10＋もう1つ」。',
       gen() { const k = P(['5', '25', '9', '11']);
         if (k === '5') { const a = R(6, 49) * 2; return { q: `${a} × 5`, a: a * 5, steps: ['×5 は「÷2 して ×10」', `${a} ÷ 2 = ${a / 2}`, `${a / 2} × 10 = ${a * 5}`] }; }
@@ -565,7 +651,7 @@ const SKILLS = [
     { name: '2けた × 2けた', t: 16, tip: 'かける数を十の位と一の位に分ける。23×14なら 23×10＝230、23×4＝92、合わせて322。',
       gen() { const a = R(12, 49); let b; do { b = Math.random() < .6 ? R(11, 19) : R(21, 39); } while (b % 10 === 0);
         const t = b - b % 10, o = b % 10;
-        return { q: `${a} × ${b}`, a: a * b, steps: [`${b} を ${t} と ${o} に分ける`, `${a}×${t} = ${F(a * t)}`, `${a}×${o} = ${a * o}`, `${F(a * t)} + ${a * o} = ${F(a * b)}`] }; } },
+        return { q: `${a} × ${b}`, a: a * b, vis: { t: 'ar', p: [t, o], o: a }, steps: [`${b} を ${t} と ${o} に分ける`, `${a}×${t} = ${F(a * t)}`, `${a}×${o} = ${a * o}`, `${F(a * t)} + ${a * o} = ${F(a * b)}`] }; } },
   ] },
   { id: 'div', g: 'base', name: 'わり算', icon: '÷', levels: [
     { name: '九九のわり算', t: 4, tip: '「□をかけると何になる？」と九九で探す。56÷7なら、7×□＝56 → 7×8＝56 なので 8。',
@@ -595,7 +681,7 @@ const SKILLS = [
         return { w: 1, u: '円', q: `${F(b)}円の${k}%は？`, a, steps }; } },
     { name: '〇割引きの値段', t: 12, tip: '「2割引き」は「8割を払う」と考える。3,600円の2割引きなら 1割＝360円、×8で2,880円。',
       gen() { const k = R(1, 5), b = R(10, 99) * 100, a = b * (10 - k) / 10;
-        return { w: 1, u: '円', q: `${F(b)}円の品が<br>${k}割引き（${k * 10}%オフ）。<br>いくら？`, a, steps: [`${k}割引き ＝ ${10 - k}割を払う`, `1割 = ${F(b / 10)}円`, `${F(b / 10)} × ${10 - k} = ${F(a)}円`] }; } },
+        return { w: 1, u: '円', q: `${F(b)}円の品が<br>${k}割引き（${k * 10}%オフ）。<br>いくら？`, a, traps: [{ v: b * k / 10, m: '値引きの額を答えています。払うのは「元の値段 − 値引き」です。' }], steps: [`${k}割引き ＝ ${10 - k}割を払う`, `1割 = ${F(b / 10)}円`, `${F(b / 10)} × ${10 - k} = ${F(a)}円`] }; } },
     { name: '消費税込みの値段', t: 14, tip: '税込10%は「元の値段＋10%」。8%は「10%−2%」で出す。1,250円なら 10%＝125、2%＝25、8%＝100 → 1,350円。',
       gen() { if (Math.random() < .6) { const b = R(10, 999) * 10, a = b + b / 10;
           return { w: 1, u: '円', q: `税抜${F(b)}円。<br>消費税10%込みでいくら？`, a, steps: [`10% = ${F(b / 10)}円`, `${F(b)} + ${F(b / 10)} = ${F(a)}円`] }; }
@@ -614,11 +700,11 @@ const SKILLS = [
       gen() { const h = R(6, 20), m = R(2, 11) * 5, add = Math.random() < .7 ? R(3, 11) * 5 : R(13, 23) * 5;
         const tot = h * 60 + m + add, eh = Math.floor(tot / 60) % 24, em = tot % 60, to = 60 - m;
         const steps = m + add >= 60 ? [`${h}:${pad2(m)} → ${h + 1}:00 まで ${to}分`, `残り ${dur(add - to)}`, `${h + 1}:00 の ${dur(add - to)}後 → ${eh}:${pad2(em)}`] : [`${m} + ${add} = ${m + add}分`, `→ ${eh}:${pad2(em)}`];
-        return { w: 1, f: 'clock', q: `${h}:${pad2(m)} の ${dur(add)}後は<br>何時何分？`, a: eh * 100 + em, steps }; } },
+        return { w: 1, f: 'clock', q: `${h}:${pad2(m)} の ${dur(add)}後は<br>何時何分？`, a: eh * 100 + em, traps: [{ v: h * 100 + m + add, m: '分が60を超えています。60分で1時間に繰り上げます。' }], steps }; } },
     { name: '時刻と時刻の間', t: 14, tip: '「ちょうど○時」で区切って足す。8:50→11:15 なら 9:00まで10分、11:00まで2時間、残り15分 → 2時間25分。',
       gen() { const h1 = R(7, 15), m1 = R(2, 11) * 5, dh = R(1, 4), m2 = R(0, m1 / 5 - 1) * 5, h2 = h1 + dh;
         const tot = (h2 * 60 + m2) - (h1 * 60 + m1), mm = 60 - m1 + m2;
-        return { w: 1, f: 'dur', q: `${h1}:${pad2(m1)} から ${h2}:${pad2(m2)} まで<br>何時間何分？`, a: Math.floor(tot / 60) * 100 + tot % 60,
+        return { w: 1, f: 'dur', q: `${h1}:${pad2(m1)} から ${h2}:${pad2(m2)} まで<br>何時間何分？`, a: Math.floor(tot / 60) * 100 + tot % 60, traps: [{ v: (h2 * 100 + m2) - (h1 * 100 + m1), m: '時刻をふつうの引き算（10進法）で計算しています。「ちょうど○時」で区切りましょう。' }],
           steps: clean([`${h1}:${pad2(m1)} → ${h1 + 1}:00 で ${60 - m1}分`, dh > 1 && `${h1 + 1}:00 → ${h2}:00 で ${dh - 1}時間`, m2 && `${h2}:00 → ${h2}:${pad2(m2)} で ${m2}分`, `合計 ${dur(tot)}${m2 ? `（${60 - m1}分＋${m2}分＝${mm}分）` : ''}`]) }; } },
     { name: '時給の計算', t: 14, tip: '「〇時間分」と「30分＝半分」に分けて足す。時給1,100円で3時間30分なら 3,300＋550＝3,850円。',
       gen() { const rate = P([1000, 1050, 1100, 1150, 1200, 1250, 1300, 1500]), h = R(2, 7), a = rate * h + rate / 2;
@@ -638,7 +724,7 @@ const SKILLS = [
     { name: '100円単位で切り上げ', t: 15, tip: '人数×金額で「足りるか」を確かめる。5,000円を3人なら 3×1,600＝4,800（足りない）、3×1,700＝5,100（足りる）→ 1,700円。',
       gen() { const n = R(3, 7); let t; do { t = R(30, 150) * 100; } while (t % (n * 100) === 0);
         const x = Math.ceil(t / n / 100) * 100;
-        return { w: 1, u: '円', q: `${F(t)}円を${n}人で割り勘。<br>100円単位で切り上げると<br>1人いくら？`, a: x, steps: [`${n}人 × ${F(x - 100)}円 = ${F(n * (x - 100))}円 → 足りない`, `${n}人 × ${F(x)}円 = ${F(n * x)}円 → 足りる`, `→ 1人 ${F(x)}円`] }; } },
+        return { w: 1, u: '円', q: `${F(t)}円を${n}人で割り勘。<br>100円単位で切り上げると<br>1人いくら？`, a: x, traps: [{ v: x - 100, m: '切り捨てると全員分に足りません。足りるほうへ切り上げます。' }], steps: [`${n}人 × ${F(x - 100)}円 = ${F(n * (x - 100))}円 → 足りない`, `${n}人 × ${F(x)}円 = ${F(n * x)}円 → 足りる`, `→ 1人 ${F(x)}円`] }; } },
   ] },
 ];
 const GROUPS = [['cash', 'お金・現金のお会計'], ['life', '生活の計算'], ['base', '基礎の計算']];
@@ -652,16 +738,334 @@ function makeProblem(skillId, lv) {
 function showAnswer(p, v) {
   if (p.f === 'clock') return `${Math.floor(v / 100)}:${pad2(v % 100)}`;
   if (p.f === 'tray') return F(v) + '円';
+  if (p.f === 'choice') return p.choices[v] ?? '—';
   if (p.f === 'dur') { const h = Math.floor(v / 100), m = v % 100; return h ? `${h}時間${m ? m + '分' : ''}` : `${m}分`; }
   return F(v) + p.u;
+}
+
+/* ============================================================
+   図（数直線・10のわく・面積図）
+   ============================================================ */
+function hopsUp(from, to) { // 47 → 83：47→50→83 のように「キリのいい数」を経由して数える
+  const j = []; let cur = from;
+  for (const u of [10, 100, 1000, 10000]) { if (cur % u) { const nx = cur - cur % u + u; if (nx <= to) { j.push(nx - cur); cur = nx; } } }
+  if (cur < to) j.push(to - cur);
+  return j;
+}
+function hopSteps(from, to) {
+  const out = []; let cur = from;
+  for (const h of hopsUp(from, to)) { out.push(`${F(cur)} → ${F(cur + h)}（＋${F(h)}）`); cur += h; }
+  out.push(`足すと ${hopsUp(from, to).map(F).join(' + ')} = ${F(to - from)}`);
+  return out;
+}
+function svgNL(s, j) {
+  const pts = [s]; j.forEach(x => pts.push(pts[pts.length - 1] + x));
+  const uniq = [...new Set(pts)].sort((a, b) => a - b), n = uniq.length, lo = uniq[0], hi = uniq[n - 1];
+  const W = 340, L = 34, RR = W - 34, Y = 72;
+  const X = v => L + (RR - L) * (0.5 * (uniq.indexOf(v) / (n - 1 || 1)) + 0.5 * (hi === lo ? 0 : (v - lo) / (hi - lo)));
+  let o = `<svg viewBox="0 0 ${W} 104" width="${W}" role="img" aria-label="数直線"><line x1="8" y1="${Y}" x2="${W - 8}" y2="${Y}" style="stroke:var(--muted)" stroke-width="2"/>`;
+  j.forEach((x, i) => {
+    const x1 = X(pts[i]), x2 = X(pts[i + 1]), mid = (x1 + x2) / 2, h = Math.min(48, 20 + Math.abs(x2 - x1) * .3), col = x > 0 ? 'var(--primary)' : 'var(--ng)';
+    o += `<path d="M${x1} ${Y} Q${mid} ${Y - 2 * h} ${x2} ${Y}" fill="none" style="stroke:${col}" stroke-width="2.5"${x < 0 ? ' stroke-dasharray="5 4"' : ''}/><circle cx="${x2}" cy="${Y}" r="4.5" style="fill:${col}"/>`;
+    o += `<text x="${mid}" y="${Y - h - 5}" text-anchor="middle" font-size="14" font-weight="800" style="fill:${col}">${x > 0 ? '+' : '−'}${F(Math.abs(x))}</text>`;
+  });
+  uniq.forEach(v => { o += `<line x1="${X(v)}" y1="${Y - 6}" x2="${X(v)}" y2="${Y + 6}" style="stroke:var(--text)" stroke-width="2"/><text x="${X(v)}" y="${Y + 24}" text-anchor="middle" font-size="13" font-weight="${v === s || v === pts[pts.length - 1] ? 800 : 600}" style="fill:var(--text)">${F(v)}</text>`; });
+  return o + '</svg>';
+}
+function svgTen(a, b) {
+  const need = 10 - a, rest = b - need, C = 25;
+  let o = `<svg viewBox="0 0 300 88" width="300" role="img" aria-label="10のわく">`;
+  [8, 160].forEach((x0, f) => {
+    for (let i = 0; i < 10; i++) {
+      const x = x0 + (i % 5) * C, y = 6 + Math.floor(i / 5) * C;
+      const col = f === 0 ? (i < a ? 'var(--primary)' : 'var(--ok)') : (i < rest ? 'var(--ok)' : '');
+      o += `<rect x="${x}" y="${y}" width="${C - 2}" height="${C - 2}" rx="3" fill="none" style="stroke:var(--border)" stroke-width="1.5"/>`;
+      if (col) o += `<circle cx="${x + (C - 2) / 2}" cy="${y + (C - 2) / 2}" r="8.5" style="fill:${col}"/>`;
+    }
+  });
+  o += `<text x="70" y="78" text-anchor="middle" font-size="13" font-weight="800" style="fill:var(--text)">${a} ＋ ${need} ＝ 10</text><text x="222" y="78" text-anchor="middle" font-size="13" font-weight="800" style="fill:var(--ok)">のこり ${rest}</text>`;
+  return o + '</svg>';
+}
+function svgArea(parts, other) {
+  const tot = sum(parts), avail = 250, MIN = 76;
+  let w = parts.map(p => p / tot * avail);
+  if (w.some(x => x < MIN)) { const small = w.filter(x => x < MIN).length, big = tot - sum(parts.filter((p, i) => w[i] < MIN)); w = parts.map((p, i) => w[i] < MIN ? MIN : p / big * (avail - MIN * small)); }
+  let x = 44, o = `<svg viewBox="0 0 310 122" width="310" role="img" aria-label="面積図"><text x="22" y="62" text-anchor="middle" font-size="14" font-weight="800" style="fill:var(--text)">${F(other)}</text>`;
+  parts.forEach((p, i) => {
+    const col = i % 2 ? 'var(--ok)' : 'var(--primary)';
+    o += `<rect x="${x}" y="22" width="${w[i]}" height="64" style="fill:${col};stroke:${col}" fill-opacity=".16" stroke-width="2"/>`;
+    o += `<text x="${x + w[i] / 2}" y="16" text-anchor="middle" font-size="14" font-weight="800" style="fill:${col}">${F(p)}</text>`;
+    o += `<text x="${x + w[i] / 2}" y="50" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--text)">${F(p)}×${F(other)}</text><text x="${x + w[i] / 2}" y="68" text-anchor="middle" font-size="13" font-weight="800" style="fill:var(--text)">= ${F(p * other)}</text>`;
+    x += w[i];
+  });
+  o += `<text x="${44 + avail / 2}" y="110" text-anchor="middle" font-size="13" font-weight="800" style="fill:var(--text)">合計 ${parts.map(p => F(p * other)).join(' + ')} = ${F(tot * other)}</text>`;
+  return o + '</svg>';
+}
+function renderVis(v) {
+  if (!v) return '';
+  const inner = v.t === 'nl' ? svgNL(v.s, v.j) : v.t === 'tf' ? svgTen(v.a, v.b) : v.t === 'ar' ? svgArea(v.p, v.o) : v.t === 'money' ? moneyHtml(piecesOf(v.v), 'sm') : '';
+  return inner ? `<div class="vis">${inner}</div>` : '';
+}
+
+/* ============================================================
+   まちがいの分析（教育心理学の「誤答分析」）
+   ============================================================ */
+function diagnose(p, val) {
+  if (p.f === 'choice' || !Number.isFinite(val)) return '';
+  const t = (p.traps || []).find(x => x && x.v === val); if (t) return t.m;
+  const time = p.f === 'clock' || p.f === 'dur';
+  if (time && val % 100 >= 60) return '「分」が60以上になっています。60分で1時間に繰り上げます。「ちょうど○時」で区切ると防げます。';
+  const d = val - p.a, ad = Math.abs(d);
+  if (time && ad === 100) return '「時間」が1つずれています。ちょうど○時をまたいだ回数を数え直しましょう。';
+  const place = { 10: '十', 100: '百', 1000: '千', 10000: '万' }[ad];
+  if (place && !time) return `${place}の位が1つ${d > 0 ? '大きく' : '小さく'}なっています。繰り上がり・繰り下がりの「1」を見直しましょう。`;
+  if (val && (val === p.a * 10 || val * 10 === p.a)) return 'けた（0の数）が1つずれています。先に「だいたいいくら」を考えておくと気づけます。';
+  const sd = x => String(x).split('').sort().join('');
+  if (String(val) !== String(p.a) && sd(val) === sd(p.a)) return '数字の並びが入れかわっています。入れる前に答えを読み返しましょう。';
+  if (ad < 10 && ['add', 'sub', 'change'].includes(p.s)) return '一の位がずれています。「10のまとまり」や「足して数える」で確かめましょう。';
+  if (p.a > 20 && (val > p.a * 3 || val < p.a / 3)) return '正しい答えと大きさがかなり違います。先に概算（だいたい）を出すクセをつけましょう。';
+  return '';
+}
+const MIND = [
+  'まちがえた直後に解説を読み、少しあとで解き直すのが、いちばん記憶に残るやり方です。',
+  '苦手は「才能」ではなく「やり方」と「回数」で変わります。',
+  '少し難しいと感じるくらいが、いちばん力がつく難しさです。',
+  'まちがいは「どこを直せばいいか」を教えてくれる手がかりです。',
+];
+
+/* ============================================================
+   テクニック講座
+   各レッスン：考え方・なぜ効くか（学問の背景）→ 例題（手順を予想してから見る）
+             → 穴埋め（手順ごとに答える）→ 方法を選ぶ問題 → 自力で5問（4問正解でクリア）
+   gen() は g（穴埋めの手順）つきの問題を返す
+   ============================================================ */
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function rowShow(r, v) { return r.f === 'clock' ? `${Math.floor(v / 100)}:${pad2(v % 100)}` : r.f === 'dur' ? (Math.floor(v / 100) ? `${Math.floor(v / 100)}時間${v % 100}分` : `${v % 100}分`) : F(v) + (r.u || ''); }
+const rowSteps = g => g.map(r => `${r.e}${/[？?]/.test(r.e) ? ' → ' : ' = '}${rowShow(r, r.a)}`);
+function mkChoice(q, correct, wrongs, steps, extra = {}) {
+  const opts = shuffle([...new Set([correct, ...wrongs])].slice(0, 4));
+  return { f: 'choice', w: 1, q, choices: opts, a: opts.indexOf(correct), steps, ...extra };
+}
+const dr = n => n % 9;
+function drSteps(n) {
+  let s = n; const chain = [];
+  while (s >= 10) { const ds = String(s).split('').map(Number); s = sum(ds); chain.push(`${ds.join('+')}=${s}`); }
+  return `${F(n)}：${chain.length ? chain.join(' → ') : s}${s === 9 ? '（9は0）' : ''} → ${n % 9}`;
+}
+const round100 = x => Math.round(x / 100) * 100;
+
+const LESSONS = [
+  { id: 'ten', title: '10のまとまりを作る', s: 'add', area: '数学教育（数の合成・分解）／ 認知心理学（チャンク化）',
+    idea: '「10」をひとかたまりとして使う。8＋5なら「8と2で10」、のこりの3を足して13。',
+    why: '人が一度に頭に置いておける数は多くありません（ワーキングメモリ）。「10」というまとまり（チャンク）を作ると、覚えておく数が減ってミスが減ります。小学校の「さくらんぼ計算」と同じ考え方です。',
+    hint: '10になる相手を探す',
+    gen() {
+      if (Math.random() < .5) { const a = R(6, 9), b = R(11 - a, 9), need = 10 - a;
+        const g = [{ e: `${a} は、あといくつで 10？`, a: need }, { e: `${b} − ${need}（のこり）`, a: b - need }, { e: `10 + ${b - need}`, a: a + b }];
+        return { q: `${a} + ${b}`, a: a + b, g, steps: rowSteps(g), vis: { t: 'tf', a, b }, traps: [{ v: a + b - 10, m: '「10のまとまり」を足し忘れています。答えは「10＋のこり」です。' }] }; }
+      const a = R(1, 8) * 10 + R(6, 9), need = 10 - a % 10, b = R(need + 1, 9), up = a + need;
+      const g = [{ e: `${a} は、あといくつで ${up}？`, a: need }, { e: `${b} − ${need}（のこり）`, a: b - need }, { e: `${up} + ${b - need}`, a: a + b }];
+      return { q: `${a} + ${b}`, a: a + b, g, steps: rowSteps(g), vis: { t: 'nl', s: a, j: [need, b - need] }, traps: [{ v: a + b - 10, m: '十の位への繰り上がり（＋10）が抜けています。' }] };
+    },
+    choice() { const a = R(6, 9), b = R(11 - a, 9), need = 10 - a, half = Math.floor(b / 2);
+      return mkChoice(`${a} + ${b} を「10のまとまり」で計算します。<br>最初にすることは？`, `${b} を ${need} と ${b - need} に分ける`, [`${b} を ${half} と ${b - half} に分ける`, `${a} と ${b} をかける`, `${b} から ${a} を引く`], [`${a} はあと ${need} で 10 になるので、${b} を ${need} と ${b - need} に分ける`]); } },
+
+  { id: 'left', title: '大きい位から計算する', s: 'add', area: '認知心理学（ワーキングメモリ）／ 暗算の研究',
+    idea: '筆算は一の位からですが、暗算は大きい位から。47＋38 は「47＋30＝77」「77＋8＝85」。',
+    why: '大きい位から計算すると、途中の数がそのまま「だいたいの答え」になり、頭に置いておく数も1つで済みます。暗算の研究でも、大きい位から順に処理するやり方がよく使われることが知られています。',
+    hint: '十の位を先に足す',
+    gen() { let a, b; do { a = Math.random() < .7 ? R(15, 89) : R(120, 899); b = R(12, 89); } while (b % 10 === 0 || (a % 10 + b % 10 < 10 && Math.random() < .7));
+      const tb = b - b % 10, ob = b % 10, g = [{ e: `${a} + ${tb}`, a: a + tb }, { e: `${a + tb} + ${ob}`, a: a + b }];
+      return { q: `${a} + ${b}`, a: a + b, g, steps: [`${b} を ${tb} と ${ob} に分ける`, ...rowSteps(g)], vis: { t: 'nl', s: a, j: [tb, ob] }, traps: [{ v: a + b - 10, m: '一の位からの繰り上がり（＋10）が抜けています。' }, { v: a + tb, m: '一の位を足し忘れています。' }] }; },
+    choice() { let a, b; do { a = R(15, 89); b = R(12, 89); } while (b % 10 === 0 || a % 10 === 0); const tb = b - b % 10;
+      return mkChoice(`${a} + ${b} を大きい位から計算します。<br>最初の式は？`, `${a} + ${tb}`, [`${a % 10} + ${b % 10}`, `${a} + ${b % 10}`], [`${b} の十の位（${tb}）から先に足す`]); } },
+
+  { id: 'round', title: 'キリのいい数にして直す', s: 'add', area: '数学（等式の変形）／ 暗算術の「補正法」',
+    idea: '29は「30−1」。56＋29 は 56＋30＝86 → 足しすぎた1を引いて85。引き算なら 83−19 は 83−20＝63 → 引きすぎた1を足して64。',
+    why: '10や100のような「キリのいい数」は計算がかんたん。ずれた分をあとで直すほうが、細かく分けるより手順が少なくて済みます。198円・980円のような値段にもそのまま使えます。',
+    hint: 'キリのいい数で計算して、ずれを直す',
+    gen() {
+      const big = Math.random() < .35, b = big ? R(1, 9) * 100 - P([1, 2, 20]) : R(1, 8) * 10 + P([8, 9]);
+      const up = big ? Math.ceil(b / 100) * 100 : b - b % 10 + 10, diff = up - b;
+      if (Math.random() < .5) { const a = big ? R(110, 799) : R(13, 89);
+        const g = [{ e: `${b} は ${up} より いくつ小さい？`, a: diff }, { e: `${a} + ${up}`, a: a + up }, { e: `${a + up} − ${diff}`, a: a + b }];
+        return { q: `${a} + ${b}`, a: a + b, g, steps: rowSteps(g), vis: { t: 'nl', s: a, j: [up, -diff] }, traps: [{ v: a + up + diff, m: '足しすぎた分は「引いて」直します。' }] }; }
+      const a = b + (big ? R(50, 700) : R(12, 80));
+      const g = [{ e: `${b} は ${up} より いくつ小さい？`, a: diff }, { e: `${a} − ${up}`, a: a - up }, { e: `${a - up} + ${diff}`, a: a - b }];
+      return { q: `${a} − ${b}`, a: a - b, g, steps: rowSteps(g), vis: { t: 'nl', s: a, j: [-up, diff] }, traps: [{ v: a - up - diff, m: '引きすぎた分は「足して」戻します（さらに引くのではありません）。' }] };
+    },
+    choice() { const b = R(2, 8) * 10 + 9, up = b + 1, a = b + R(12, 60);
+      return mkChoice(`${a} − ${b} を「${up} を引いて直す」方法で。<br>正しい式は？`, `${a} − ${up} + 1`, [`${a} − ${up} − 1`, `${a} + ${up} − 1`], [`${up} は ${b} より1大きい → 1だけ引きすぎるので、最後に1を足して戻す`]); } },
+
+  { id: 'countup', title: 'ひき算は「足して数える」', s: 'sub', area: '数学教育（加法的な考え方）／ レジのおつりの数え方',
+    idea: '83−47 は「47にいくつ足すと83？」と考える。47→50（3）→83（33）で、3＋33＝36。',
+    why: '引き算の「繰り下がり」は暗算でミスが出やすいところ。足し算に置きかえると繰り下がりがなくなります。2つの数が近いとき（503−487 など）は特に速く、お店でおつりを数える方法と同じです。',
+    hint: '小さいほうから大きいほうまで、いくつ足すかを数える',
+    gen() {
+      const k = P(['2d', 'close', 'money']); let a, b;
+      if (k === '2d') { do { a = R(52, 98); b = R(13, a - 12); } while (b % 10 <= a % 10); }
+      else if (k === 'close') { const h = R(2, 8); b = h * 100 + R(81, 98); a = (h + 1) * 100 + R(1, 25); }
+      else { a = 1000; do { b = R(101, 989); } while (b % 10 === 0); }
+      const hops = hopsUp(b, a), g = []; let cur = b;
+      hops.forEach(h => { g.push({ e: `${F(cur)} → ${F(cur + h)}：あといくつ？`, a: h }); cur += h; });
+      g.push({ e: `足すと（${hops.map(F).join(' + ')}）`, a: a - b });
+      return { q: `${F(a)} − ${F(b)}`, a: a - b, g, steps: rowSteps(g), vis: { t: 'nl', s: b, j: hops } };
+    },
+    choice() { const a = R(52, 98), b = R(13, a - 12);
+      return mkChoice(`${a} − ${b} を「足して数える」で解くとき、<br>考える式は？`, `${b} + □ = ${a}`, [`${a} + □ = ${b}`, `${a} + ${b} = □`], [`小さいほう（${b}）から大きいほう（${a}）まで、いくつ足せば届くかを数える`]); } },
+
+  { id: 'nine', title: '9から引く・最後は10から（補数）', s: 'sub', area: '数学（補数）／ コンピューターの引き算と同じ原理',
+    idea: '1000−468：百の位 9−4＝5、十の位 9−6＝3、一の位 10−8＝2 → 532。1万円札のおつりにも使えます。',
+    why: '1000は「999＋1」。999から引くときは繰り下がりが一度も起きないので、各位を9から引くだけで済みます。最後の＋1の代わりに、一の位だけ10から引きます。コンピューターも「補数」という同じ考え方で引き算をしています。',
+    hint: '各位は9から、一の位だけ10から',
+    gen() {
+      const base = P([100, 1000, 1000, 10000]), nd = String(base).length - 1;
+      let b; do { b = R(10 ** (nd - 1) + 1, base - 1); } while (b % 10 === 0);
+      const ds = String(b).padStart(nd, '0').split('').map(Number), names = ['千', '百', '十', '一'].slice(4 - nd);
+      const g = ds.map((d, i) => i < nd - 1 ? { e: `${names[i]}の位：9 − ${d}`, a: 9 - d } : { e: `${names[i]}の位：10 − ${d}`, a: 10 - d });
+      g.push({ e: '並べると', a: base - b });
+      const money = base === 10000;
+      return { q: money ? `${F(b)}円のお会計に<br>1万円札。おつりは？` : `${F(base)} − ${F(b)}`, w: money ? 1 : 0, u: money ? '円' : '', a: base - b, g, steps: rowSteps(g), traps: [{ v: base - b - 1, m: '一の位は「9から」ではなく「10から」引きます。' }] };
+    },
+    choice() { let b; do { b = R(101, 989); } while (b % 10 === 0); const o = b % 10;
+      return mkChoice(`1000 − ${b} の答えの「一の位」は？`, String(10 - o), [String(9 - o), String(o), String((11 - o) % 10)], [`一の位だけは10から引く：10 − ${o} = ${10 - o}`]); } },
+
+  { id: 'dist', title: '分けてかける（分配法則）', s: 'mul', area: '代数（分配法則 a×(b＋c)＝a×b＋a×c）',
+    idea: '37×6 は「30×6」と「7×6」に分けて足す：180＋42＝222。図で見ると、長方形を2つに切っているだけです。',
+    why: '大きなかけ算も、九九と「×10」だけで計算できるようになります。中学で習う分配法則そのものです。値段×個数（380円×4個 ＝ 300×4＋80×4）にもそのまま使えます。',
+    hint: '十の位と一の位に分けて、それぞれかけて足す',
+    gen() {
+      const k = P(['2x1', 'price', '2x2']);
+      if (k === 'price') { const h = R(1, 9), t = R(1, 9), unit = h * 100 + t * 10, n = R(3, 8);
+        const g = [{ e: `${h * 100} × ${n}`, a: h * 100 * n }, { e: `${t * 10} × ${n}`, a: t * 10 * n }, { e: `${F(h * 100 * n)} + ${t * 10 * n}`, a: unit * n }];
+        return { q: `1個 ${unit}円 を ${n}個。<br>合計は？`, w: 1, u: '円', a: unit * n, g, steps: [`${unit} を ${h * 100} と ${t * 10} に分ける`, ...rowSteps(g)], vis: { t: 'ar', p: [h * 100, t * 10], o: n }, traps: [{ v: h * 100 * n + t * 10, m: `${t * 10} にも ×${n} をかけ忘れています。` }] }; }
+      if (k === '2x2') { const a = R(12, 39), bo = R(1, 9), b = 10 + bo;
+        const g = [{ e: `${a} × 10`, a: a * 10 }, { e: `${a} × ${bo}`, a: a * bo }, { e: `${a * 10} + ${a * bo}`, a: a * b }];
+        return { q: `${a} × ${b}`, a: a * b, g, steps: [`${b} を 10 と ${bo} に分ける`, ...rowSteps(g)], vis: { t: 'ar', p: [10, bo], o: a }, traps: [{ v: a * 10 + bo, m: `${bo} の部分も ${a} 倍します。` }] }; }
+      let a; do { a = R(12, 98); } while (a % 10 === 0); const b = R(3, 9), t = a - a % 10, o = a % 10;
+      const g = [{ e: `${t} × ${b}`, a: t * b }, { e: `${o} × ${b}`, a: o * b }, { e: `${t * b} + ${o * b}`, a: a * b }];
+      return { q: `${a} × ${b}`, a: a * b, g, steps: [`${a} を ${t} と ${o} に分ける`, ...rowSteps(g)], vis: { t: 'ar', p: [t, o], o: b }, traps: [{ v: t * b + o, m: `一の位の ${o} にも ×${b} をかけます。` }, { v: t * b, m: `一の位（${o}×${b}）を足し忘れています。` }] };
+    },
+    choice() { let a; do { a = R(23, 89); } while (a % 10 === 0); const b = R(3, 9), t = a - a % 10, o = a % 10;
+      return mkChoice(`${a} × ${b} を分けて計算します。<br>正しいのは？`, `${t}×${b} ＋ ${o}×${b}`, [`${t}×${b} ＋ ${o}`, `${t / 10}×${b} ＋ ${o}×${b}`], [`${a} = ${t} + ${o}。どちらの部分にも ×${b} をかける`]); } },
+
+  { id: 'double', title: '倍と半分で楽にする', s: 'mul', area: '数学（結合法則）／ 歴史（古代エジプトの倍々かけ算）',
+    idea: '片方を半分、もう片方を2倍にしても答えは同じ。15×14 → 30×7＝210。×5 は「×10 して半分」、×25 は「4で割って ×100」。',
+    why: '(a×2)×(b÷2)＝a×b という性質を使うと、計算しやすい「キリのいい数」に変えられます。古代エジプトでは、かけ算を「2倍」のくり返しで計算していました。',
+    hint: '片方を2倍、もう片方を半分にする',
+    gen() {
+      const k = P(['x5', 'x25', 'hd', 'hd']);
+      if (k === 'x5') { const b = R(13, 98), g = [{ e: `${b} × 10`, a: b * 10 }, { e: `${b * 10} の半分`, a: b * 5 }];
+        return { q: `${b} × 5`, a: b * 5, g, steps: ['×5 は「×10 して半分」', ...rowSteps(g)], traps: [{ v: b * 10, m: '×10 のあと、半分にするのを忘れています。' }] }; }
+      if (k === 'x25') { const b = R(3, 24) * 4, g = [{ e: `${b} の半分`, a: b / 2 }, { e: `${b / 2} の半分`, a: b / 4 }, { e: `${b / 4} × 100`, a: b * 25 }];
+        return { q: `${b} × 25`, a: b * 25, g, steps: ['×25 は「半分の半分（÷4）して ×100」', ...rowSteps(g)] }; }
+      const a = P([15, 35, 45, 25, 16, 18]), b = R(2, 9) * 2, g = [{ e: `${a} × 2`, a: a * 2 }, { e: `${b} の半分`, a: b / 2 }, { e: `${a * 2} × ${b / 2}`, a: a * b }];
+      return { q: `${a} × ${b}`, a: a * b, g, steps: [`${a} を2倍、${b} を半分にする`, ...rowSteps(g)] };
+    },
+    choice() { const a = P([15, 35, 45]), b = R(2, 9) * 2;
+      return mkChoice(`${a} × ${b} と同じ答えになるのは？`, `${a * 2} × ${b / 2}`, [`${a * 2} × ${b * 2}`, `${a + 2} × ${b - 2}`, `${a / 5} × ${b * 2}`], [`片方を2倍（${a * 2}）、もう片方を半分（${b / 2}）にすれば同じ`]); } },
+
+  { id: 'divsplit', title: 'わり算は「割りやすい数」に分ける', s: 'div', area: '代数（分配法則のわり算版）',
+    idea: '84÷6 → 84 を「60 と 24」に分ける。60÷6＝10、24÷6＝4、合わせて14。割り勘（4,500円÷6人）にも使えます。',
+    why: '「割る数の10倍（60）」は九九を使わずに割れます。のこりを九九で割れる大きさにすれば、大きなわり算も2回のかんたんなわり算になります。',
+    hint: '割る数の10倍（や100倍）を先に取り出す',
+    gen() {
+      const money = Math.random() < .35, d = money ? R(3, 8) : R(3, 9), unit = money ? 100 : 10;
+      let q; do { q = money ? R(21, 99) * 10 : R(12, Math.floor((Math.random() < .5 ? 99 : 999) / d)); } while (q % unit === 0 || q < unit);
+      const a = d * q, t = Math.floor(q / unit) * unit, p1 = d * t, p2 = a - p1;
+      const g = [{ e: `${F(a)} を ${F(p1)} と □ に分ける。□は？`, a: p2 }, { e: `${F(p1)} ÷ ${d}`, a: t }, { e: `${F(p2)} ÷ ${d}`, a: p2 / d }, { e: `${F(t)} + ${F(p2 / d)}`, a: q }];
+      return { q: money ? `${F(a)}円を${d}人で割り勘。<br>1人いくら？` : `${a} ÷ ${d}`, w: money ? 1 : 0, u: money ? '円' : '', a: q, g, steps: rowSteps(g), traps: [{ v: t, m: 'のこりの部分も割るのを忘れずに。' }] };
+    },
+    choice() { let d, q; do { d = R(3, 9); q = R(12, Math.floor(99 / d)); } while (q % 10 === 0 || ((d * q) % 10) % d === 0); const a = d * q, t = Math.floor(q / 10) * 10;
+      return mkChoice(`${a} ÷ ${d} を分けて計算します。<br>良い分け方は？`, `${d * t} と ${a - d * t}`, [`${a - a % 10} と ${a % 10}`], [`${d * t} は ${d}×${t}、${a - d * t} は ${d}×${(a - d * t) / d} なので、どちらも割り切れる`]); } },
+
+  { id: 'pct10', title: '%は「10%」から組み立てる', s: 'pct', area: '数学教育（比例的推論・単位量の考え方）',
+    idea: '10%＝÷10（0を1つ取る）。20%はその2倍、5%は半分、15%は10%＋5%。「〇%オフ」は 元の値段 − 値引き。',
+    why: '「〇%」を毎回かけ算するのではなく、10%という基準（単位量）から組み立てると、どんな%でも同じ手順で出せます。割合が苦手な人の多くは、この「基準」を作ると見通しが立つようになります。',
+    hint: 'まず10%を出す',
+    gen() {
+      const k = P([10, 20, 30, 5, 15]), b = (k === 5 || k === 15) ? R(5, 49) * 200 : R(10, 99) * 100, ten = b / 10, disc = b * k / 100, off = Math.random() < .5;
+      const g = [{ e: `${F(b)} の10%`, a: ten }];
+      if (k === 20 || k === 30) g.push({ e: `10% × ${k / 10}（＝${k}%）`, a: disc });
+      if (k === 5) g.push({ e: '10% の半分（＝5%）', a: disc });
+      if (k === 15) { g.push({ e: '10% の半分（＝5%）', a: b / 20 }); g.push({ e: `${F(ten)} + ${F(b / 20)}（＝15%）`, a: disc }); }
+      if (off) g.push({ e: `${F(b)} − ${F(disc)}`, a: b - disc });
+      return { q: off ? `${F(b)}円の品が${k}%オフ。<br>いくら払う？` : `${F(b)}円の${k}%は？`, w: 1, u: '円', a: off ? b - disc : disc, g: g.map(r => ({ ...r, u: '円' })), steps: rowSteps(g),
+        traps: off ? [{ v: disc, m: '値引きの額を答えています。払うのは「元の値段 − 値引き」です。' }] : (k !== 10 ? [{ v: ten, m: `10%で止まっています。${k}%は10%の${k / 10}倍です。` }] : []) };
+    },
+    choice() { const b = R(10, 49) * 100;
+      return mkChoice(`${F(b)}円の20%オフ。<br>正しい考え方は？`, `8割（80%）を払う → ${F(b * .8)}円`, [`20円を引く → ${F(b - 20)}円`, `2割（20%）を払う → ${F(b * .2)}円`], ['20%オフ ＝ 残りの80%を払う', `10% = ${F(b / 10)}円 → ×8 = ${F(b * .8)}円（または ${F(b)} − ${F(b * .2)}）`]); } },
+
+  { id: 'greedy', title: 'おつりは大きいお金から（貪欲法）', s: 'give', area: '計算機科学（貪欲法：グリーディ・アルゴリズム）',
+    idea: '大きいお金から「取れるだけ取る」をくり返す。730円 → 500円玉1枚（のこり230）→ 100円玉2枚（のこり30）→ 10円玉3枚。',
+    why: '「その時点でいちばん大きいものを選ぶ」やり方を、計算機科学では貪欲法といいます。日本のお金は 1・5・10・50… と並んでいるので、この方法でいつも最少枚数になります（どんなお金の組み合わせでも成り立つわけではありません）。',
+    hint: 'いちばん大きいお金から、取れるだけ取る',
+    gen() {
+      const v = Math.random() < .6 ? R(11, 999) : R(101, 999) * 10 - P([0, 2, 8]);
+      const g = []; let rest = v;
+      for (const d of DEN) { if (d > v) continue; if (!rest) break; const k = Math.floor(rest / d); g.push({ e: `${DNAME[d]}は何枚？（のこり ${F(rest)}円）`, a: k }); rest -= k * d; }
+      const n = piecesOf(v).length; g.push({ e: '全部で何枚？', a: n });
+      return { q: `おつり ${F(v)}円 を<br>いちばん少ない枚数で`, w: 1, a: n, g, steps: giveSteps(v), vis: { t: 'money', v } };
+    },
+    solo() { if (Math.random() < .5) { const v = Math.random() < .5 ? R(11, 999) : R(101, 999) * 10 - P([0, 2, 8]); return { w: 1, f: 'tray', u: '円', q: `おつり ${F(v)}円 を<br>いちばん少ない枚数で用意しよう`, a: v, steps: giveSteps(v) }; }
+      const p = price(31, 999), paid = [1000, 5000, 10000].find(b => b > p);
+      return { w: 1, f: 'tray', u: '円', q: `${ctx()} ${F(p)}円。<br>${DNAME[paid]}を受け取りました。<br>おつりを用意しよう`, a: paid - p, steps: [...countUp(p, paid), ...giveSteps(paid - p)] }; },
+    choice() { const v = R(510, 990); const big = DEN.find(d => d <= v);
+      return mkChoice(`おつり ${v}円 を用意します。<br>最初に考えることは？`, `${DNAME[big]}が何枚使えるか`, ['1円玉が何枚いるか', '10円玉から順に並べる'], ['大きいお金から順に、取れるだけ取る']); } },
+
+  { id: 'sixty', title: '時間は「ちょうど○時」で区切る', s: 'time', area: '数学・歴史（60進法：古代メソポタミア由来）',
+    idea: '時間は60で繰り上がる。9:45の40分後 → 10:00まで15分、のこり25分 → 10:25。',
+    why: 'ふつうの（10進法の）計算をそのまま使うと「9:85」のようなミスが起きます。「ちょうど○時」を目印にすると、60の繰り上がりを意識せずに済みます。60は2・3・4・5・6で割り切れるため、古代メソポタミアの時代から時間や角度に使われてきました。',
+    hint: 'まず「ちょうど○時」まで進める',
+    gen() {
+      if (Math.random() < .55) { let h, m, add; do { h = R(6, 20); m = R(7, 11) * 5; add = R(4, 11) * 5; } while (m + add <= 60);
+        const to = 60 - m, rest = add - to, g = [{ e: `${h}:${pad2(m)} → ${h + 1}:00：あと何分？`, a: to }, { e: `のこり（${add} − ${to}）`, a: rest }, { e: `${h + 1}:00 の ${rest}分後は？`, a: (h + 1) * 100 + rest, f: 'clock' }];
+        return { q: `${h}:${pad2(m)} の ${add}分後は<br>何時何分？`, w: 1, f: 'clock', a: (h + 1) * 100 + rest, g, steps: rowSteps(g), traps: [{ v: h * 100 + m + add, m: '分が60を超えています。60分で1時間に繰り上げます。' }] }; }
+      const h1 = R(7, 14), m1 = R(4, 11) * 5, dh = R(2, 4), m2 = R(1, m1 / 5 - 1) * 5, h2 = h1 + dh, tot = (h2 * 60 + m2) - (h1 * 60 + m1), ans = Math.floor(tot / 60) * 100 + tot % 60;
+      const g = [{ e: `${h1}:${pad2(m1)} → ${h1 + 1}:00：何分？`, a: 60 - m1 }, { e: `${h1 + 1}:00 → ${h2}:00：何時間？`, a: dh - 1 }, { e: `${h2}:00 → ${h2}:${pad2(m2)}：何分？`, a: m2 }, { e: `合計は何時間何分？`, a: ans, f: 'dur' }];
+      return { q: `${h1}:${pad2(m1)} から ${h2}:${pad2(m2)} まで<br>何時間何分？`, w: 1, f: 'dur', a: ans, g, steps: rowSteps(g), traps: [{ v: (h2 * 100 + m2) - (h1 * 100 + m1), m: '時刻をふつうの引き算（10進法）で計算しています。時間は60で繰り上がるので「ちょうど○時」で区切りましょう。' }] };
+    },
+    choice() { const h = R(6, 20), m = R(8, 11) * 5, add = R(5, 9) * 5;
+      return mkChoice(`${h}:${pad2(m)} の ${add}分後を計算します。<br>まず考えることは？`, `${h + 1}:00 まで あと何分か`, [`${m} + ${add} をそのまま分に書く`, `${add} を 100 で割る`], [`${h}:${pad2(m)} → ${h + 1}:00 は ${60 - m}分。のこりを ${h + 1}:00 に足す`]); } },
+
+  { id: 'estimate', title: '概算（だいたい）で見当をつける', s: 'change', area: '数感覚（ナンバーセンス）／ フェルミ推定',
+    idea: '細かい数をキリのいい数に丸めてから計算する。398円＋1,280円＋615円 → 400＋1,300＋600 ＝ 約2,300円。',
+    why: '先に「だいたいいくら」を出しておくと、正確な計算のまちがい（けたのずれ・0の数のまちがいなど）にすぐ気づけます。お会計の前に合計の見当をつける、手持ちで足りるか判断する、といった場面でも役立ちます。',
+    hint: '百円単位に四捨五入してから足す',
+    gen() { const items = Array.from({ length: 3 }, () => price(10, 199)), rs = items.map(round100);
+      const g = items.map(x => ({ e: `${F(x)} を百円単位に四捨五入すると？`, a: round100(x), u: '円' })); g.push({ e: '足すと約', a: sum(rs), u: '円' });
+      return { q: `${items.map(F).join('円・')}円。<br>百円単位で四捨五入して足すと<br>だいたい？`, w: 1, u: '円', a: sum(rs), g, steps: rowSteps(g) }; },
+    solo() { return Math.random() < .5 ? LES.estimate.gen() : LES.estimate.choice(); },
+    choice() { const items = Array.from({ length: 3 }, () => price(10, 199)), ex = sum(items), est = sum(items.map(round100));
+      return mkChoice(`${items.map(F).join('円＋')}円 の答えは？<br>（概算で見分けよう）`, `${F(ex)}円`, [`${F(ex + P([1000, -1000].filter(x => ex + x > 0)))}円`, `${F(ex * 10)}円`], [`概算：${items.map(x => F(round100(x))).join(' + ')} ＝ 約${F(est)}円`, `いちばん近いのは ${F(ex)}円`]); } },
+
+  { id: 'nines', title: '九去法で答えを確かめる', s: 'mul', area: '数論（9で割った余り・合同算術）',
+    idea: '各位の数字を足して1けたにする（9は0とみなす）。47 → 4＋7＝11 → 1＋1＝2。式の両側で、この数が一致するか確かめる。',
+    why: 'ある数を9で割った余りは、その数の「各位の数字の和」を9で割った余りと同じ、という性質を使った昔からの検算法です。一致しなければ必ずまちがい。ただし数字の入れかわり（85と58など）は見つけられません。',
+    hint: '各位を足して1けたに（9は0）',
+    gen() {
+      const op = P(['+', '×']), a = op === '+' ? R(120, 899) : R(12, 98), b = op === '+' ? R(120, 899) : R(12, 98), correct = op === '+' ? a + b : a * b;
+      const same = Math.random() < .5, claimed = same ? correct : correct + P([10, -10, 100, 1, 20]);
+      const ra = dr(a), rb = dr(b), rc = op === '+' ? dr(ra + rb) : dr(ra * rb);
+      const g = [{ e: `${a} → 各位を足して1けたに（9は0）`, a: ra }, { e: `${b} → 1けたに`, a: rb }, { e: `${ra} ${op} ${rb} → 1けたに`, a: rc }, { e: `答えの ${F(claimed)} → 1けたに`, a: dr(claimed) }, { e: '一致した？（した＝1・しない＝0）', a: same ? 1 : 0 }];
+      return { q: `検算：${a} ${op} ${b} = ${F(claimed)}<br>この答えは正しい？`, w: 1, a: same ? 1 : 0, g, steps: [drSteps(a), drSteps(b), `${ra} ${op} ${rb} → ${rc}`, drSteps(claimed), same ? `${rc} と ${dr(claimed)} が一致 → 正しそう` : `${rc} と ${dr(claimed)} が不一致 → まちがい`] };
+    },
+    solo() { return LES.nines.choice(); },
+    choice() { const p = LES.nines.gen(), same = p.a === 1;
+      return mkChoice(p.q.replace('この答えは正しい？', '九去法で調べると？'), same ? '正しそう（一致する）' : 'まちがい（一致しない）', [same ? 'まちがい（一致しない）' : '正しそう（一致する）'], p.steps); } },
+];
+const LES = Object.fromEntries(LESSONS.map(l => [l.id, l]));
+function makeLesson(id, kind) {
+  const L = LES[id], p = kind === 'choice' ? L.choice() : kind === 'solo' && L.solo ? L.solo() : L.gen();
+  return { s: L.s, l: id, lv: 0, f: 'num', u: '', w: 0, t: 20, ...p };
 }
 
 /* ============================================================
    保存データ
    ============================================================ */
 const KEY = 'anzan-gym-v1';
-function defaults() { return { skills: {}, weak: [], days: {}, tips: {}, settings: { len: 15, timer: true, sound: true, off: [], focus: 'cash' }, welcomed: false }; }
-let db = (() => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.skills) { const base = defaults(); return { ...base, ...d, settings: { ...base.settings, ...d.settings } }; } } catch (e) {} return defaults(); })();
+function defaults() { return { skills: {}, weak: [], days: {}, tips: {}, settings: { len: 15, timer: true, sound: true, off: [], focus: 'cash', slow: false, plan: '' }, lessons: {}, welcomed: false }; }
+let db = (() => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.skills) { const base = defaults(); return { ...base, ...d, lessons: d.lessons || {}, settings: { ...base.settings, ...d.settings } }; } } catch (e) {} return defaults(); })();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
 function sk(id) { return db.skills[id] || (db.skills[id] = { lv: 1, max: 1, st: 0, hist: [], n: 0, c: 0, last: 0 }); }
 function needUp(s) { return s.n < 15 ? 3 : 4; }
@@ -695,7 +1099,7 @@ function dueAt(box) { const d = new Date(); d.setHours(3, 0, 0, 0); return d.get
 function addWeak(p) {
   const old = db.weak.find(w => w.q === p.q);
   if (old) { old.box = 1; old.due = dueAt(1); return; }
-  db.weak.push({ s: p.s, lv: p.lv, f: p.f, u: p.u, w: p.w, q: p.q, a: p.a, steps: p.steps, t: p.t, box: 1, due: dueAt(1) });
+  db.weak.push({ s: p.s, l: p.l, lv: p.lv, f: p.f, u: p.u, w: p.w, q: p.q, a: p.a, steps: p.steps, t: p.t, vis: p.vis, traps: p.traps, alt: p.alt, choices: p.choices, box: 1, due: dueAt(1) });
   if (db.weak.length > 120) db.weak.splice(0, db.weak.length - 120);
 }
 function reviewWeak(p, ok) {
@@ -716,6 +1120,8 @@ function go(name) {
   if (name === 'tips') renderTips();
   if (name === 'stats') renderStats();
   if (name === 'settings') renderSettings();
+  if (name === 'lessons') renderLessons();
+  if (name === 'science') renderScience();
 }
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go);
@@ -739,6 +1145,11 @@ function renderHome() {
     $('heroText').innerHTML = `約5分・${len}問。${db.settings.focus === 'cash' ? '現金のお会計・おつりを中心に、' : ''}あなたのレベルに合わせて出題します。${due ? `<br><b>復習問題${due}問</b>も含まれます。` : ''}`;
     $('startDaily').textContent = 'はじめる';
   }
+  if (db.settings.plan) $('heroText').innerHTML += `<div class="plan">📌 ${db.settings.plan.replace(/[<>&]/g, '')}、暗算ジムを5分</div>`;
+  const cleared = LESSONS.filter(l => db.lessons[l.id]?.cleared).length, nx = LESSONS.find(l => !db.lessons[l.id]?.cleared);
+  $('lesText').innerHTML = nx ? `${cleared} / ${LESSONS.length} クリア。次は<b>「${nx.title}」</b><br><small>${nx.area}</small>` : `全${LESSONS.length}レッスン クリア！ 気になるテクニックはいつでも復習できます。`;
+  $('lesNext').textContent = nx ? `レッスン${LESSONS.indexOf(nx) + 1}をはじめる` : '講座の一覧を見る';
+  $('lesNext').onclick = () => nx ? startLesson(nx.id) : go('lessons');
   $('skillList').innerHTML = GROUPS.map(([g, label]) => `<div class="ghead">${label}</div>` + SKILLS.filter(s => s.g === g).map(s => {
     const k = sk(s.id), L = s.levels[k.lv - 1], max = s.levels.length;
     const pct = Math.round(((k.lv - 1) + Math.min(k.st / needUp(k), 1)) / max * 100);
@@ -758,7 +1169,9 @@ function enabledSkills() { const e = SKILLS.map(s => s.id).filter(id => !db.sett
 function startDaily() {
   const len = db.settings.len, now = Date.now();
   const reviews = dueList().slice(0, Math.floor(len / 3)).map(item => ({ type: 'review', p: { ...item } }));
-  const nGen = len - reviews.length;
+  const clearedL = LESSONS.filter(l => db.lessons[l.id]?.cleared).map(l => l.id);
+  const lrev = Array.from({ length: Math.min(2, clearedL.length) }, () => ({ type: 'lgen', l: P(clearedL), kind: 'solo', rev: true }));
+  const nGen = len - reviews.length - lrev.length;
   const nBlocks = Math.min(nGen <= 7 ? 2 : 3, enabledSkills().length);
   // しばらくやっていない分野・まだ伸びしろのある分野を優先（同点はランダム）
   const ranked = enabledSkills().map(id => { const k = sk(id); const days = k.last ? (now - k.last) / DAY : 4; return { id, score: Math.min(days, 5) + (k.master ? 0 : 1.5) + Math.random() * 2 }; })
@@ -777,6 +1190,7 @@ function startDaily() {
     queue.push(...reviews.splice(0, rvChunk));
   });
   queue.push(...reviews);
+  lrev.forEach(x => queue.splice(R(Math.min(4, queue.length), queue.length), 0, x)); // テクニックの復習を混ぜる（交互練習）
   begin('daily', queue);
 }
 function startFree(id) {
@@ -784,11 +1198,18 @@ function startFree(id) {
   for (let i = 0; i < 10; i++) queue.push({ type: 'gen', s: id });
   begin('free', queue, id);
 }
+function startLesson(id) {
+  const L = LES[id], q = [{ type: 'learn', k: 'intro', l: id }, { type: 'learn', k: 'worked', l: id }];
+  for (let i = 0; i < 3; i++) q.push({ type: 'guided', l: id, kind: 'gen' });
+  if (L.choice) q.push({ type: 'lgen', l: id, kind: 'choice' });
+  for (let i = 0; i < 5; i++) q.push({ type: 'lgen', l: id, kind: 'solo', final: true, hint: i < 2 });
+  begin('lesson', q, null); S.lesson = id;
+}
 function begin(mode, queue, skill) {
   S = { mode, skill, queue, idx: -1, results: [], changes: {}, startLv: Object.fromEntries(SKILLS.map(s => [s.id, sk(s.id).lv])), cur: null };
   next();
 }
-function totalQ() { return S.queue.filter(x => x.type !== 'tip').length; }
+function totalQ() { return S.queue.filter(x => x.type !== 'tip' && x.type !== 'learn').length; }
 function doneQ() { return S.results.length; }
 function setProg(elBar, elCount) { const t = totalQ(), d = doneQ(); $(elBar).style.width = (d / t * 100) + '%'; $(elCount).textContent = `${Math.min(d + 1, t)} / ${t}`; }
 
@@ -802,6 +1223,7 @@ function next() {
     db.tips[key] = (db.tips[key] || 0) + 1; save();
     return showTip(item.s);
   }
+  if (item.type === 'learn') return showLearn(item);
   showProblem(item);
 }
 
@@ -817,23 +1239,70 @@ function showTip(id) {
 }
 $('tipGo').onclick = () => next();
 
+/* ---- 講座：考え方・例題 ---- */
+function showLearn(item) {
+  const L = LES[item.l], no = LESSONS.indexOf(L) + 1, p = makeLesson(item.l, 'gen');
+  $('lnKicker').textContent = `レッスン${no}`;
+  $('lnTitle').textContent = L.title;
+  const qline = `<div class="q">${p.w ? p.q.replace(/<br>/g, ' ') : p.q + ' = ?'}</div>`;
+  if (item.k === 'intro') {
+    $('lnBody').innerHTML = `<div class="area">🎓 ${L.area}</div><div class="tip">${L.idea}</div>${p.vis ? `<div class="ex"><div class="muted small">図で見ると（例：${p.w ? p.q.replace(/<br>/g, ' ') : p.q}）</div>${renderVis(p.vis)}</div>` : ''}<div class="why"><b>なぜ効く？</b>${L.why}</div>`;
+    $('lnGo').textContent = '例題を見る';
+    $('lnGo').onclick = () => next();
+  } else {
+    let k = 1;
+    const draw = () => {
+      $('lnBody').innerHTML = `<div class="ex"><div class="muted small">例題</div>${qline}<ol class="steps">${p.steps.map((x, i) => `<li class="${i < k ? '' : 'hide'}">${x}</li>`).join('')}</ol>${k >= p.steps.length ? renderVis(p.vis) + `<div class="lvup">答え：${showAnswer(p, p.a)}</div>` : ''}</div>` + (k < p.steps.length ? '<div class="selfx">✋ 次の手順を、先に頭の中で考えてからタップ（自己説明）</div>' : '');
+      $('lnGo').textContent = k < p.steps.length ? '次の手順を見る' : '穴埋めで練習する';
+    };
+    draw();
+    $('lnGo').onclick = () => { if (k < p.steps.length) { k++; draw(); } else next(); };
+  }
+  setProg('lnProg', 'lnCount');
+  go('learn');
+}
+
 /* ---- 問題 ---- */
-let trayStack = [], input = '', locked = false, t0 = 0, timerH = 0, hintUsed = false, qid = 0;
+let trayStack = [], input = '', locked = false, t0 = 0, timerH = 0, hintUsed = false, qid = 0, gi = 0, gErr = 0, gVals = [];
+/* ---- 穴埋め（手順ごとに答える） ---- */
+function drawGuide() {
+  const p = S.cur;
+  $('guide').innerHTML = p.g.map((r, i) => {
+    if (i < gi) { const ok = gVals[i] === r.a; return `<div class="grow"><span>${r.e}</span><span>${ok ? '' : `<s>${gVals[i] == null ? '−' : rowShow(r, gVals[i])}</s>`}<b class="${ok ? 'ok' : 'ng'}">${rowShow(r, r.a)}</b></span></div>`; }
+    if (i === gi && !locked) return `<div class="grow on"><span>${r.e}</span><b>?</b></div>`;
+    return `<div class="grow fut"><span>ステップ${i + 1}</span></div>`;
+  }).join('');
+  const r = p.g[gi];
+  $('fmtHint').textContent = r && r.f === 'clock' ? '時刻を数字だけで入力（例：10時25分 → 1025）' : r && r.f === 'dur' ? '時間と分を続けて入力（例：2時間25分 → 225）' : '';
+}
+function checkRow() {
+  const p = S.cur, r = p.g[gi], v = Number(input), ok = v === r.a;
+  gVals[gi] = v; if (!ok) gErr++;
+  sound(ok); gi++; input = '';
+  if (gi >= p.g.length) { locked = true; drawGuide(); return submit(false, { ok: gErr === 0, val: gErr === 0 ? p.a : NaN }); }
+  drawGuide(); drawInput();
+}
 function showProblem(item) {
   let p;
   if (item.type === 'gen') { const k = sk(item.s); let tries = 0; do { p = makeProblem(item.s, k.lv); } while (S.cur && p.q === S.cur.q && tries++ < 5); }
+  else if (item.type === 'lgen' || item.type === 'guided') p = item.p || (item.p = makeLesson(item.l, item.kind));
   else p = item.p;
   S.cur = p; S.curItem = item; qid++;
-  input = ''; trayStack = []; locked = false; hintUsed = false;
-  $('pad').hidden = p.f === 'tray'; $('tray').hidden = p.f !== 'tray'; $('v-play').classList.toggle('traymode', p.f === 'tray');
-  const s = SK[p.s];
+  input = ''; trayStack = []; locked = false; hintUsed = false; gi = 0; gErr = 0; gVals = [];
+  const guided = item.type === 'guided', choice = p.f === 'choice';
+  $('pad').hidden = p.f === 'tray' || choice; $('tray').hidden = p.f !== 'tray'; $('v-play').classList.toggle('traymode', p.f === 'tray');
+  $('choices').hidden = !choice; $('ans').hidden = choice; $('guide').hidden = !guided; $('hintBtn').hidden = guided;
+  if (choice) $('choices').innerHTML = p.choices.map((c, i) => `<button data-c="${i}"><span>${i + 1}</span>${c}</button>`).join('');
+  const s = SK[p.s], Lt = p.l ? LES[p.l].title : '';
   const tag = $('qtag');
-  tag.className = 'tag' + (item.type !== 'gen' ? ' rv' : '');
-  tag.textContent = item.type === 'review' ? `復習・${s.name}` : item.type === 'retry' ? `もう一度・${s.name}` : `${s.name} Lv${p.lv}`;
+  tag.className = 'tag' + (p.l && item.type !== 'review' && item.type !== 'retry' ? ' ls' : item.type !== 'gen' ? ' rv' : '');
+  tag.textContent = item.type === 'review' ? `復習・${Lt || s.name}` : item.type === 'retry' ? `もう一度・${Lt || s.name}` : guided ? `📘 穴埋め：${Lt}` : item.rev ? `📘 テクニック復習：${Lt}` : p.l ? `📘 ${Lt}` : `${s.name} Lv${p.lv}`;
   $('qtext').className = 'qtext ' + (p.w ? 'w' : 'f');
   $('qtext').innerHTML = p.w ? p.q : `${p.q} = ?`;
   $('fmtHint').textContent = p.f === 'clock' ? '時刻を数字だけで入力（例：10時25分 → 1025）' : p.f === 'dur' ? '時間と分を続けて入力（例：2時間25分 → 225）' : '';
   $('hintbox').hidden = true;
+  if (item.hint && p.l) { $('hintbox').textContent = '💡 ' + LES[p.l].hint; $('hintbox').hidden = false; }
+  if (guided) drawGuide();
   $('inputArea').hidden = false;
   $('fb').classList.remove('on');
   $('ans').className = 'ans' + (p.f === 'tray' ? ' trayans' : '');
@@ -843,15 +1312,19 @@ function showProblem(item) {
   t0 = performance.now();
   clearInterval(timerH);
   $('timer').textContent = '';
-  if (db.settings.timer) timerH = setInterval(() => { $('timer').textContent = ((performance.now() - t0) / 1000).toFixed(0) + '秒'; }, 500);
+  if (db.settings.timer && !db.settings.slow) timerH = setInterval(() => { $('timer').textContent = ((performance.now() - t0) / 1000).toFixed(0) + '秒'; }, 500);
 }
 function drawTray() {
   const a = $('ans'); a.classList.add('trayans');
   a.innerHTML = trayStack.length ? moneyHtml(trayStack.slice().sort((x, y) => y - x), 'sm') + `<span class="tsum">${F(sum(trayStack))}<span class="u">円・${trayStack.length}枚</span></span>` : '<span class="tph">下のお金をタップして用意</span>';
 }
 function drawInput() {
-  const p = S.cur; let txt;
-  if (p.f === 'tray') return drawTray();
+  const p0 = S.cur; let txt;
+  if (p0.f === 'tray') return drawTray();
+  if (p0.f === 'choice') return;
+  const gr = S.curItem.type === 'guided' ? p0.g[Math.min(gi, p0.g.length - 1)] : null;
+  if (gr && locked) { $('ans').hidden = true; return; }
+  const p = gr ? { f: gr.f || 'num', u: gr.u || '' } : p0;
   if (!input) txt = `<span class="ph">${p.f === 'clock' ? '--:--' : p.f === 'dur' ? '-時間--分' : '?'}</span>`;
   else if (p.f === 'clock' || p.f === 'dur') {
     const v = input.padStart(3, ' '); const h = v.slice(0, -2).trim(), m = v.slice(-2).trim();
@@ -862,7 +1335,7 @@ function drawInput() {
 function press(k) {
   if (locked) { if (k === 'ok' && $('fb').classList.contains('on')) $('nextBtn').click(); return; }
   if (k === 'bs') input = input.slice(0, -1);
-  else if (k === 'ok') { if (input) submit(false); return; }
+  else if (k === 'ok') { if (input) (S.curItem.type === 'guided' ? checkRow() : submit(false)); return; }
   else if (input.length < 7) { if (input === '0') input = ''; input += k; }
   drawInput();
 }
@@ -871,9 +1344,19 @@ $('tgrid').addEventListener('click', e => { const b = e.target.closest('[data-d]
 $('tUndo').onclick = () => { if (!locked) { trayStack.pop(); drawTray(); } };
 $('tClear').onclick = () => { if (!locked) { trayStack = []; drawTray(); } };
 $('tOk').onclick = () => { if (!locked && trayStack.length) submit(false); };
+$('choices').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b && !locked) submit(false, { val: Number(b.dataset.c) }); });
 $('pad').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) press(b.dataset.k); });
 document.addEventListener('keydown', e => {
-  if (!$('v-play').classList.contains('on')) { if (e.key === 'Enter' && $('v-tip').classList.contains('on')) { e.preventDefault(); next(); } return; }
+  if (!$('v-play').classList.contains('on')) {
+    if (e.key === 'Enter' && $('v-tip').classList.contains('on')) { e.preventDefault(); next(); }
+    if (e.key === 'Enter' && $('v-learn').classList.contains('on')) { e.preventDefault(); $('lnGo').click(); }
+    return;
+  }
+  if (S && S.cur && S.cur.f === 'choice') {
+    if (e.key === 'Enter' && locked && $('fb').classList.contains('on')) { e.preventDefault(); $('nextBtn').click(); }
+    else if (/^[1-9]$/.test(e.key) && !locked && Number(e.key) <= S.cur.choices.length) submit(false, { val: Number(e.key) - 1 });
+    return;
+  }
   if (S && S.cur && S.cur.f === 'tray') {
     if (e.key === 'Enter') { e.preventDefault(); locked ? ($('fb').classList.contains('on') && $('nextBtn').click()) : $('tOk').click(); }
     else if (e.key === 'Backspace') $('tUndo').click();
@@ -885,29 +1368,30 @@ document.addEventListener('keydown', e => {
 });
 $('hintBtn').onclick = () => {
   if (locked) return;
-  const p = S.cur, L = SK[p.s].levels[p.lv - 1];
+  const p = S.cur, tip = p.l ? LES[p.l].idea : SK[p.s].levels[p.lv - 1].tip;
   hintUsed = true;
   const hb = $('hintbox');
-  hb.textContent = hb.hidden ? '💡 ' + L.tip : '💡 最初の一歩：' + p.steps[0];
+  hb.textContent = hb.hidden || !hb.textContent.startsWith('💡 最初') && hb.textContent !== '💡 ' + tip ? '💡 ' + tip : '💡 最初の一歩：' + p.steps[0];
   hb.hidden = false;
 };
 $('skipBtn').onclick = () => { if (!locked) submit(true); };
 
-function submit(skipped) {
+function submit(skipped, forced) {
   locked = true; clearInterval(timerH);
-  const p = S.cur, item = S.curItem, ms = performance.now() - t0;
-  const isTray = p.f === 'tray', val = isTray ? sum(trayStack) : Number(input);
-  const ok = !skipped && val === p.a;
+  const p = S.cur, item = S.curItem, ms = performance.now() - t0, guided = item.type === 'guided';
+  const isTray = p.f === 'tray', val = forced && 'val' in forced ? forced.val : isTray ? sum(trayStack) : Number(input);
+  const ok = forced && 'ok' in forced ? forced.ok : !skipped && val === p.a;
   const minN = isTray ? piecesOf(p.a).length : 0, notMin = isTray && ok && trayStack.length > minN;
-  const fast = ok && !notMin && !hintUsed && ms <= p.t * 1000;
-  S.results.push({ p, ok, ms, kind: item.type, given: skipped ? null : String(val) });
+  const fast = ok && !notMin && !hintUsed && (db.settings.slow || ms <= p.t * 1000);
+  if (guided && skipped) { while (gi < p.g.length) { gVals[gi] = null; gi++; } drawGuide(); }
+  S.results.push({ p, ok, ms, kind: item.type, final: !!item.final, given: skipped || guided ? null : String(val) });
   let change = 0, rv = null;
   if (item.type === 'gen') {
     change = adapt(p.s, ok, fast);
     if (change) S.changes[p.s] = sk(p.s).lv;
   }
   if (item.type === 'review') rv = reviewWeak(p, ok);
-  if (!ok) {
+  if (!ok && !guided) {
     if (item.type !== 'review') addWeak(p);
     const tries = (item.tries || 0) + 1;
     if (tries <= 2) S.queue.splice(Math.min(S.idx + 4, S.queue.length), 0, { type: 'retry', p, tries });
@@ -919,6 +1403,9 @@ function submit(skipped) {
 
   $('ans').className = 'ans ' + (ok ? 'ok' : 'ng') + (isTray ? ' trayans' : '');
   drawInput();
+  const diag = !ok && !skipped && !guided ? diagnose(p, val) : '';
+  const vis = renderVis(p.vis), stepsHtml = `<ol class="steps">${p.steps.map(x => `<li>${x}</li>`).join('')}</ol>`;
+  const altHtml = p.alt ? `<details class="st"><summary>別の考え方</summary><ol class="steps">${p.alt.map(x => `<li>${x}</li>`).join('')}</ol></details>` : '';
   $('inputArea').hidden = true;
   const sec = (ms / 1000).toFixed(1);
   let body = '';
@@ -928,20 +1415,21 @@ function submit(skipped) {
   if (rv === 'grad') body += `<div class="lvup">🎓 この問題は復習卒業です！</div>`;
   if (ok) {
     $('fbHead').className = 'fbhead ok';
-    $('fbHead').textContent = notMin ? `⭕ 金額は正解！ ${sec}秒` : `⭕ 正解！ ${sec}秒` + (fast ? '' : hintUsed ? '' : '　（次はもう少し速く）');
+    $('fbHead').textContent = guided ? '⭕ 全部の手順が正解！' : notMin ? `⭕ 金額は正解！ ${sec}秒` : `⭕ 正解！ ${sec}秒` + (fast || hintUsed || p.l ? '' : '　（次はもう少し速く）');
     if (notMin) body += `<div class="lvdn">${trayStack.length}枚で用意しました。${minN}枚で渡せます：${moneyHtml(piecesOf(p.a), 'sm')}</div>`;
-    body += `<details class="st"><summary>解き方を見る</summary><ol class="steps">${p.steps.map(x => `<li>${x}</li>`).join('')}</ol></details>`;
+    body += guided ? vis : `<details class="st"><summary>解き方を見る</summary>${vis}${stepsHtml}</details>${altHtml}`;
   } else {
     $('fbHead').className = 'fbhead ng';
-    $('fbHead').textContent = `答えは ${showAnswer(p, p.a)}`;
+    $('fbHead').textContent = guided ? (skipped ? `答えは ${showAnswer(p, p.a)}` : `△ ${gErr}か所 ちがっていました`) : `答えは ${showAnswer(p, p.a)}`;
     if (isTray && !skipped) body += `<div class="muted small">用意した金額：${F(val)}円</div>`;
     if (isTray) body += moneyHtml(piecesOf(p.a), 'sm');
-    body += `<div class="muted small">${skipped ? '大丈夫、解き方を見て覚えましょう。' : 'おしい！こう考えると解きやすいです。'}少しあとでもう一度出ます。</div><ol class="steps">${p.steps.map(x => `<li>${x}</li>`).join('')}</ol>`;
+    if (diag) body += `<div class="diag">🔍 まちがいの分析：${diag}</div>`;
+    body += `<div class="muted small" style="margin-top:6px">${guided ? '赤い所が、まちがえた手順です。正しい手順をもう一度たどってみましょう。' : (skipped ? '大丈夫、解き方を見て覚えましょう。' : 'こう考えると解きやすいです。') + '少しあとでもう一度出ます。'}</div>${vis}${guided ? '' : stepsHtml}${altHtml}<div class="mind">🌱 ${P(MIND)}</div>`;
   }
   $('fbBody').innerHTML = body;
   $('fb').classList.add('on');
   $('fb').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  if (ok && !notMin && !change && rv !== 'grad') { const my = qid; setTimeout(() => { if (S && qid === my && $('fb').classList.contains('on')) next(); }, 900); }
+  if (ok && !notMin && !change && rv !== 'grad' && !guided) { const my = qid; setTimeout(() => { if (S && qid === my && $('fb').classList.contains('on')) next(); }, 900); }
 }
 $('nextBtn').onclick = () => next();
 
@@ -979,14 +1467,25 @@ function finish() {
   $('resMsg').textContent = acc >= 90 ? 'すばらしい！この調子で続けましょう。' : acc >= 70 ? 'よくできました！まちがえた所は復習で身につきます。' : 'おつかれさまでした。まちがえるのは伸びる途中のしるしです。';
   const lv = Object.keys(S.changes).map(id => { const a = S.startLv[id], b = sk(id).lv; return a === b ? '' : `<div class="${b > a ? 'lvup' : 'lvdn'}">${SK[id].name}：Lv${a} → Lv${b}${b > a ? ' ⬆' : ''}</div>`; }).join('');
   $('rLv').innerHTML = lv;
-  const seen = new Set(), miss = r.filter(x => !x.ok && x.kind !== 'retry' && !seen.has(x.p.q) && seen.add(x.p.q));
+  const seen = new Set(), miss = r.filter(x => !x.ok && x.kind !== 'retry' && x.kind !== 'guided' && !seen.has(x.p.q) && seen.add(x.p.q));
   $('rMissCard').hidden = !miss.length;
-  $('rMiss').innerHTML = miss.map(x => `<div class="miss"><div class="q">${x.p.w ? x.p.q.replace(/<br>/g, ' ') : x.p.q + ' = ?'}</div><div>答え <span class="a">${showAnswer(x.p, x.p.a)}</span>${x.given ? `　<span class="y">あなたの答え ${showAnswer(x.p, Number(x.given))}</span>` : ''}</div><details class="st"><summary>解き方</summary><ol class="steps">${x.p.steps.map(s => `<li>${s}</li>`).join('')}</ol></details></div>`).join('');
+  $('rMiss').innerHTML = miss.map(x => `<div class="miss"><div class="q">${x.p.w ? x.p.q.replace(/<br>/g, ' ') : x.p.q + ' = ?'}</div><div>答え <span class="a">${showAnswer(x.p, x.p.a)}</span>${x.given ? `　<span class="y">あなたの答え ${showAnswer(x.p, Number(x.given))}</span>` : ''}</div><details class="st"><summary>解き方</summary>${renderVis(x.p.vis)}<ol class="steps">${x.p.steps.map(s => `<li>${s}</li>`).join('')}</ol></details></div>`).join('');
   $('resAgain').textContent = S.mode === 'free' ? `${SK[S.skill].name}をもう10問` : 'もう1セット';
+  S.again = null;
+  if (S.mode === 'lesson') {
+    const L = LES[S.lesson], fin = r.filter(x => x.final), fc = fin.filter(x => x.ok).length, pass = fc >= 4;
+    const st = db.lessons[L.id] || (db.lessons[L.id] = {});
+    st.best = Math.max(st.best || 0, fc); st.last = Date.now(); if (pass) st.cleared = true; save();
+    const nx = LESSONS[LESSONS.indexOf(L) + 1];
+    $('resMsg').innerHTML = pass ? `🎉 「${L.title}」クリア！（自力の5問中 ${fc}問 正解）` : `あと少し！自力の5問中 ${fc}問 正解でした。もう一度やると身につきます。`;
+    $('rLv').innerHTML = pass ? `<div class="lvup">このテクニックは「今日のトレーニング」で時々復習に出ます（間隔をあけた復習）。</div>` : `<div class="lvdn">ヒント：例題の「次の手順」を、見る前に自分で言ってみると効果的です。</div>`;
+    $('resAgain').textContent = pass && nx ? `次のレッスン：${nx.title}` : 'このレッスンをもう一度';
+    S.again = () => startLesson(pass && nx ? nx.id : L.id);
+  }
   go('result');
 }
 $('resHome').onclick = () => { S = null; go('home'); };
-$('resAgain').onclick = () => { const m = S.mode, s = S.skill; m === 'free' ? startFree(s) : startDaily(); };
+$('resAgain').onclick = () => { const m = S.mode, s = S.skill; if (S.again) return S.again(); m === 'free' ? startFree(s) : startDaily(); };
 
 /* ============================================================
    コツ集
@@ -1000,6 +1499,32 @@ $('tipsList').addEventListener('click', e => {
   b.textContent = '別の例';
   b.nextElementSibling.innerHTML = `<div class="ex"><div class="q">${ex.w ? ex.q.replace(/<br>/g, '') : ex.q + ' = ?'}　→ <span style="color:var(--ok)">${showAnswer(ex, ex.a)}</span></div><ol class="steps">${ex.steps.map(x => `<li>${x}</li>`).join('')}</ol></div>`;
 });
+
+/* ============================================================
+   講座一覧・学び方の根拠
+   ============================================================ */
+function renderLessons() {
+  $('lessonList').innerHTML = LESSONS.map((L, i) => { const st = db.lessons[L.id] || {};
+    return `<button class="lesson" data-lesson="${L.id}"><span class="no ${st.cleared ? 'clr' : ''}">${st.cleared ? '★' : i + 1}</span><span class="nm"><b>${L.title}</b><small>${L.area}</small></span><span class="lv">${st.cleared ? 'クリア' : st.best != null ? `最高${st.best}/5` : ''}</span></button>`; }).join('');
+}
+$('lessonList').addEventListener('click', e => { const b = e.target.closest('[data-lesson]'); if (b) startLesson(b.dataset.lesson); });
+const SCIENCE = [
+  ['間隔をあけた復習（分散学習）', '心理学', '一度にまとめて練習するより、日をあけてくり返すほうが長く記憶に残ることが、エビングハウス以来の多くの研究で示されています。', 'まちがえた問題を 1日後・3日後・7日後 に出題'],
+  ['思い出す練習（テスト効果）', '認知心理学', '読み返すより、問題を解いて「思い出す」ほうが記憶が強くなります（Roediger と Karpicke の研究などが有名）。', '説明を読むだけで終わらせず、すべて問題として解く'],
+  ['例題から自力へ（認知負荷理論・フェーディング）', '教育心理学', '慣れないうちは、いきなり解くより「解き方の例」を見るほうが効率的。慣れるにつれて手助けを減らしていくと、自力で解けるようになります（Sweller、Renkl ら）。', '講座は 例題 → 穴埋め → ヒントつき → 自力 の順'],
+  ['自己説明', '認知心理学', '次の手順を自分で予想・説明しながら例題を読むと、理解が深まることが知られています（Chi ら）。', '例題は「次の手順を考えてからタップ」で1行ずつ表示'],
+  ['具体 → 図 → 式（CPAアプローチ）と二重符号化', '数学教育・認知心理学', '数を「物（お金）→ 図（数直線・面積図）→ 式」の順で結びつけると理解しやすく、言葉と図を組み合わせると記憶に残りやすくなります（Bruner、Paivio）。', 'お金の絵・数直線・10のわく・面積図で解き方を表示'],
+  ['ワーキングメモリの節約', '認知心理学', '頭の中に同時に置いておける数は限られています。覚えておく数を減らす工夫が、暗算のミスを減らします。', '10のまとまり・大きい位から・キリのいい数で直す'],
+  ['誤答分析（つまずきの分析）', '教育心理学', 'まちがいには「繰り上がりを忘れる」「60分を100分と考える」などの決まった型があり、型を知ると同じミスが減ります。', 'まちがえると「まちがいの分析」を表示'],
+  ['交互練習（インターリーブ）', '認知心理学', '同じ種類だけを続けるより、種類を混ぜて練習すると「どの方法を使うか」を選ぶ力がつきます（Rohrer ら）。', '今日のトレーニングで複数の分野とテクニックの復習を混ぜる'],
+  ['ちょうどいい難しさ（望ましい困難）', '学習科学', 'かんたんすぎず難しすぎない、少し手ごたえのある練習が最も伸びるとされます（Bjork ら）。', '分野ごとにレベルを自動で上げ下げ'],
+  ['数学不安への配慮', '心理学', '計算への不安や焦りは、それ自体が頭の作業スペースを使ってしまい、実力より成績を下げることが知られています（Ashcraft ら）。', 'ゆっくりモード（速さを求めない・時間を表示しない）'],
+  ['習慣化（実行意図）', '社会心理学', '「〇〇したら△△する」と具体的に決めておくと、行動が続きやすくなります（Gollwitzer）。', '設定の「いつやるかを決める」'],
+  ['数学そのものの考え方', '数学・計算機科学・歴史', '分配法則・結合法則（代数）、補数（コンピューターの引き算）、貪欲法（計算機科学）、60進法（古代メソポタミア）、九去法（数論）、概算（ナンバーセンス）。', 'テクニック講座の13レッスン'],
+];
+function renderScience() {
+  $('sciList').innerHTML = SCIENCE.map(([t, a, d, u]) => `<div class="card sci"><div class="area">${a}</div><h2>${t}</h2><p>${d}</p><div class="use">→ このアプリでは：${u}</div></div>`).join('');
+}
 
 /* ============================================================
    記録
@@ -1024,11 +1549,17 @@ function renderSettings() {
   document.querySelectorAll('#focusSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === db.settings.focus));
   document.querySelectorAll('#lenSeg button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === db.settings.len));
   $('optTimer').checked = db.settings.timer;
+  $('optSlow').checked = db.settings.slow;
+  $('planInput').value = db.settings.plan || '';
+  $('planChips').innerHTML = ['朝のコーヒーを入れたら', '昼ごはんのあと', '休憩に入ったら', '寝る前の歯みがきのあと'].map(x => `<button data-plan="${x}">${x}</button>`).join('');
   $('optSound').checked = db.settings.sound;
   $('skillToggles').innerHTML = SKILLS.map(s => `<label class="opt"><span>${s.icon}　${s.name}</span><input type="checkbox" class="sw" data-tg="${s.id}" ${db.settings.off.includes(s.id) ? '' : 'checked'}></label>`).join('');
 }
 $('focusSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; db.settings.focus = b.dataset.v; save(); renderSettings(); });
 $('lenSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; db.settings.len = Number(b.dataset.v); save(); renderSettings(); });
+$('optSlow').onchange = e => { db.settings.slow = e.target.checked; save(); };
+$('planInput').oninput = e => { db.settings.plan = e.target.value.trim(); save(); };
+$('planChips').addEventListener('click', e => { const b = e.target.closest('[data-plan]'); if (!b) return; db.settings.plan = b.dataset.plan; $('planInput').value = b.dataset.plan; save(); toast('「' + b.dataset.plan + '、暗算ジム」に決めました'); });
 $('optTimer').onchange = e => { db.settings.timer = e.target.checked; save(); };
 $('optSound').onchange = e => { db.settings.sound = e.target.checked; save(); };
 $('skillToggles').addEventListener('change', e => {
