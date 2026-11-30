@@ -1,9 +1,9 @@
 {
- "updated": "2026-11-29",
+ "updated": "2026-11-30",
  "status": {
   "world": 21,
-  "kih": 16,
-  "bunka": "error: fetch failed",
+  "kih": 15,
+  "bunka": 37,
   "kcc": 41,
   "vissel": 4,
   "storks": 3,
@@ -12,81 +12,6 @@
   "ships": 18
  },
  "events": [
-  {
-   "date": "2026-11-29",
-   "start": "11:00",
-   "end": "13:30",
-   "venue": "神戸文化ホール 中ホール",
-   "cap": 900,
-   "title": "第5回 MERCI competition",
-   "open": "10:45",
-   "price": "1,000円・自由席",
-   "contact": "MERCI competition 050-1722-2988 ※内容は予告なく変更する場合がございます。 前の月へ 次の月へ カスタマーハラスメント対策方針 プライバシーポリシー リンク･著作権に…",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-11-29",
-   "start": "14:00",
-   "end": "16:30",
-   "venue": "神戸文化ホール 大ホール",
-   "cap": 2000,
-   "title": "フェニックスフィルハーモニックオーケストラ 第17回演奏会",
-   "open": "13:00",
-   "price": "1,000円・自由席",
-   "contact": "フェニックスフィルハーモニック オーケストラ phoenix.2009.pho@gmail.com 090-6837-6033",
-   "url": "https://phoenix-phil.sakura.ne.jp/",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-11-29",
-   "start": "16:30",
-   "end": "19:00",
-   "venue": "神戸国際会館こくさいホール",
-   "cap": 2000,
-   "title": "GORO NOGUCHI CONCERT TOUR 2026「 I sing songs !!～歌がある限り～」",
-   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2220",
-   "performer": "野口五郎",
-   "price": "全席指定 ¥8,800",
-   "contact": "キョードーインフォメーション 0570-200-888 （11:00～18:00/日祝休業） 神戸国際会館 078-231-8162",
-   "src": "kih"
-  },
-  {
-   "date": "2026-11-29",
-   "start": null,
-   "end": "17:00",
-   "venue": "神戸国際会議場",
-   "cap": 3000,
-   "title": "第40回日本耳鼻咽喉科頭頸部外科学会秋季大会",
-   "day": true,
-   "contact": "神戸大学大学院医学研究科 耳鼻咽喉科頭頸部外科学分野",
-   "url": "https://www.congre.co.jp/shukitaikai40/",
-   "src": "kcc"
-  },
-  {
-   "date": "2026-11-29",
-   "start": null,
-   "end": "17:00",
-   "venue": "神戸国際展示場",
-   "cap": 5000,
-   "title": "ワールドアトリエセール",
-   "day": true,
-   "contact": "株式会社ワールドストアパートナーズ",
-   "url": "https://store.world.co.jp/s/brand/ateliersale/kobe.html",
-   "src": "kcc"
-  },
-  {
-   "date": "2026-11-29",
-   "start": null,
-   "end": null,
-   "venue": "GLION ARENA KOBE",
-   "cap": 10000,
-   "title": "マカロックツアーvol.22 〜いま、きみがすき︕篇〜",
-   "url": "https://www.totteikobe.jp/event/article/25027",
-   "performer": "マカロニえんぴつ",
-   "contact": "清⽔⾳泉 06-6357-3666 (平⽇15:00〜18:00)/ info@shimizuonsen.com",
-   "official": "https://macaroniempitsu.com/news/19561.html",
-   "src": "glion"
-  },
   {
    "date": "2026-12-01",
    "start": "14:00",
