@@ -489,7 +489,7 @@ svg{display:block}
 .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .kpis.k3 .kpi{padding:8px 4px}
 .kpis.k3 .kpi .k{font-size:11px}
-.kpis.k3 .kpi.main{background:var(--surface-2);border:0}
+.kpis.k3 .kpi.main{background:var(--surface-2);border:1px solid var(--line-2)}
 .kpis.k3 .kpi.main .v{color:var(--text)}
 .kpi .dl{font-size:11px;font-weight:700;margin-top:2px;color:var(--faint);white-space:nowrap}
 .kpi .dl.up{color:var(--ok)}
@@ -525,7 +525,7 @@ svg{display:block}
 .pd-grid > span.mx{box-shadow:inset 0 0 0 2px var(--text)}
 .pd-best{font-size:12px;color:var(--muted);text-align:right}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
-.kpi{background:var(--surface-2);border-radius:var(--r-md);padding:var(--tile-pad);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}   /* 項目・金額を上下左右とも中央に */
+.kpi{background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);padding:var(--tile-pad);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}   /* 項目・金額を上下左右とも中央に */
 .kpi > *{max-width:100%}
 .kpi .k{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi .v{font-size:clamp(16px,4.8vw,22px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -4600,7 +4600,7 @@ ${trView === 'month' ? (months.length ? `      <div class="mbars">${months.map(m
 ` : '<div class="ana-empty">記録がまだ少ないです</div>') : `      <svg viewBox="0 0 ${trendW} ${trendH}" preserveAspectRatio="none" role="img" aria-label="営業日ごとの売上">
         <line x1="0" y1="${trendH}" x2="${trendW}" y2="${trendH}" stroke="var(--line-2)" stroke-width="1"/>
         ${D.map((d, i) => `<rect class="tb" x="${(bx(i) - bw / 2).toFixed(1)}" y="${by(d.sales).toFixed(1)}" width="${bw.toFixed(1)}" height="${(trendH - by(d.sales)).toFixed(1)}" rx="2"
-          fill="${d.sales >= avgDay ? 'var(--accent)' : '#6B7584'}" data-tip="${ymd(d.t)}（${WEEKDAYS[d.dow]}）：${yen(d.sales)}・${d.n}回・${d.ms ? kv(Math.round(d.sales / (d.ms / 3600e3))) + '/時' : ''}" aria-pressed="false"/>`).join('')}
+          fill="${d.sales >= avgDay ? 'var(--accent)' : '#6B7584'}" data-tip="${ymdShow(d.t)}（${WEEKDAYS[d.dow]}）：${yen(d.sales)}・${d.n}回・${d.ms ? kv(Math.round(d.sales / (d.ms / 3600e3))) + '/時' : ''}" aria-pressed="false"/>`).join('')}
         <line x1="0" y1="${by(avgDay).toFixed(1)}" x2="${trendW}" y2="${by(avgDay).toFixed(1)}" stroke="var(--text)" stroke-opacity=".5" stroke-dasharray="4 4" stroke-width="1"/>
         ${D.length >= 7 ? `<polyline fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${D.map((d, i) => `${bx(i).toFixed(1)},${by(mean(D.slice(Math.max(0, i - 6), i + 1).map(x => x.sales))).toFixed(1)}`).join(' ')}"/>` : ''}
       </svg>
@@ -4817,7 +4817,7 @@ $('#anaBody').addEventListener('click', e => {
 function renderData() {
   const sh = curShift();
   $('#shiftSec').hidden = !sh;
-  $('#shiftInfo').textContent = sh ? ymd(sh.start) + ' ' + hhmm(sh.start) + ' 出庫' : '';
+  $('#shiftInfo').textContent = sh ? ymdShow(sh.start) + ' ' + hhmm(sh.start) + ' 出庫' : '';
   const gv = dayUnit() ? dayGoalNow() : S.settings.monthGoal;
   $('#goalK').textContent = dayUnit() ? '1日の目標金額' : '月の目標金額';
   $('#monthGoalBtn').textContent = gv ? yen(gv) : '未設定';
@@ -5049,7 +5049,7 @@ function openEntry(rideId, shiftId) {
       syncEntryMap();
     });
   }
-  $('#entryTitle').textContent = r ? '乗車記録の修正' : past ? `乗車の追加（${ymd(past.start).slice(5)}）` : '乗車記録';
+  $('#entryTitle').textContent = r ? '乗車記録の修正' : past ? `乗車の追加（${ymdShow(past.start)}）` : '乗車記録';
   $('#eDelete').hidden = !r && !E.pend;
   $('#eDelete').textContent = E.pend ? '記録しない' : '削除';
   $('#eStart').value = E.start ? toHM(E.start) : '';
@@ -5267,7 +5267,7 @@ function entryTimes() {
 function renderEntryTimes() {
   const { start, end } = entryTimes();
   renderTripSum();
-  $('#eTime').textContent = ymd(end).slice(5);
+  $('#eTime').textContent = ymdShow(end);
   const d = $('#eDur');
   d.classList.toggle('warn', start != null && start > end);
   d.textContent = start == null ? '乗車時刻は未記録' : start > end ? '乗車が降車より後です' : Math.round((end - start) / 60000) + '分';
@@ -5391,7 +5391,7 @@ function saveEntry() {
     const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(uberShown != null ? { uberShown } : {}), ...(memo ? { memo } : {}) };
     S.rides.push(ride);
     const fixed = fixPauseForRide(ride);
-    toast(`${yen(total)} を${ymd(sh.start).slice(5)}の営業に追加しました` + (fixed ? `・${PL()}は${hhmm(fixed)}まで` : ''));
+    toast(`${yen(total)} を${ymdShow(sh.start)}の営業に追加しました` + (fixed ? `・${PL()}は${hhmm(fixed)}まで` : ''));
   } else {
     const sh = curShift() || startShift();
     if (sh.status === 'off') { logEvent(sh, 'vacant', 'off'); sh.status = 'vacant'; sh.statusSince = Date.now(); }
