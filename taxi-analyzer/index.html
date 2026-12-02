@@ -438,6 +438,7 @@ svg{display:block}
 .ana-tip{font-size:13px;color:var(--text);min-height:1.5em;margin-top:8px;line-height:1.5}   /* 数値の説明は省略せず折り返す */
 .ana-tip:empty{display:none}
 .ana-note{font-size:12px;color:var(--faint);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ana-note.ana-scope{white-space:normal;margin:-2px 2px 10px;line-height:1.5}
 .ana-empty{padding:28px 8px;text-align:center;color:var(--faint);font-size:14px;line-height:1.7}
 .ana-aim{background:linear-gradient(135deg,rgba(255,176,32,.22),rgba(255,176,32,.06));border:1px solid rgba(255,176,32,.45);border-radius:var(--r-md);padding:14px 16px;margin-bottom:8px}
 .ana-aim .k{font-size:12px;font-weight:800;color:var(--accent);letter-spacing:.08em}
@@ -1971,6 +1972,8 @@ const ownPayKey = name => isGoName(name) ? 'gopay' : 'app';   // GO のアプリ
 const appFeeFor = (cfg, pay) => (pay === appPayKey(cfg) ? cfg.fee : cfg.feeOther) || 0;
 const handleFeeFor = (cfg, pay) => (pay === appPayKey(cfg) ? cfg.handle : cfg.handleOther) || 0;   // 取扱手数料
 const feeInFor = () => true;   // 手数料はいつも売上に含める（売上外にしない）
+// 効率の計算に使う額：売上から高速代（売上に含めた分）を除く。売上・手取り・目標は高速代を含む売上のまま
+const earnOf = r => r.total - (r.toll && r.fare && r.fare.tollIn ? r.toll : 0);
 const tollOut = r => r.toll && !(r.fare && r.fare.tollIn) ? r.toll : 0;   // 売上外の高速代（以前の記録だけ。今は売上に含める）
 // Uberの現金決済（アプリ手配料 2026年9月28日〜・訂正版 9月29日）
 // Uber端末にメーター金額 G を入れると、手配料100円と割引を反映した表示額 U が出る（割引 = G + 100 − U）。お客さまからは U を受け取る
@@ -3081,9 +3084,9 @@ function openReport(id, keep) {
 function shiftStats(sh) {
   const rides = ridesOf(sh.id);
   const byPay = {}; const fare = { meter: 0, pickup: 0, appFee: 0, handleFee: 0, long: 0, handi: 0 };
-  let sales = 0;
+  let sales = 0, earn = 0;
   for (const r of rides) {
-    sales += r.total;
+    sales += r.total; earn += earnOf(r);
     byPay[r.pay] = (byPay[r.pay] || 0) + r.total;
     for (const k in fare) fare[k] += r.fare[k] || 0;
   }
@@ -3105,7 +3108,7 @@ function shiftStats(sh) {
     rides, count: rides.length, sales, byPay, fare, time, pauses, working, elapsed,
     toll: rides.reduce((a, r) => a + (r.toll || 0), 0), tollN: rides.filter(r => r.toll).length,   // 高速代（売上に含む）
     occRate: working > 60000 ? time.occupied / working : null,
-    hourly: working > 15 * 60000 ? sales / (working / 3600000) : null,
+    hourly: working > 15 * 60000 ? earn / (working / 3600000) : null,   // 1時間あたりは高速代を除く
     avg: rides.length ? sales / rides.length : null,
   };
 }
@@ -4093,7 +4096,7 @@ function regularRoutes(rides) {
     const x = g.get(k) || { from: a.n, to: b.n, h, rides: [] };
     x.rides.push(r); g.set(k, x);
   }
-  return [...g.values()].filter(x => x.rides.length >= 2).map(x => {
+  return [...g.values()].filter(x => x.rides.length >= 3).map(x => {   // 2回はたまたまのことがあるので3回以上
     const rs = x.rides.slice().sort((p, q) => q.ts - p.ts), dows = [...new Set(rs.map(r => new Date(r.start || r.ts).getDay()))].sort((p, q) => ((p + 6) % 7) - ((q + 6) % 7));
     const mins = rs.map(r => { const d = new Date(r.start || r.ts); return d.getHours() * 60 + d.getMinutes(); });
     return { ...x, rides: rs, n: rs.length, avg: rs.reduce((t, r) => t + r.total, 0) / rs.length, last: rs[0].start || rs[0].ts,
@@ -4164,17 +4167,23 @@ const HEAT_LV = [
 const heatLv = ratio => HEAT_LV.find(l => ratio >= l.min);
 const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
 const quant = (a, q) => { if (!a.length) return 0; const b = a.slice().sort((x, y) => x - y), i = (b.length - 1) * q, lo = Math.floor(i); return b[lo] + (b[Math.ceil(i)] - b[lo]) * (i - lo); };
+// 乗車時刻のない乗車：同じ営業で、前の乗車の降車より後・この降車より前に押した「実車」の時刻（なければ null）
+function occStart(r) {
+  const prevEnd = ridesOf(r.shiftId).filter(x => x.ts < r.ts).reduce((a, x) => Math.max(a, x.ts), 0);
+  const ev = eventsOf(r.shiftId).filter(e => e.status === 'occupied' && e.ts > prevEnd && e.ts < r.ts).sort((a, b) => b.ts - a.ts)[0];
+  return ev && r.ts - ev.ts < 4 * 3600e3 ? ev.ts : null;
+}
 function analyze(range, back = 0) {   // back：何日前までの期間か（前の期間との比較用）
   const now = Date.now() - back * 86400e3, from = range === 'all' ? -Infinity : now - +range * 86400e3;
   const shifts = S.shifts.filter(sh => sh.start >= from && sh.start < now).sort((a, b) => a.start - b.start);
   const ids = new Set(shifts.map(sh => sh.id)), byId = new Map(shifts.map(sh => [sh.id, sh]));
-  const rides = S.rides.filter(r => ids.has(r.shiftId));
+  const rides = S.rides.filter(r => ids.has(r.shiftId)).map(r => r.start ? r : (t => t ? { ...r, start: t, startEst: true } : r)(occStart(r)));   // 乗車時刻がなければ「実車」の時刻で補う
   // 営業日ごと（出庫日でまとめる）
   const days = new Map();
   for (const sh of shifts) {
     const k = dayKey(new Date(sh.start)), st = shiftStats(sh);
-    const d = days.get(k) || { k, t: sh.start, dow: new Date(sh.start).getDay(), sales: 0, n: 0, ms: 0, occ: 0, work: 0 };
-    d.sales += st.sales; d.n += st.count; d.ms += st.elapsed; d.occ += st.time.occupied; d.work += st.working;
+    const d = days.get(k) || { k, t: sh.start, dow: new Date(sh.start).getDay(), sales: 0, earn: 0, n: 0, ms: 0, occ: 0, work: 0 };
+    d.sales += st.sales; d.earn += st.rides.reduce((a, r) => a + earnOf(r), 0); d.n += st.count; d.ms += st.elapsed; d.occ += st.time.occupied; d.work += st.working;
     days.set(k, d);
   }
   const dayList = [...days.values()];
@@ -4199,7 +4208,7 @@ function analyze(range, back = 0) {   // back：何日前までの期間か（�
   }
   for (const r of rides) {
     const sh = byId.get(r.shiftId), dow = new Date(sh.start).getDay(), h = new Date(r.start || r.ts).getHours();
-    sales[dow][h] += r.total; cnt[dow][h]++; wsales[dow][h] += r.total * wOf.get(sh.id);
+    sales[dow][h] += earnOf(r); cnt[dow][h]++; wsales[dow][h] += earnOf(r) * wOf.get(sh.id);   // 時間帯の1時間あたりは高速代を除く
   }
   return { shifts, rides, dayList, duty, sales, cnt, wduty, wsales };
 }
@@ -4381,7 +4390,7 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
   const stand = A.rides.filter(r => r.kind === 'stand');
   let standLine = '';
   if (stand.length >= 5 && perHour > 0) {
-    const fare = mean(stand.map(r => r.total)), timed = stand.filter(r => effOf.has(r.id));
+    const fare = mean(stand.map(earnOf)), timed = stand.filter(r => effOf.has(r.id));
     const rideMin = timed.length ? mean(timed.map(r => effOf.get(r.id).ride)) : 15;
     const limit = Math.round(fare / perHour * 60 - rideMin);
     const waitAvg = timed.length >= 3 ? Math.round(mean(timed.map(r => effOf.get(r.id).wait))) : null;
@@ -4448,7 +4457,7 @@ function kindEff(rides, effOf, perHour, minN = 3) {
   for (const r of rides) {
     const e = effOf.get(r.id); if (!e) continue;
     const l = kindLabel(r.kind, r.app), x = m.get(l) || { l, n: 0, s: 0, min: 0 };
-    x.n++; x.s += r.total; x.min += e.wait + e.ride; m.set(l, x);
+    x.n++; x.s += earnOf(r); x.min += e.wait + e.ride; m.set(l, x);
   }
   return [...m.values()].filter(x => x.n >= minN).map(x => ({ ...x, eff: (x.s + perHour) / (x.min / 60 + 1) })).sort((a, b) => b.eff - a.eff);
 }
@@ -4494,8 +4503,8 @@ function renderAnalysis() {
     // 乗車時刻の無い乗車は、時刻のある乗車の平均の長さで数える（抜けた分だけ実車率が低く出ないように）
     const timed = A2.rides.filter(r => r.start), rideMs = sumOf(timed, r => Math.max(0, r.ts - r.start));
     const rideMsAll = timed.length ? rideMs + (A2.rides.length - timed.length) * rideMs / timed.length : 0;
-    const sales = sumOf(A2.rides, r => r.total), ms = sumOf(D2, d => d.ms), work = sumOf(D2, d => d.work), occ = timed.length >= A2.rides.length / 2 ? Math.min(rideMsAll, work) : sumOf(D2, d => d.occ);
-    return { perHour: ms ? sales / (ms / 3600e3) : 0, perDay: D2.length ? sales / D2.length : 0, occ: work ? occ / work : 0, perRide: A2.rides.length ? sales / A2.rides.length : 0 };
+    const sales = sumOf(A2.rides, r => r.total), earn = sumOf(A2.rides, earnOf), ms = sumOf(D2, d => d.ms), work = sumOf(D2, d => d.work), occ = timed.length >= A2.rides.length / 2 ? Math.min(rideMsAll, work) : sumOf(D2, d => d.occ);
+    return { perHour: ms ? earn / (ms / 3600e3) : 0, perDay: D2.length ? sales / D2.length : 0, occ: work ? occ / work : 0, perRide: A2.rides.length ? sales / A2.rides.length : 0 };
   };
   const K = kpi(A, D);
   const P = range === 'all' ? null : (() => { const B = analyze(range, +range); return B.dayList.length >= 2 && B.rides.length >= 3 ? kpi(B, B.dayList) : null; })();
@@ -4538,7 +4547,7 @@ function renderAnalysis() {
     const rs = c.ids.map(id => A.rides.find(r => r.id === id)).filter(Boolean), tr = rs.filter(r => effOf.has(r.id));
     const mins = sumOf(tr, r => effOf.get(r.id).wait + effOf.get(r.id).ride);
     return { ...c, avg: c.sales / c.n, wait: tr.length ? mean(tr.map(r => effOf.get(r.id).wait)) : null,
-      eff: tr.length >= 3 ? shrink(sumOf(tr, r => r.total), mins / 60, perHour, 1) : null, hiR: shrink(c.hi, c.n, hiP0, 5) };
+      eff: tr.length >= 3 ? shrink(sumOf(tr, earnOf), mins / 60, perHour, 1) : null, hiR: shrink(c.hi, c.n, hiP0, 5) };
   });
   const PS = { eff: { k: 'eff', label: '時間効率', note: '待ち時間込み・推定/時', v: c => c.eff, fmt: c => `${kv(Math.round(c.eff))}<small>/時</small>` },
                n: { k: 'n', label: '回数', note: '乗せた回数', v: c => c.n, fmt: c => `${c.n}<small>回</small>` },
@@ -4592,6 +4601,7 @@ function renderAnalysis() {
     </div>
 
     <div class="ana-sh">くわしく見る</div>
+    <div class="ana-note ana-scope">あなたの記録の中での比較です（行っていない場所・時間は評価できません）。1時間あたり・時間効率は高速代を除いた額</div>
     ${fold('heat', '曜日×時間帯（千円/時）', heatTake, `
       <div class="heat-wrap"><div class="heat" style="grid-template-columns:1.5em repeat(${heatCols.length},minmax(${heatCols.length > 8 ? 30 : 0}px,1fr))">
         <span></span>${heatCols.map(b => `<span class="c num">${b.head}</span>`).join('')}
@@ -4630,7 +4640,7 @@ ${plView === 'map' ? (mapPts.length ? `      <div class="seg map-f" id="mapTime"
         <span class="b"><span class="nm">${esc(x.from)}<i class="ar">→</i>${esc(x.to)}</span>
           <span class="sb num"><span>${x.t0 === x.t1 ? hm(x.t0) : hm(x.t0) + '〜' + hm(x.t1)}</span>・<span>${x.dows}</span>・<span>平均${kv(Math.round(x.avg))}</span>・<span>最近 ${md2(x.last)}</span></span></span>
         <span class="a num">${x.n}<small>回</small></span></li>`).join('')}</ol>
-      <div class="ana-note">乗車時刻の1時間ごと・同じ区間が2回以上</div>` : '<div class="ana-empty">同じ時間帯に同じ乗車地から同じ降車地へ向かった乗車は、まだありません</div>');
+      <div class="ana-note">乗車時刻の1時間ごと・同じ区間が3回以上</div>` : '<div class="ana-empty">同じ時間帯に同じ乗車地から同じ降車地へ向かった乗車は、まだありません</div>');
     })()}
     ${fold('trend', '売上の推移', trView === 'month' ? monthTake : `${kv(Math.round(K.perDay))}/日 ${delta('perDay')}`, `
       ${months.length < 2 ? '' : `<div class="seg view-sw">${[['day', '日ごと'], ['month', '月ごと']].map(([k, l]) => `<button data-tv="${k}" aria-pressed="${trView === k}">${l}</button>`).join('')}</div>`}
@@ -4640,7 +4650,7 @@ ${trView === 'month' ? (months.length ? `      <div class="mbars">${months.map(m
 ` : '<div class="ana-empty">記録がまだ少ないです</div>') : `      <svg viewBox="0 0 ${trendW} ${trendH}" preserveAspectRatio="none" role="img" aria-label="営業日ごとの売上">
         <line x1="0" y1="${trendH}" x2="${trendW}" y2="${trendH}" stroke="var(--line-2)" stroke-width="1"/>
         ${D.map((d, i) => `<rect class="tb" x="${(bx(i) - bw / 2).toFixed(1)}" y="${by(d.sales).toFixed(1)}" width="${bw.toFixed(1)}" height="${(trendH - by(d.sales)).toFixed(1)}" rx="2"
-          fill="${d.sales >= avgDay ? 'var(--accent)' : '#6B7584'}" data-tip="${ymdShow(d.t)}（${WEEKDAYS[d.dow]}）：${yen(d.sales)}・${d.n}回・${d.ms ? kv(Math.round(d.sales / (d.ms / 3600e3))) + '/時' : ''}" aria-pressed="false"/>`).join('')}
+          fill="${d.sales >= avgDay ? 'var(--accent)' : '#6B7584'}" data-tip="${ymdShow(d.t)}（${WEEKDAYS[d.dow]}）：${yen(d.sales)}・${d.n}回・${d.ms ? kv(Math.round(d.earn / (d.ms / 3600e3))) + '/時' : ''}" aria-pressed="false"/>`).join('')}
         <line x1="0" y1="${by(avgDay).toFixed(1)}" x2="${trendW}" y2="${by(avgDay).toFixed(1)}" stroke="var(--text)" stroke-opacity=".5" stroke-dasharray="4 4" stroke-width="1"/>
         ${D.length >= 7 ? `<polyline fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${D.map((d, i) => `${bx(i).toFixed(1)},${by(mean(D.slice(Math.max(0, i - 6), i + 1).map(x => x.sales))).toFixed(1)}`).join(' ')}"/>` : ''}
       </svg>
@@ -4663,7 +4673,7 @@ function adviceList() {
   if (D.length < 3 || A.rides.length < 10) return { need: true, D: D.length, n: A.rides.length, items: [] };
   const sumOf = (a, f) => a.reduce((x, y) => x + f(y), 0);
   const kv = n => n >= 100000 ? compactYen(n) : yen(Math.round(n / 100) * 100);   // 平均・見込みは100円単位（メーターと同じ刻み）
-  const sales = sumOf(A.rides, r => r.total), ms = sumOf(D, d => d.ms), perHour = ms ? sales / (ms / 3600e3) : 0;
+  const sales = sumOf(A.rides, r => r.total), ms = sumOf(D, d => d.ms), perHour = ms ? sumOf(A.rides, earnOf) / (ms / 3600e3) : 0;   // 1時間あたりは高速代を除く
   const perDay = sales / D.length, items = [];
   // 待ち時間・乗車時間（分析と同じ：前の降車からこの乗車まで。2時間を超える空きは休憩とみなす）
   const effOf = new Map();
@@ -4687,7 +4697,7 @@ function adviceList() {
   // 2) 乗り場で待ちすぎていないか（機会費用）
   const stand = A.rides.filter(r => r.kind === 'stand' && effOf.has(r.id));
   if (stand.length >= 5 && perHour > 0) {
-    const fare = mean(stand.map(r => r.total)), rideMin = mean(stand.map(r => effOf.get(r.id).ride)), waitAvg = mean(stand.map(r => effOf.get(r.id).wait));
+    const fare = mean(stand.map(earnOf)), rideMin = mean(stand.map(r => effOf.get(r.id).ride)), waitAvg = mean(stand.map(r => effOf.get(r.id).wait));
     const limit = Math.max(0, Math.round(fare / perHour * 60 - rideMin));
     if (waitAvg > limit + 3) {
       const perDayStand = stand.length / D.length;
