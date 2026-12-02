@@ -1064,6 +1064,9 @@ svg{display:block}
 .hol-setting{flex-wrap:wrap;row-gap:10px;padding:14px 0}
 .seg.hol{flex:1 1 100%;margin:0}
 .seg.hol button{flex:1;min-width:0;padding:0}
+.seg.dow-h button{height:auto;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:12px}
+.seg.dow-h button b{font-size:13px}
+.seg.dow-h button small{font-size:11px;font-weight:700;opacity:.8}
 .set-note{flex:1 1 100%;font-size:12px;color:var(--faint);line-height:1.55;word-break:auto-phrase}
 .set-note b{color:var(--text);font-weight:600}
 .set-note .nw{white-space:nowrap}
@@ -1352,8 +1355,12 @@ svg{display:block}
           <button class="btn sm num" id="usualBtn">自動</button>
         </div>
           <div class="setting">
-          <div class="k">1日の予定労働時間<small class="k-sub">ステップ目標に使う。未設定なら記録から推定</small></div>
+          <div class="k">1日の予定労働時間<small class="k-sub">全曜日に一括で設定。未設定なら記録から推定</small></div>
           <button class="btn sm num" id="dayHoursBtn">未設定</button>
+        </div>
+          <div class="setting hol-setting">
+          <div class="k">曜日別の予定労働時間<small class="k-sub">押して曜日ごとに設定（0で一括の時間に戻す）</small></div>
+          <div class="seg hol dow-h" id="dowHoursSeg"></div>
         </div>
           <div class="setting hol-setting">
           <div class="k">固定休日</div>
@@ -3242,6 +3249,9 @@ function estWork() {
 }
 const holidayList = () => S.settings.holidays || [];
 const dayHoursEff = () => S.settings.dayHours || estWork().hours;   // 0（未設定）なら自動推定
+// 曜日別の予定労働時間（設定した曜日だけ。未設定の曜日は1日の予定労働時間）
+const dowHours = dow => { const v = (S.settings.dowHours || {})[dow]; return v > 0 ? v : dayHoursEff(); };
+const dayHoursAt = d => dowHours(new Date(typeof d === 'string' ? d.replace(/-/g, '/') : d).getDay());
 // 日ごとの予定（カレンダーで入れる）：settings.dayPlans['y-m-d'] = { off:true } または { hours, start?, end? }。固定休より優先
 const dayPlan = d => (S.settings.dayPlans || {})[typeof d === 'string' ? d : dayKey(d)] || null;
 const fixedHoliday = d => holidayList().includes(d.getDay());
@@ -3310,13 +3320,15 @@ function calcNeed(t, g) {
 const stepLen = () => dayHoursEff() || 10;
 // その日の段の長さ（時間）：その日の予定の終了時刻 → いつもの入庫時刻（それより遅くまで段を作らない） → 出庫＋いつもの営業時間
 function stepLenAt(start) {
-  const L = stepLen(), p = dayPlan(dayKey(new Date(start)));
+  const L = dowHours(new Date(start).getDay()) || stepLen(), p = dayPlan(dayKey(new Date(start)));
   if (p && !p.off && p.end) {   // その日の予定（開始〜終了）があれば終了まで
     const [h, m] = p.end.split(':').map(Number), e = new Date(start); e.setHours(h, m, 0, 0);
     let t = e.getTime(); if (t <= start) t += 86400e3;
     if (t - start >= 3600e3) return (t - start) / 3600e3;
   }
   if (p && !p.off && p.hours) return p.hours;
+  const dh = (S.settings.dowHours || {})[new Date(start).getDay()];
+  if (dh > 0) return dh;   // 曜日別の予定労働時間を決めた曜日はその時間
   // いつもの営業時間の終わりまで（そこまで1時間を切っている遅い出庫は、出庫から1時間）
   const ue = usualEnd(start);
   return Math.max(1, (ue - start) / 3600e3);
@@ -3473,7 +3485,7 @@ function usualSpan(dow) {
     const en = r5(quant(use.map(sh => { const d0 = new Date(sh.start); d0.setHours(0, 0, 0, 0); return (sh.end - d0) / 60000; }), .5));
     if (en - st >= 120) return { s: st, e: en };
   }
-  return { s: 420, e: 420 + (dayHoursEff() || 10) * 60 };
+  return { s: 420, e: 420 + ((dow != null ? dowHours(dow) : dayHoursEff()) || 10) * 60 };
 }
 // いつもの出庫時刻（その日 day）
 function usualStart(day, dow) {
@@ -3635,7 +3647,7 @@ const monthWorkMs = (y, m) => S.shifts.filter(sh => { const d = new Date(sh.star
   .reduce((a, sh) => a + shiftStats(sh).elapsed, 0);
 const planMs = () => dayHoursEff() * 3600000;
 // その日の予定労働時間（日ごとの予定があればその時間、なければ1日の予定労働時間）
-const planMsOf = k => { const p = dayPlan(k); return (p && !p.off && p.hours != null ? p.hours : dayHoursEff()) * 3600000; };
+const planMsOf = k => { const p = dayPlan(k); return (p && !p.off && p.hours != null ? p.hours : dayHoursAt(k)) * 3600000; };   // 日ごとの予定 → 曜日別 → 1日の予定
 const planTotal = pdays => pdays.reduce((a, k) => a + planMsOf(k), 0);
 // 労働時間＝出庫〜入庫（待機・休憩を含む）
 // 推定手取り：締め期間の売上に応じた歩合（トップページ index.html の「推定手取り額」と同じ段階）
@@ -3673,14 +3685,14 @@ function calTilesHtml(c) {
 // 労働時間内訳：実績・予定・合計（＋上限との比較）
 function hoursPopHtml(c) {
   const cap = capMs(), days = c.pdays.length, plan = planTotal(c.pdays), est = c.used + plan;
-  const same = c.pdays.every(k => planMsOf(k) === planMs());   // どの日も同じ時間なら「○日 × ○h」
+  const same = c.pdays.every(k => planMsOf(k) === planMsOf(c.pdays[0]));   // どの日も同じ時間なら「○日 × ○h」
   const cls = cap && est > cap ? 'over' : cap && est >= cap * 0.9 ? 'warn' : '';
   const H = v => (Math.max(0, v) / 3600000).toFixed(1);
   // 合計を最初に、その内訳（実績・予定）、上限とのバー
   return `<div class="pop-card num">
       <div class="pop-row sum first ${cls}"><span class="k">合計</span><span class="v">${H(est)}<small>h${cap ? ' / ' + S.settings.hoursCap + 'h' : ''}</small></span></div>
       <div class="pop-row"><span class="k"><i style="--c:var(--ok)"></i>実績（確定）</span><span class="v">${H(c.used)}<small>h</small></span></div>
-      <div class="pop-row"><span class="k"><i style="--c:var(--accent)"></i>予定${days ? `（${days}日${same ? ` × ${dayHoursEff()}h` : ''}）` : ''}</span><span class="v">${H(plan)}<small>h</small></span></div>
+      <div class="pop-row"><span class="k"><i style="--c:var(--accent)"></i>予定${days ? `（${days}日${same ? ` × ${+(planMsOf(c.pdays[0]) / 3600000).toFixed(1)}h` : ''}）` : ''}</span><span class="v">${H(plan)}<small>h</small></span></div>
       ${cap ? capHtml(c.hy, c.hm, c.used, c.pdays) : ''}
     </div>`;
 }
@@ -3769,7 +3781,7 @@ const hmToMin = v => { const [h, m] = (v || '').split(':').map(Number); return h
 const spanH = (a, b) => { if (!a || !b) return null; let d = hmToMin(b) - hmToMin(a); if (d <= 0) d += 1440; return Math.round(d / 60 * 10) / 10; };   // 終了が開始より前なら翌日
 function openPlan(k) {
   const [y, m, d] = k.split('-').map(Number), dt = new Date(y, m - 1, d), p = dayPlan(k);
-  Object.assign(PLN, { k, kind: p ? (p.off ? 'off' : 'work') : fixedHoliday(dt) ? 'off' : 'work', mode: p && p.start ? 'time' : 'hours', hours: p && p.hours != null ? p.hours : dayHoursEff() });
+  Object.assign(PLN, { k, kind: p ? (p.off ? 'off' : 'work') : fixedHoliday(dt) ? 'off' : 'work', mode: p && p.start ? 'time' : 'hours', hours: p && p.hours != null ? p.hours : dayHoursAt(dt) });
   $('#planTitle').textContent = `${m}/${d}（${WEEKDAYS[dt.getDay()]}）の予定`;
   $('#planStart').value = p && p.start || ''; $('#planEnd').value = p && p.end || '';
   $('#planReset').hidden = !p;
@@ -3786,7 +3798,7 @@ function renderPlan() {
   const h = spanH($('#planStart').value, $('#planEnd').value);
   $('#planDur').innerHTML = PLN.mode === 'time' ? (h != null ? `予定労働時間<b>${h}時間</b>` : '開始と終了を入れてください') : '';
   const [y, m, d] = PLN.k.split('-').map(Number);
-  $('#planNote').textContent = dayPlan(PLN.k) ? '' : `既定：${fixedHoliday(new Date(y, m - 1, d)) ? '休（固定休）' : `出勤 ${dayHoursEff()}時間`}`;
+  $('#planNote').textContent = dayPlan(PLN.k) ? '' : `既定：${fixedHoliday(new Date(y, m - 1, d)) ? '休（固定休）' : `出勤 ${dowHours(new Date(y, m - 1, d).getDay())}時間`}`;
 }
 function savePlan() {
   let v;
@@ -4823,6 +4835,8 @@ function renderData() {
   $('#hoursCapBtn').textContent = S.settings.hoursCap ? S.settings.hoursCap + '時間' : '上限なし';
   const est = estWork(), hl = holidayList();
   { const u = usualSpan(); $('#usualBtn').textContent = (S.settings.usualStart ? '' : '自動 ') + `${minHM(u.s)}〜${minHM(u.e)}`; }
+  $('#dowHoursSeg').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => { const v = (S.settings.dowHours || {})[i] > 0;
+    return `<button data-dh="${i}" aria-pressed="${v}"><b>${WEEKDAYS[i]}</b><small class="num">${+dowHours(i).toFixed(1)}h</small></button>`; }).join('');
   $('#dayHoursBtn').textContent = S.settings.dayHours ? S.settings.dayHours + '時間' : est.hours ? `自動 ${est.hours}時間` : '自動';
   $('#holidaySeg').innerHTML = WEEKDAYS.split('').map((w, i) => `<button data-hol="${i}" aria-pressed="${hl.includes(i)}">${w}</button>`).join('');
   $('#pickupFeeBtn').textContent = yen(S.settings.pickupFee);
@@ -5866,7 +5880,17 @@ $('#usualBtn').addEventListener('click', () => {
   else { const a = +m[1] * 60 + +(m[2] || 0); let e = +m[3] * 60 + +(m[4] || 0); if (e <= a) e += 1440; S.settings.usualStart = a; S.settings.usualEnd = e; }
   save(); renderData(); renderAll();
 });
-$('#dayHoursBtn').addEventListener('click', () => openNumpad('1日の予定労働時間', S.settings.dayHours, v => {
+$('#dowHoursSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-dh]'); if (!b) return;
+  const i = +b.dataset.dh;
+  openNumpad(`${WEEKDAYS[i]}曜の予定労働時間`, (S.settings.dowHours || {})[i] || '', v => {
+    const m = { ...(S.settings.dowHours || {}) };
+    if (v > 0) m[i] = Math.min(v, 24); else delete m[i];
+    S.settings.dowHours = m; save(); renderData(); renderAll();
+  }, { unit: '時間', label: '0で一括の時間', digits: 2 });
+});
+$('#dayHoursBtn').addEventListener('click', () => openNumpad('1日の予定労働時間（全曜日）', S.settings.dayHours, v => {
+  if (S.settings.dowHours && Object.keys(S.settings.dowHours).length && confirm('曜日ごとに設定した時間も、この時間にそろえますか？')) S.settings.dowHours = {};
   S.settings.dayHours = Math.min(v, 24);
   save(); renderData();
 }, { unit: '時間', label: '0で自動', digits: 2 }));
