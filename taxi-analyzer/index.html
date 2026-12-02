@@ -431,7 +431,6 @@ svg{display:block}
 .fold-b .sub-h + .btn-grid,.fold-b .sub-h + .btn{margin-top:10px}
 .fold-b .sub-h:first-child{margin-top:12px}
 /* ===== 分析 ===== */
-.ana-range{margin:0 0 14px}
 .ana-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--card-pad);margin-bottom:12px}
 .ana-card h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.04em;display:flex;justify-content:space-between;gap:12px;margin-bottom:10px;white-space:nowrap}
 .ana-card h3 small{font-weight:500;letter-spacing:0;color:var(--faint);overflow:hidden;text-overflow:ellipsis}
@@ -1279,7 +1278,6 @@ svg{display:block}
     <!-- 需要 -->
     <section class="view pane" data-view="ana" hidden><div class="view-body">
       <header class="view-head"><h2>分析</h2><button class="mini" data-go="home" aria-label="ホームに戻る"><i></i><span class="mini-st"></span><span class="mini-sales num"></span></button></header>
-      <div class="seg ana-range" id="anaRange"><button data-v="30">直近30日</button><button data-v="90">直近90日</button><button data-v="all">全期間</button></div>
       <div id="anaBody"></div>
       <div class="ana-sh adv-sh">アドバイス</div>
       <div id="advBody"></div>
@@ -1988,7 +1986,7 @@ function haptic(ms = 12) { try { navigator.vibrate && navigator.vibrate(ms); } c
 function freshState() {
   return {
     v: 2,
-    settings: { sv: SETTINGS_VER, wake: true, addr: true, apps: DEFAULT_APPS, pays: DEFAULT_PAYS, tickets: DEFAULT_TICKETS, pickupFee: 300, longOn: true, longFrom: 9000, closingDay: 20, monthGoal: 0, hiFare: 0, hoursCap: 288, dayHours: 0, stationStand: true, autoPlace: true, holidays: [], histPause: false, histOrder: 'asc', anaBlock: 3, tab: 'home', anaRange: '90', anaPlace: 'eff', places: [] },
+    settings: { sv: SETTINGS_VER, wake: true, addr: true, apps: DEFAULT_APPS, pays: DEFAULT_PAYS, tickets: DEFAULT_TICKETS, pickupFee: 300, longOn: true, longFrom: 9000, closingDay: 20, monthGoal: 0, hiFare: 0, hoursCap: 288, dayHours: 0, stationStand: true, autoPlace: true, holidays: [], histPause: false, histOrder: 'asc', anaBlock: 3, tab: 'home', anaPlace: 'eff', places: [] },
     shifts: [],   // {id,start,end,goal,status,statusSince,trip}
     rides: [],    // {id,shiftId,ts,start,fare:{meter,pickup,appFee},total,noPickup,pay,kind,app,from,to}
     events: [],   // {id,shiftId,ts,status,prev}（位置は記録しない）
@@ -4396,8 +4394,7 @@ function placeDetail(c, rideOf) {
 
 function renderAnalysis() {
   queueMicrotask(renderAdvice);   // 描き終わったらアドバイスも（どの描き直しでも）
-  const range = S.settings.anaRange || '90';
-  $$('#anaRange [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === range));
+  const range = '90';   // 分析の期間は直近90日（前の90日と比べる）
   const A = analyze(range), body = $('#anaBody'), D = A.dayList;
   // 区切りの始まりを、乗車のある一番早い時間に合わせる（1日は5時始まりで数える。6時出庫の人に「5-8時」の枠を出さない）
   const s0 = Array.from({ length: 24 }, (_, i) => (5 + i) % 24).find(h => A.cnt.some(row => row[h] > 0)) ?? 5;
@@ -4680,7 +4677,6 @@ $('#anaBody').addEventListener('click', e => {
   save(); haptic(20); renderAll(); toast(`${dayUnit() ? '1日' : '月'}の目標を ${yen(v)} にしました`);
 });
 $('#anaBody').addEventListener('click', e => { const b = e.target.closest('[data-ps]'); if (!b) return; haptic(); S.settings.anaPlace = b.dataset.ps; saveSoon(); renderAnalysis(); });
-$('#anaRange').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; haptic(); S.settings.anaRange = b.dataset.v; saveSoon(); renderAnalysis(); });
 $('#anaBody').addEventListener('click', e => { const el = e.target.closest('[data-tip]'); if (el) { haptic(); anaTip(el, el.dataset.tip); } });
 $('#anaBody').addEventListener('click', e => {
   const li = e.target.closest('.prank li[data-pl]'); if (!li) return;
