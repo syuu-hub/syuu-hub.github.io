@@ -44,4 +44,9 @@
 {"date":"2026-11-29","venue":"神戸国際展示場","cap":5000,"title":"ワールドアトリエセール","src":"kcc"},
 {"date":"2026-12-01","start":"14:00","open":"13:15","venue":"神戸国際会館こくさいホール","cap":2000,"title":"吉幾三 コンサート2026","src":"kih"},
 {"date":"2026-12-01","start":"15:00","venue":"神戸ポートターミナル","cap":3000,"title":"客船 STAR NAVIGATOR（初入港）","src":"ships"},
-{"date":"2026-12-01","start":"19:00","venue":"ノエビアスタジアム神戸","cap":30000,"title":"ヴィッセル神戸 vs ニューカッスル・ジェッツ","src":"vissel"}]}
+{"date":"2026-12-01","start":"19:00","venue":"ノエビアスタジアム神戸","cap":30000,"title":"ヴィッセル神戸 vs ニューカッスル・ジェッツ","src":"vissel"},
+{"date":"2026-12-02","start":"09:00","venue":"中突堤旅客ターミナル","cap":2100,"title":"客船 飛鳥Ⅲ","src":"ships"},
+{"date":"2026-12-02","start":"18:00","open":"17:00","venue":"GLION ARENA KOBE","cap":10000,"title":"Mrs. GREEN APPLE Ringo Jam Tour “SHADOWS”","src":"glion"},
+{"date":"2026-12-03","start":"18:00","open":"17:00","venue":"GLION ARENA KOBE","cap":10000,"title":"Mrs. GREEN APPLE Ringo Jam Tour “SHADOWS”","src":"glion"},
+{"date":"2026-12-03","start":"18:30","open":"17:45","venue":"神戸国際会館こくさいホール","cap":2000,"title":"チャイコフスキーバレエ公演「くるみ割り人形」","src":"kih"},
+{"date":"2026-12-03","venue":"神戸国際展示場","cap":5000,"title":"第67回日本肺癌学会学術集会","src":"kcc"}]}
