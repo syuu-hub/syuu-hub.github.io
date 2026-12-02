@@ -4356,8 +4356,8 @@ ${goal ? `<div class="pbar"><i style="width:${Math.min(100, est / goal * 100).to
       <div class="plbl num"><span>必要 <b>${r100(goal)}</b></span><span>${est >= goal ? `＋${r100(est - goal)}` : `あと ${r100(goal - est)}`}</span></div>
       <div class="sub-h">ステップ目標<span>${cur ? 'いまの売上から' : `${hhmm(usualStart(nd, dow))} 出庫の場合`}</span></div>
       ${stepsHtml(cur ? stepPlan(cur) : stepPlan(null, 0, goal, usualStart(nd, dow)))}` : ''}
-      ${(() => {   // やることは大事な順に3つまで（稼げる時間 → 休む時間 → 乗り場の待ち → イベント）。曜日の時間割は「くわしく見る」の表で
-        const items = [...goGroups.map(goRow), restSlot ? `<li><span class="ic rest">▼</span><div><b>${restSlot.b.label}時</b> は休憩に</div></li>` : '', standLine, eventLines(nd, h => usual(h) || usual((h + 1) % 24))]
+      ${(() => {   // やることは3つまで（乗り場の待ち → イベント）。曜日の時間割は「くわしく見る」の表で
+        const items = [standLine, eventLines(nd, h => usual(h) || usual((h + 1) % 24))]   // 「〇時に走る」「〇時は休憩に」は出さない
           .join('').split('</li>').filter(x => x.trim()).slice(0, 3).map(x => x + '</li>');
         return items.length ? `<ul class="plist">${items.join('')}</ul>` : '';
       })()}
@@ -4658,21 +4658,7 @@ function adviceList() {
       why: `待ち時間込みの1時間あたり：${b.l} ${kv(Math.round(b.eff))}（${b.n}回）／ ${w.l} ${kv(Math.round(w.eff))}（${w.n}回）`,
       act: `${w.l}に使っている時間の一部を<b>${b.l}</b>に回す。時間帯ごとの向き不向きは分析の時間割で` });
   }
-  // 4) 時間帯：稼げない時間に長く走っている・稼げる時間を休んでいる
-  const blocks = makeBlocks(3).map(bk => {
-    const du = bk.hs.reduce((a, h) => a + A.duty.reduce((x, r) => x + r[h], 0), 0), sa = bk.hs.reduce((a, h) => a + A.sales.reduce((x, r) => x + r[h], 0), 0);
-    return { bk, du, rate: du >= 300 ? (sa + perHour * 2) / (du / 60 + 2) : null };
-  }).filter(x => x.rate != null);
-  const weak = blocks.filter(x => x.rate < perHour * 0.8).sort((a, b) => b.du - a.du)[0];
-  const strong = blocks.slice().sort((a, b) => b.rate - a.rate)[0];
-  if (weak) items.push({ cat: '時間帯', gain: (perHour - weak.rate) * Math.min(1, weak.du / 60 / D.length) * 0.5,
-    t: `${weak.bk.label}時は稼げていません`,
-    why: `${weak.bk.label}時の1時間あたりは ${kv(Math.round(weak.rate))}、全体の平均の ${(weak.rate / perHour).toFixed(1)}倍。この時間に合計 ${Math.round(weak.du / 60)}時間 走っています`,
-    act: `休憩はこの時間にまとめる。走るなら、分析の乗車地で<b>この時間に強い場所</b>へ` });
-  if (strong && strong.rate >= perHour * 1.2) items.push({ cat: '時間帯', gain: (strong.rate - perHour) * 0.3,
-    t: `${strong.bk.label}時が稼ぎどき`,
-    why: `${strong.bk.label}時の1時間あたりは ${kv(Math.round(strong.rate))}、平均の ${(strong.rate / perHour).toFixed(1)}倍`,
-    act: `この時間は<b>休憩を入れずに走る</b>。食事や休憩はこの前後の稼げない時間に` });
+  // 4) 時間帯（〇時は休憩・〇時に走る）は出さない
   // 5) ステップ目標：届かないことが多い時刻
   const miss = new Map();
   for (const sh of A.shifts.filter(x => x.end && x.goal > 0 && x.start >= Date.now() - 28 * 86400e3)) {
