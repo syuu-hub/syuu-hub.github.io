@@ -102,7 +102,7 @@ svg{display:block}
 .cockpit .hud-meta{margin-bottom:auto}
 @media (max-width:359px){ .hud-meta{gap:8px} .gps{font-size:0;gap:0} .end-btn{padding:0 12px} }   /* 狭い画面：GPSは点だけ */
 @media (max-width:359px){
-  .gps-btn:not(.map-pick){font-size:0;gap:0;width:40px;padding:0;justify-content:center}   /* 「現在地」は印だけ */
+  .gps-btn{font-size:0;gap:0;width:40px;padding:0;justify-content:center}   /* 「現在地」は印だけ */
   .e-foot .primary{font-size:16px;padding:0 8px;gap:4px}
   .e-foot .danger{padding:0 10px;font-size:15px}
   .seg.hol button{font-size:12px}
@@ -510,8 +510,6 @@ svg{display:block}
 .pl-sort{margin:0 0 6px}
 .pl-sort button{flex:1;height:34px;font-size:12px}
 .prank{list-style:none}
-.rlist li{cursor:default}
-.rlist .nm .ar{font-style:normal;color:var(--accent);margin:0 6px;font-weight:800}
 .prank li{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;column-gap:10px;align-items:start;padding:10px 0}   /* 名前が2行になっても順位・値は1行目にそろえる */
 .prank li + li{border-top:1px solid var(--line)}
 .prank .n{font-size:12px;font-weight:800;color:var(--muted);text-align:center;background:var(--surface-2);border-radius:6px;line-height:20px}
@@ -760,7 +758,7 @@ svg{display:block}
 /* 場所 */
 /* 乗車・降車：1行＝時刻＋場所＋現在地。履歴のカードと同じ○→●の経路で見せる */
 .trip{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:4px 10px}
-.stop{position:relative;display:grid;grid-template-columns:24px auto minmax(0,1fr) auto;column-gap:8px;row-gap:6px;align-items:center;padding:10px 0}
+.stop{position:relative;display:grid;grid-template-columns:24px auto minmax(0,1fr);column-gap:8px;row-gap:6px;align-items:center;padding:10px 0}
 .stop + .stop{border-top:1px solid var(--line)}
 .stop .sk{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;border:2px solid var(--muted);color:var(--muted);background:var(--surface);position:relative;z-index:1}
 .stop.to .sk{border-color:var(--accent);background:var(--accent);color:#1A1200}
@@ -774,10 +772,6 @@ svg{display:block}
 .stop .loc-body input:focus{outline:none;border-color:var(--accent)}
 .gps-btn{grid-column:3;justify-self:end;height:40px;padding:0 12px;border-radius:var(--r-sm);border:1px solid var(--line-2);display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--text)}
 .gps-btn svg{color:var(--accent)}
-.gps-btn.map-pick{grid-column:4;width:40px;padding:0;justify-content:center}
-.pin-map{height:320px;margin-top:0}
-.stop .e-map{grid-column:2 / -1;height:190px;margin-top:0}
-.pin-addr{min-height:1.5em;margin:10px 2px 0;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
 .gps-btn:active{background:var(--surface-3)}
 .stop .sug{grid-column:2 / -1;margin-top:0}
 .stop .loc-gps{margin-top:4px;white-space:normal;overflow-wrap:anywhere;line-height:1.4}   /* 住所は省略せず全部見せる */
@@ -797,11 +791,6 @@ svg{display:block}
 .pd-list .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;margin-left:6px;vertical-align:2px;background:var(--surface-2);color:var(--muted)}
 .pd-list .tag.ed{color:var(--accent)}
 .pd-list .empty{padding:14px 4px;color:var(--muted);font-size:14px}
-.mp-mode{margin:0}
-.mp-mode button{flex:1;min-width:0}
-.mp-map{height:240px;border-radius:var(--r-md);overflow:hidden;background:var(--surface-2);margin-top:8px;z-index:0}
-.mp-map .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
-.mp-pin i{display:block;width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--accent);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .link-btn{font-size:13px;font-weight:700;color:var(--accent);padding:6px 0;min-height:32px}
 .sug .hint{font-size:12px;color:var(--faint);padding:4px 2px}
 .e-foot{flex:none;display:flex;gap:10px;padding-top:12px}
@@ -861,27 +850,6 @@ svg{display:block}
 .rp-rides + .rr{border-top:1px solid var(--line)}
 .rp-sec{margin-bottom:18px}
 .find-btn{margin-left:auto}
-.view-sw{margin:0 0 10px;gap:0;padding:3px;border-radius:999px;background:var(--surface-2);flex-wrap:nowrap}   /* 表示の切り替え：1本のスイッチ（並べ替えのボタンと見分ける） */
-.view-sw button{flex:1;min-width:0;height:34px;border:0;color:var(--muted)}
-.view-sw button[aria-pressed="true"]{background:var(--surface-3);color:var(--text);border:0}
-.map-f{margin:0 0 6px}
-.map-f button{flex:1;min-width:0;padding:0 2px;font-size:12px}
-.map-f2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.map-hi{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);font-size:12px;font-weight:700;color:var(--muted)}
-.map-hi[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.map-leg{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
-.map-leg i{width:10px;height:10px;border-radius:50%;background:#5B9BFF;margin-left:6px}
-.map-leg i.hi{background:#FFB020;margin-left:0}
-.lf-map{height:300px;border-radius:var(--r-md);overflow:hidden;background:var(--surface-2);z-index:0}
-.lf-map .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
-.lf-map .leaflet-popup-content{font-size:13px;line-height:1.5;color:#111}
-.mbars{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;height:150px;align-items:end}
-.mb{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;padding:0;border-radius:6px}
-.mb i{display:block;width:70%;border-radius:4px 4px 0 0;background:#6B7584;min-height:2px}
-.mb.cur i{background:repeating-linear-gradient(135deg,var(--accent) 0 4px,rgba(255,176,32,.45) 4px 7px)}
-.mb[aria-pressed="true"] i{background:var(--accent)}
-.mb .v{font-size:10px;color:var(--muted);white-space:nowrap}
-.mb .l{font-size:11px;color:var(--muted);white-space:nowrap}
 .fd-f{display:grid;grid-template-columns:2.6em minmax(0,1fr);align-items:center;gap:8px;margin-top:10px}
 .fd-f .k{font-size:12px;color:var(--muted);font-weight:700}
 .fd-chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
@@ -944,7 +912,6 @@ svg{display:block}
 .rd-stop.to .sk{border-color:var(--accent);background:var(--accent);color:#1A1200}
 .rd-stop.from::after{content:'';position:absolute;left:11px;top:40px;bottom:-12px;border-left:2px dashed var(--line-2)}
 .rd-stop .tm{font-size:18px;font-weight:800}
-.rd-stop .map{text-decoration:none;display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);font-size:13px;font-weight:700;color:var(--accent)}
 .rd-stop .nm{grid-column:2 / -1;font-size:16px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
 .rd-stop .nm.none{color:var(--faint);font-weight:600;font-size:15px}
 .rd-stop .sm{grid-column:2 / -1;font-size:13px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}   /* 住所は省略せず折り返して全部 */
@@ -1422,10 +1389,6 @@ svg{display:block}
           <div class="k">駅で乗車したら「乗り場」<small class="k-sub">乗車種別を自動で「乗り場」に</small></div>
           <button class="switch" role="switch" aria-checked="true" data-setting="stationStand" aria-label="駅で乗車したら乗り場"></button>
         </div>
-          <div class="setting hol-setting">
-          <div class="k">乗降地の地図</div>
-          <div class="seg hol" id="fromMapSeg"><button data-fm="popup">ポップアップ</button><button data-fm="inline">常時表示</button><button data-fm="off">非表示</button></div>
-        </div>
           <div class="setting">
           <div class="k">場所データ<small class="k-sub" id="placeDbInfo"></small></div>
           <button class="btn sm" id="placeDbBtn">検索・編集</button>
@@ -1515,19 +1478,15 @@ svg{display:block}
             <span class="sk">乗</span>
             <input class="tm num" type="time" id="eStart" aria-label="乗車時刻">
             <button class="gps-btn" data-regps="from" aria-label="乗車地を現在地にする"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>現在地</button>
-            <button class="gps-btn map-pick" data-mappick="from" aria-label="地図で選ぶ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>
             <div class="loc-body"><input id="eFromAddr" data-addr="from" placeholder="乗車地・施設名" autocomplete="off" enterkeyhint="next"><div class="loc-gps num" id="eFromGps"></div></div>
             <div class="sug" id="eFromSug"></div>
-            <div class="mp-map e-map" id="eFromMap" hidden></div>
           </div>
           <div class="stop to">
             <span class="sk">降</span>
             <input class="tm num" type="time" id="eEnd" aria-label="降車時刻">
             <button class="gps-btn" data-regps="to" aria-label="降車地を現在地にする"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>現在地</button>
-            <button class="gps-btn map-pick" data-mappick="to" aria-label="地図で選ぶ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>
             <div class="loc-body"><input id="eToAddr" data-addr="to" placeholder="降車地・施設名" autocomplete="off" enterkeyhint="done"><div class="loc-gps num" id="eToGps"></div></div>
             <div class="sug" id="eToSug"></div>
-            <div class="mp-map e-map" id="eToMap" hidden></div>
           </div>
         </div>
       </section>
@@ -1840,10 +1799,6 @@ svg{display:block}
       <input class="text-in" id="mpName" placeholder="例：〇〇ビル" maxlength="40" autocomplete="off" enterkeyhint="next">
     </div>
     <div class="group">
-      <div class="seg mp-mode" id="mpMode"><button data-mm="addr">住所入力</button><button data-mm="map">地図で選ぶ</button></div>
-      <div class="mp-map" id="mpMap" hidden></div>
-    </div>
-    <div class="group">
       <div class="glabel"><span>住所</span><button class="link-btn" id="mpHere" type="button">現在地の住所を入れる</button></div>
       <input class="text-in" id="mpAddr" placeholder="例：神戸市中央区三宮町1丁目1-1" maxlength="80" autocomplete="off" enterkeyhint="next">
     </div>
@@ -1859,23 +1814,6 @@ svg{display:block}
     <footer class="e-foot">
       <button class="btn danger" id="mpDelete">削除</button>
       <button class="btn primary" id="mpOk">保存</button>
-    </footer>
-  </div>
-</div>
-
-<!-- ===== 地図で乗車地を選ぶ ===== -->
-<div class="sheet center" id="pinSheet" hidden role="dialog" aria-modal="true" aria-labelledby="pinTitle">
-  <div class="sheet-inner np-inner">
-    <header class="sheet-head">
-      <button class="close-btn" data-close>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>閉じる
-      </button>
-      <h2 id="pinTitle">乗車地</h2>
-    </header>
-    <div class="mp-map pin-map" id="pinMap"></div>
-    <div class="pin-addr" id="pinAddr"></div>
-    <footer class="e-foot">
-      <button class="btn primary" id="pinOk">決定</button>
     </footer>
   </div>
 </div>
@@ -2050,7 +1988,7 @@ function haptic(ms = 12) { try { navigator.vibrate && navigator.vibrate(ms); } c
 function freshState() {
   return {
     v: 2,
-    settings: { sv: SETTINGS_VER, wake: true, addr: true, apps: DEFAULT_APPS, pays: DEFAULT_PAYS, tickets: DEFAULT_TICKETS, pickupFee: 300, longOn: true, longFrom: 9000, closingDay: 20, monthGoal: 0, hiFare: 0, hoursCap: 288, dayHours: 0, stationStand: true, autoPlace: true, holidays: [], histPause: false, histOrder: 'asc', fromMap: 'popup', anaBlock: 3, tab: 'home', anaRange: '90', anaPlace: 'eff', places: [] },
+    settings: { sv: SETTINGS_VER, wake: true, addr: true, apps: DEFAULT_APPS, pays: DEFAULT_PAYS, tickets: DEFAULT_TICKETS, pickupFee: 300, longOn: true, longFrom: 9000, closingDay: 20, monthGoal: 0, hiFare: 0, hoursCap: 288, dayHours: 0, stationStand: true, autoPlace: true, holidays: [], histPause: false, histOrder: 'asc', anaBlock: 3, tab: 'home', anaRange: '90', anaPlace: 'eff', places: [] },
     shifts: [],   // {id,start,end,goal,status,statusSince,trip}
     rides: [],    // {id,shiftId,ts,start,fare:{meter,pickup,appFee},total,noPickup,pay,kind,app,from,to}
     events: [],   // {id,shiftId,ts,status,prev}（位置は記録しない）
@@ -2906,18 +2844,16 @@ function openRide(id, dir = 0) {
   // 料金：メーター金額 → 迎車・手数料・割引 → （高速代があれば割引適用後合計と高速代）→ お支払い金額（実際に受け取った額）
   const adj = f.pickup || f.appFee || f.handleFee || f.long || f.handi;
   const frow = (label, amt, cls = '') => `<div class="fr ${cls}"><span>${esc(label)}</span><b>${amt}</b></div>`;   // 料金の1行：項目は左、金額は右
-  // 乗車・降車：入力画面・履歴と同じ ○→● の経路で、時刻・場所・住所（省略しない）・地図
-  const PIN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+  // 乗車・降車：入力画面・履歴と同じ ○→● の経路で、時刻・場所・住所（省略しない）
   const stop = (cls, k, t, p) => {
     const has = p && (p.lat != null || p.addr || p.place);
     const nm = !has ? '場所の記録なし' : p.place ? p.place.name : shortAddr(p.addr) || '住所未取得';
     const sub = has ? [p.place && p.place.kind && `<em>${esc(p.place.kind)}</em>`, p.place && p.place.note && esc(p.place.note), !p.place && p.manual && '手入力'].filter(Boolean).join(' ・ ') : '';
     const addr = has && p.place && p.addr ? esc(shortAddr(p.addr)) : '';   // 施設の住所は別の行に
-    const mp = has && (ridePos(p) || (p.lat != null ? p : null));
     return `<div class="rd-stop ${cls}">
       <span class="sk">${k}</span>
       <span class="tm num">${t}</span>
-      ${mp ? `<a class="map" href="https://www.google.com/maps?q=${mp.lat},${mp.lng}" target="_blank" rel="noopener">${PIN}地図</a>` : '<span></span>'}
+      <span></span>
       <div class="nm ${has ? '' : 'none'}">${esc(nm)}</div>
       ${sub ? `<div class="sm">${sub}</div>` : ''}
       ${addr ? `<div class="sm ad">${addr}</div>` : ''}
@@ -4078,32 +4014,6 @@ const ridePos = f => f.place && f.place.lat != null ? f.place
   : f.lat != null ? f : null;
 // 同じ場所としてまとめる鍵：施設名、または手入力した住所（GPSの位置がずれていても1本のピンに）
 const placeKey = f => f.place ? 'p:' + normName(f.place.name) : f.manual && f.addr ? 'a:' + normName(f.addr) : null;
-// 定番ルートで使う場所の鍵と名前：施設は施設名、住所は丁目（または町名）まで、GPSだけの時は約200mのます目
-const routeArea = a => shortAddr(a).normalize('NFKC').replace(/^(.+?[市郡])(.+?区)?/, '$2').replace(/(\d+)丁目.*$/, '$1丁目').replace(/[\d\-−‐ー－番号地の]+$/, '');
-function routeEnd(f) {
-  if (!f) return null;
-  if (f.place) return { k: 'p:' + normName(f.place.name), n: f.place.name };
-  if (f.addr) { const a = routeArea(f.addr); if (a) return { k: 'a:' + normName(a), n: a + ' 付近' }; }
-  if (f.lat != null) return { k: `g:${(f.lat / .002).toFixed(0)},${(f.lng / .0025).toFixed(0)}`, n: `${f.lat.toFixed(3)}, ${f.lng.toFixed(3)} 付近` };
-  return null;
-}
-// 2回以上ある「同じ時間帯・同じ乗車地 → 同じ降車地」の乗車（回数の多い順）
-function regularRoutes(rides) {
-  const g = new Map();
-  for (const r of rides) {
-    const a = routeEnd(r.from), b = routeEnd(r.to);
-    if (!a || !b || a.k === b.k) continue;
-    const d = new Date(r.start || r.ts), h = d.getHours(), k = a.k + '>' + b.k + '@' + h;
-    const x = g.get(k) || { from: a.n, to: b.n, h, rides: [] };
-    x.rides.push(r); g.set(k, x);
-  }
-  return [...g.values()].filter(x => x.rides.length >= 3).map(x => {   // 2回はたまたまのことがあるので3回以上
-    const rs = x.rides.slice().sort((p, q) => q.ts - p.ts), dows = [...new Set(rs.map(r => new Date(r.start || r.ts).getDay()))].sort((p, q) => ((p + 6) % 7) - ((q + 6) % 7));
-    const mins = rs.map(r => { const d = new Date(r.start || r.ts); return d.getHours() * 60 + d.getMinutes(); });
-    return { ...x, rides: rs, n: rs.length, avg: rs.reduce((t, r) => t + r.total, 0) / rs.length, last: rs[0].start || rs[0].ts,
-      dows: dows.map(i => WEEKDAYS[i]).join(''), t0: Math.min(...mins), t1: Math.max(...mins) };
-  }).sort((p, q) => q.n - p.n || q.avg - p.avg);
-}
 function demandPlaces(src = S.rides, hiFrom = Infinity) {   // hiFrom：この金額以上を「高額乗車」として数える
   const list = [], byKey = new Map();
   const items = [];
@@ -4565,30 +4475,12 @@ function renderAnalysis() {
   const bw = Math.max(2, Math.min(10, (trendW - 12) / D.length - 2));
   const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
   const plan = nextPlan(A, D, { perHour, hiFrom, effOf, shrink });
-  // 乗車地マップの点（期間内・乗車地の位置がある乗車）
-  mapPts = A.rides.map(r => { const p = r.from && ridePos(r.from); if (!p) return null;
-    const d = new Date(r.start || r.ts);
-    return { lat: p.lat, lng: p.lng, h: d.getHours(), hi: r.total >= hiFrom,
-      tip: `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]}) ${hhmm(d)} ${yen(r.total)}<br>${esc(placeText(r.from))}` }; }).filter(Boolean);
-  // 月ごと（締め期間ごと）の売上：期間の選択に関係なく全記録の直近12か月
-  const mm = new Map();
-  for (const sh of S.shifts) {
-    const p = periodOf(sh.start), k = p.y * 12 + p.m, st = shiftStats(sh), x = mm.get(k) || { y: p.y, m: p.m, sales: 0, ms: 0, days: new Set() };
-    x.sales += st.sales; x.ms += st.elapsed; x.days.add(dayKey(new Date(sh.start))); mm.set(k, x);
-  }
-  const curP = periodOf(Date.now()), curK = curP.y * 12 + curP.m;
-  const months = [...mm.entries()].sort((a, b) => a[0] - b[0]).slice(-12).map(([k, x]) => ({ ...x, cur: k === curK, label: periodName(x), days: x.days.size,
-    perDay: x.days.size ? x.sales / x.days.size : 0, perHour: x.ms ? x.sales / (x.ms / 3600e3) : 0 }));
-  const mMax = Math.max(...months.map(m => m.sales), 1);
-  const mLast = months.at(-1), mPrev = months.at(-2);
-  const monthTake = mLast ? `${mLast.cur ? '今月' : periodName(mLast)} ${compactYen(mLast.sales)}` + (mPrev && mPrev.perDay ? `・1日あたり ${mLast.perDay >= mPrev.perDay ? '▲' : '▼'}${Math.abs(Math.round((mLast.perDay / mPrev.perDay - 1) * 100))}%` : '') : '';
 
   // 「くわしく見る」：見出しの下に要点を1行、その下にグラフ（常に表示）
   const fold = (id, title, take, inner, cls = '') => `<div class="ana-card ana-fold ${cls}" data-af="${id}">
       <div class="af-h"><span class="t">${title}</span><span class="tk">${take}</span></div><div class="af-b">${inner}</div></div>`;
   const heatTake = bestBlock ? `最も稼げる ${WEEKDAYS[bestBlock.d]}曜 ${bestBlock.b.label}時` : '';
   const plTake = plRows.length ? `${ps.label}1位 ${esc(placeName(plRows[0]))}` : '';
-  const plView = S.settings.anaPlView === 'map' ? 'map' : 'rank', trView = S.settings.anaTrView === 'month' && months.length >= 2 ? 'month' : 'day';   // 月ごとは2か月以上ある時だけ
 
   body.innerHTML = `
     ${plan}
@@ -4621,34 +4513,16 @@ function renderAnalysis() {
       <div class="ana-tip"></div>
 `)}
     ${fold('place', '乗車地', plTake, `
-      <div class="seg view-sw">${[['rank', 'ランキング'], ['map', '地図']].map(([k, l]) => `<button data-pv="${k}" aria-pressed="${plView === k}">${l}</button>`).join('')}</div>
-${plView === 'map' ? (mapPts.length ? `      <div class="seg map-f" id="mapTime">${MAP_TIMES.map((m, i) => `<button data-mt="${i}" aria-pressed="${MAPF.t === i}">${m.l}</button>`).join('')}</div>
-      <div class="map-f2"><button class="map-hi" data-mh aria-pressed="${MAPF.hi}">高額のみ</button><span class="map-leg"><i class="hi"></i>高額<i></i>その他</span></div>
-      <div class="lf-map" id="plMap"></div>
-` : '<div class="ana-empty">位置のある乗車がありません</div>') : `      <div class="seg pl-sort" id="plSort">${Object.values(PS).map(x => `<button data-ps="${x.k}" aria-pressed="${x === ps}">${x.label}</button>`).join('')}</div>
+      <div class="seg pl-sort" id="plSort">${Object.values(PS).map(x => `<button data-ps="${x.k}" aria-pressed="${x === ps}">${x.label}</button>`).join('')}</div>
       ${plRows.length ? `<ol class="prank">${plRows.map((c, i) => `<li class="${PL_OPEN.has(c.key) ? 'open' : ''}" data-pl="${esc(c.key)}" role="button" tabindex="0" aria-expanded="${PL_OPEN.has(c.key)}">
         <span class="n num">${i + 1}</span>
         <span class="b"><span class="nm">${esc(placeName(c))}</span><span class="bar"><i style="width:${(ps.v(c) / plMax * 100).toFixed(1)}%"></i></span>
           <span class="sb num">${[ps.k === 'hi' ? `高額${c.hi}/${c.n}回` : `${c.n}回`, `平均${kv(Math.round(c.avg))}`, c.wait != null ? `待ち${Math.round(c.wait)}分` : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('・')}</span></span>
         <span class="a num">${ps.fmt(c)}</span>${placeDetail(c, rideOf)}</li>`).join('')}</ol>`
         : `<div class="ana-empty">該当なし</div>`}
-`}`)}
-    ${(() => {   // 定番ルート：同じ時間帯に同じ乗車地から同じ降車地へ
-      const rt = regularRoutes(A.rides).slice(0, 8), hm = v => `${Math.floor(v / 60)}:${pad2(v % 60)}`, md2 = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-      return fold('route', '定番ルート', rt.length ? `${rt[0].h}時台 ${esc(rt[0].from)} → ${esc(rt[0].to)} ${rt[0].n}回` : '同じ時間帯・同じ区間の乗車はまだありません', rt.length ? `
-      <ol class="prank rlist">${rt.map((x, i) => `<li>
-        <span class="n num">${i + 1}</span>
-        <span class="b"><span class="nm">${esc(x.from)}<i class="ar">→</i>${esc(x.to)}</span>
-          <span class="sb num"><span>${x.t0 === x.t1 ? hm(x.t0) : hm(x.t0) + '〜' + hm(x.t1)}</span>・<span>${x.dows}</span>・<span>平均${kv(Math.round(x.avg))}</span>・<span>最近 ${md2(x.last)}</span></span></span>
-        <span class="a num">${x.n}<small>回</small></span></li>`).join('')}</ol>
-      <div class="ana-note">乗車時刻の1時間ごと・同じ区間が3回以上</div>` : '<div class="ana-empty">同じ時間帯に同じ乗車地から同じ降車地へ向かった乗車は、まだありません</div>');
-    })()}
-    ${fold('trend', '売上の推移', trView === 'month' ? monthTake : `${kv(Math.round(K.perDay))}/日 ${delta('perDay')}`, `
-      ${months.length < 2 ? '' : `<div class="seg view-sw">${[['day', '日ごと'], ['month', '月ごと']].map(([k, l]) => `<button data-tv="${k}" aria-pressed="${trView === k}">${l}</button>`).join('')}</div>`}
-${trView === 'month' ? (months.length ? `      <div class="mbars">${months.map(m => `<button class="mb ${m.cur ? 'cur' : ''}" aria-pressed="false" data-tip="${m.label}：売上 ${yen(m.sales)}・${m.days}日・1日あたり ${yen(Math.round(m.perDay))}・1時間あたり ${m.perHour ? yen(Math.round(m.perHour)) : '—'}${m.cur ? '（途中）' : ''}">
-        <span class="v num">${compactYen(m.sales)}</span><i style="height:${Math.max(2, m.sales / mMax * 100).toFixed(1)}%"></i><span class="l num">${m.m + 1}月</span></button>`).join('')}</div>
-      <div class="ana-tip"></div>
-` : '<div class="ana-empty">記録がまだ少ないです</div>') : `      <svg viewBox="0 0 ${trendW} ${trendH}" preserveAspectRatio="none" role="img" aria-label="営業日ごとの売上">
+`)}
+    ${fold('trend', '売上の推移', `${kv(Math.round(K.perDay))}/日 ${delta('perDay')}`, `
+      <svg viewBox="0 0 ${trendW} ${trendH}" preserveAspectRatio="none" role="img" aria-label="営業日ごとの売上">
         <line x1="0" y1="${trendH}" x2="${trendW}" y2="${trendH}" stroke="var(--line-2)" stroke-width="1"/>
         ${D.map((d, i) => `<rect class="tb" x="${(bx(i) - bw / 2).toFixed(1)}" y="${by(d.sales).toFixed(1)}" width="${bw.toFixed(1)}" height="${(trendH - by(d.sales)).toFixed(1)}" rx="2"
           fill="${d.sales >= avgDay ? 'var(--accent)' : '#6B7584'}" data-tip="${ymdShow(d.t)}（${WEEKDAYS[d.dow]}）：${yen(d.sales)}・${d.n}回・${d.ms ? kv(Math.round(d.earn / (d.ms / 3600e3))) + '/時' : ''}" aria-pressed="false"/>`).join('')}
@@ -4658,9 +4532,8 @@ ${trView === 'month' ? (months.length ? `      <div class="mbars">${months.map(m
       <div class="taxis num"><span>${md(D[0].t)}</span><span>${md(D[Math.floor((D.length - 1) / 2)].t)}</span><span>${md(D[D.length - 1].t)}</span></div>
       <div class="legend"><span><i class="dash"></i>1日あたり</span><span><i style="background:var(--accent)"></i>それより多い日</span><span><i style="background:#6B7584"></i>少ない日</span>${D.length >= 7 ? '<span><i style="background:var(--text)"></i>直近7日の平均</span>' : ''}</div>
       <div class="ana-tip"></div>
-`}`, 'trend')}
+`, 'trend')}
     `;
-  if (plView === 'map' && mapPts.length) drawMap();
   // 時間割がスクロールする時は「走る」時間が見える位置へ
   const pw = body.querySelector('.pstrip-wrap'), top = pw && pw.querySelector('.top');
   if (top && pw.scrollWidth > pw.clientWidth) pw.scrollLeft += top.getBoundingClientRect().left - pw.getBoundingClientRect().left - (pw.clientWidth - top.offsetWidth) / 2;
@@ -4797,48 +4670,6 @@ function renderAdvice() {
   body.innerHTML = cards;
 }
 
-// ── 乗車地マップ（Leaflet・OpenStreetMap）。ライブラリはアプリと同じ場所に置き、開いた時だけ読み込む
-const MAP_TIMES = [{ l: '全時間', f: () => true }, { l: '5-11時', f: h => h >= 5 && h < 11 }, { l: '11-17時', f: h => h >= 11 && h < 17 }, { l: '17-23時', f: h => h >= 17 && h < 23 }, { l: '23-5時', f: h => h >= 23 || h < 5 }];
-const MAPF = { t: 0, hi: false };
-let mapPts = [], MAP = null, MAP_LAYER = null, LF = null;
-function loadLeaflet() {
-  if (window.L) return Promise.resolve();
-  return LF || (LF = new Promise((ok, ng) => {
-    const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'vendor/leaflet/leaflet.css'; document.head.appendChild(c);
-    const s = document.createElement('script'); s.src = 'vendor/leaflet/leaflet.js'; s.onload = ok; s.onerror = () => { LF = null; ng(); }; document.head.appendChild(s);
-  }));
-}
-async function drawMap() {
-  const el = $('#plMap'); if (!el) return;
-  try { await loadLeaflet(); } catch (e) { el.innerHTML = '<div class="ana-empty">地図を読み込めません</div>'; return; }
-  if (!el.isConnected) return;
-  if (MAP) { MAP.remove(); MAP = null; }
-  // 指1本の操作は画面のスクロールに使う（地図は＋−と2本指で拡大縮小）
-  MAP = L.map(el, { dragging: !L.Browser.mobile, tap: false, attributionControl: true });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(MAP);
-  drawMapPts(true);
-}
-function drawMapPts(fit) {
-  if (!MAP) return;
-  if (MAP_LAYER) MAP_LAYER.remove();
-  const tf = MAP_TIMES[MAPF.t].f, pts = mapPts.filter(p => tf(p.h) && (!MAPF.hi || p.hi));
-  MAP_LAYER = L.featureGroup(pts.map(p => L.circleMarker([p.lat, p.lng], { radius: p.hi ? 7 : 5, weight: 1, color: p.hi ? '#FFB020' : '#5B9BFF', fillColor: p.hi ? '#FFB020' : '#5B9BFF', fillOpacity: .55 }).bindPopup(p.tip))).addTo(MAP);
-  if (fit || pts.length) pts.length ? MAP.fitBounds(MAP_LAYER.getBounds().pad(0.15), { maxZoom: 15 }) : MAP.setView([34.69, 135.19], 12);
-}
-// カードの表示切り替え（乗車地：ランキング／地図、売上の推移：日ごと／月ごと）
-$('#anaBody').addEventListener('click', e => {
-  const b = e.target.closest('[data-pv],[data-tv]'); if (!b) return;
-  haptic();
-  if (b.dataset.pv) S.settings.anaPlView = b.dataset.pv; else S.settings.anaTrView = b.dataset.tv;
-  saveSoon(); renderAnalysis();
-});
-$('#anaBody').addEventListener('click', e => {
-  const b = e.target.closest('[data-mt],[data-mh]'); if (!b) return;
-  haptic();
-  if (b.dataset.mt != null) { MAPF.t = +b.dataset.mt; $$('#mapTime [data-mt]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.mt === MAPF.t)); }
-  else { MAPF.hi = !MAPF.hi; b.setAttribute('aria-pressed', MAPF.hi); }
-  drawMapPts();
-});
 // 目標の見直し：提案どおりに月の目標を変える
 $('#anaBody').addEventListener('click', e => {
   const b = e.target.closest('[data-goalset]'); if (!b) return;
@@ -5098,7 +4929,6 @@ function openEntry(rideId, shiftId) {
       if (!E.noFrom && E.from.lat == null) setLL(E.from, p);
       if (!pend || Date.now() - pend.end < 60000) setLL(E.to, p);
       renderEntryLoc();
-      syncEntryMap();
     });
   }
   $('#entryTitle').textContent = r ? '乗車記録の修正' : past ? `乗車の追加（${ymdShow(past.start)}）` : '乗車記録';
@@ -5112,7 +4942,6 @@ function openEntry(rideId, shiftId) {
   renderEntry(); renderEntryLoc();
   $('#toast').classList.remove('show');   // 直前のステータスの「取り消し」は入力中に出さない
   openSheet($('#entry'));
-  syncEntryMap();
 }
 
 function entryTotal() { return +E.amount || 0; }   // メーターの「合計」（運賃＋迎車・手数料＋高速代−割引。お客さまが払う金額）
@@ -5863,9 +5692,7 @@ document.addEventListener('visibilitychange', applyWakeLock);
 
 function applySettings() {
   $$('#histOrderSeg [data-ho]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ho === (S.settings.histOrder || 'asc')));
-  $$('#fromMapSeg [data-fm]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fm === fromMapMode()));
   $$('#anaBlockSeg [data-ab]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.ab === blockH()));
-  $$('[data-mappick]').forEach(b => { b.hidden = fromMapMode() !== 'popup'; });
   applyWakeLock();
 }
 
@@ -5950,10 +5777,6 @@ $('#anaBlockSeg').addEventListener('click', e => {
   const b = e.target.closest('[data-ab]'); if (!b) return;
   haptic(); S.settings.anaBlock = +b.dataset.ab; save(); applySettings();
 });
-$('#fromMapSeg').addEventListener('click', e => {
-  const b = e.target.closest('[data-fm]'); if (!b) return;
-  haptic(); S.settings.fromMap = b.dataset.fm; save(); applySettings();
-});
 $('#histOrderSeg').addEventListener('click', e => {
   const b = e.target.closest('[data-ho]'); if (!b) return;
   haptic(); S.settings.histOrder = b.dataset.ho; save(); applySettings(); renderAll(); renderData();
@@ -6032,155 +5855,17 @@ function openPlaceEditor(key, w, name) {
   $('#mpDelete').hidden = !p || !!p.hidden;
   $('#mpReset').hidden = !p || !(p.edited || p.hidden);
   $('#mpReset').textContent = p && p.hidden ? '削除を取り消す' : '元に戻す';
-  // 位置：地図で選んだことがある場所は地図から始める
+  // 位置：以前に地図で選んだ位置は、住所を変えなければそのまま残す
   MP.pos = p && p.lat != null ? { lat: p.lat, lng: p.lng } : null;
-  MP.mode = MP.pos ? 'map' : 'addr';
+  MP.addr0 = p ? p.addr || '' : '';
   $('#placeSheet .sheet-inner').scrollTop = 0;
   openSheet($('#placeSheet'));
-  renderMpMode();
   if (!p && !$('#mpName').value) setTimeout(() => $('#mpName').focus(), 250);
 }
 function afterPlaceChange() {
   closeSheet($('#placeSheet'));
   renderPlaceViews();
 }
-// 場所の登録：住所入力か地図で選ぶか。地図は住所の位置（無ければ現在地）にピンを置き、動かすと住所欄も書き換える（住所欄はどちらでも編集できる）
-function renderMpMode() {
-  $$('#mpMode [data-mm]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mm === MP.mode));
-  $('#mpMap').hidden = MP.mode !== 'map';
-  if (MP.mode === 'map') showMpMap();
-}
-async function mpFillAddr() {
-  const a = MP.pos ? await reverseGeocode(MP.pos) : undefined;
-  if (a) $('#mpAddr').value = a;
-}
-// ピンを置ける地図（ピンのドラッグ・地図のタップで移動 → onMove）
-const KOBE = { lat: 34.6913, lng: 135.1955 };   // 位置が取れない時は三宮
-function pinMap(el, pos, onMove, opt = {}) {
-  const map = L.map(el, { attributionControl: true, ...opt }).setView([pos.lat, pos.lng], 17);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
-  const pin = L.marker([pos.lat, pos.lng], { draggable: true, icon: L.divIcon({ className: 'mp-pin', html: '<i></i>', iconSize: [28, 36], iconAnchor: [14, 34] }) }).addTo(map);
-  const moved = ll => { pin.setLatLng(ll); haptic(); onMove({ lat: ll.lat, lng: ll.lng }); };
-  pin.on('dragend', () => moved(pin.getLatLng()));
-  map.on('click', e => moved(e.latlng));
-  const set = p => { pin.setLatLng([p.lat, p.lng]); map.setView([p.lat, p.lng], 17); };
-  return { map, pin, set, fit: () => setTimeout(() => map.invalidateSize(), 260) };   // シートが開き終わってから大きさを合わせる
-}
-const herePos = async () => { const p = await getPos(5000); return p ? { lat: p.lat, lng: p.lng } : null; };
-// 住所欄の住所の位置（見つからなければ null）
-async function addrPos(a) {
-  a = withPref(String(a || '').trim().replace(/\s+/g, ''));
-  const v = a ? await geocodeAddr(a) : null;
-  return v || null;
-}
-let MPM = null;
-async function showMpMap() {
-  const el = $('#mpMap');
-  try { await loadLeaflet(); } catch (e) { el.innerHTML = '<div class="ana-empty">地図を読み込めません</div>'; return; }
-  let auto = false;
-  if (!MP.pos) {
-    // 住所が入っていればその位置、無ければ現在地
-    const a = await addrPos($('#mpAddr').value);
-    if (a) MP.pos = a;
-    else { const p = await herePos(); MP.pos = p || KOBE; auto = !!p; }
-  }
-  if (!MPM) MPM = pinMap(el, MP.pos, p => { MP.pos = p; mpFillAddr(); });
-  else MPM.set(MP.pos);
-  MPM.fit();
-  if (auto && !$('#mpAddr').value.trim()) mpFillAddr();
-}
-// 地図表示中に住所を書き換えたら、その住所へピンを動かす
-$('#mpAddr').addEventListener('change', async () => {
-  if (MP.mode !== 'map' || !MPM) return;
-  const a = await addrPos($('#mpAddr').value);
-  if (a) { MP.pos = a; MPM.set(a); }
-});
-// 乗車地・降車地の今の位置：入力中の住所（選んだ施設）→ 記録の位置 → 施設の位置 → 住所の位置。分からなければ null
-async function entryPos(w) {
-  const o = E[w], pk = E.pick[w], typed = addrInput(w).value.trim();
-  if (E.dirty[w] && typed) return pk && pk.lat != null ? { lat: pk.lat, lng: pk.lng } : await addrPos(typed);
-  return o.lat != null ? { lat: o.lat, lng: o.lng } : o.place && o.place.lat != null ? { lat: o.place.lat, lng: o.place.lng }
-    : o.alat != null ? { lat: o.alat, lng: o.alng } : o.addr ? await addrPos(o.addr) : null;
-}
-// 乗車地・降車地を地図で選ぶ（ピンは入力された住所の位置から。無ければ現在地）
-const PIN = { w: 'from', pos: null, addr: undefined, seq: 0 };
-let PINM = null;
-async function pinFillAddr() {
-  const s = ++PIN.seq, pos = PIN.pos;
-  PIN.addr = undefined;
-  $('#pinAddr').textContent = '住所を取得中…';
-  const a = await reverseGeocode(pos);
-  if (s !== PIN.seq) return;
-  PIN.addr = a;
-  $('#pinAddr').textContent = a ? shortAddr(a) || a : '住所を取得できません';
-}
-async function openPinPicker(w) {
-  if (!E) return;
-  PIN.w = w;
-  const el = $('#pinMap');
-  $('#pinTitle').textContent = w === 'from' ? '乗車地' : '降車地';
-  $('#pinAddr').textContent = '';
-  openSheet($('#pinSheet'));
-  try { await loadLeaflet(); } catch (e) { el.innerHTML = '<div class="ana-empty">地図を読み込めません</div>'; return; }
-  PIN.pos = (await entryPos(w)) || (await herePos()) || KOBE;
-  if (!E || PIN.w !== w) return;
-  if (!PINM) PINM = pinMap(el, PIN.pos, p => { PIN.pos = p; pinFillAddr(); });
-  else PINM.set(PIN.pos);
-  PINM.fit();
-  pinFillAddr();
-}
-$$('[data-mappick]').forEach(b => b.addEventListener('click', () => { haptic(); openPinPicker(b.dataset.mappick); }));
-// 地図で選んだ位置を乗車地・降車地にする（住所が分かっていれば一緒に）
-function applyPin(w, p, addr) {
-  const o = E[w];
-  setLL(o, p);
-  delete o.manual; delete o.place; delete o.alat; delete o.alng;
-  o.pin = true;
-  if (addr) o.addr = addr;
-  E.dirty[w] = false; E.pick[w] = null; $(sugId(w)).innerHTML = '';
-  renderEntryLoc();
-  return o;
-}
-$('#pinOk').addEventListener('click', () => {
-  if (!E || !PIN.pos) return;
-  applyPin(PIN.w, PIN.pos, PIN.addr);
-  haptic();
-  closeSheet($('#pinSheet'));
-  syncEntryMap(PIN.w);
-});
-// 地図を常時表示：住所を入れるとピンが動き、ピンを動かすとその位置になる
-function fromMapMode() { return ['popup', 'inline', 'off'].includes(S.settings.fromMap) ? S.settings.fromMap : 'popup'; }
-const EM = { from: null, to: null }, emSeq = { from: 0, to: 0 };
-const mapEl = w => $(w === 'from' ? '#eFromMap' : '#eToMap');
-function setPinInline(w, p) {
-  if (!E) return;
-  const o = applyPin(w, p);
-  reverseGeocode(p).then(a => { if (a && E && E[w] === o && o.lat === p.lat && o.lng === p.lng) { o.addr = a; renderEntryLoc(); } });
-}
-// byAddr：住所欄の住所（または選んだ施設）の位置へ動かす。それ以外は記録の位置、無ければ現在地
-async function syncEntryMap(w, byAddr) {
-  if (!w) { syncEntryMap('from'); syncEntryMap('to'); return; }
-  const el = mapEl(w);
-  el.hidden = fromMapMode() !== 'inline';
-  if (el.hidden || !E) return;
-  const s = ++emSeq[w];
-  try { await loadLeaflet(); } catch (e) { el.innerHTML = '<div class="ana-empty">地図を読み込めません</div>'; return; }
-  const pk = E.pick[w];
-  const pos0 = byAddr ? (pk && pk.lat != null ? { lat: pk.lat, lng: pk.lng } : await addrPos(addrInput(w).value)) : await entryPos(w);
-  let pos = pos0;
-  if (!pos && byAddr) return;   // 住所が見つからない時はピンを動かさない
-  if (!pos) pos = (await herePos()) || KOBE;
-  if (s !== emSeq[w] || !E) return;
-  // 指1本の操作は画面のスクロールに使う（ピンのドラッグ・タップ・2本指の拡大縮小はできる）
-  if (!EM[w]) EM[w] = pinMap(el, pos, p => setPinInline(w, p), { dragging: !L.Browser.mobile, tap: false });
-  else EM[w].set(pos);
-  EM[w].fit();
-}
-['from', 'to'].forEach(w => addrInput(w).addEventListener('change', () => { if (E && E.dirty[w]) syncEntryMap(w, true); }));
-$('#mpMode').addEventListener('click', e => {
-  const b = e.target.closest('[data-mm]'); if (!b) return;
-  haptic(); MP.mode = b.dataset.mm; renderMpMode();
-});
 // 保存・削除は端末内（設定の places）。内蔵の施設は書き換え・候補から外すを記録し、元に戻せる
 function savePlace() {
   const name = $('#mpName').value.trim().replace(/\s+/g, ' ');
@@ -6189,7 +5874,7 @@ function savePlace() {
   const addr = withPref($('#mpAddr').value.trim().replace(/\s+/g, ''));
   const alias = [...new Set($('#mpAlias').value.split(/[、,，\/／\n]+/).map(s => s.trim()).filter(s => s && s !== name))];
   const note = $('#mpNote').value.trim();
-  const ll = MP.mode === 'map' && MP.pos ? { lat: +MP.pos.lat.toFixed(6), lng: +MP.pos.lng.toFixed(6) } : null;   // 地図で選んだ時だけ位置を持つ
+  const ll = MP.pos && addr === MP.addr0 ? { lat: +MP.pos.lat.toFixed(6), lng: +MP.pos.lng.toFixed(6) } : null;   // 以前に地図で選んだ位置（住所を変えた時は消す）
   const cfg = { name, addr, alias, ...(note ? { note } : {}), ...(ll || {}) };
   const p = MP.key ? placeDb(true).find(x => x.key === MP.key) : null, isNew = !p, w = MP.w;
   let key = MP.key;
@@ -6244,7 +5929,6 @@ $('#mpOk').addEventListener('click', savePlace);
 $('#mpDelete').addEventListener('click', deletePlace);
 $('#mpReset').addEventListener('click', resetPlace);
 $('#placeSheet [data-close]').addEventListener('click', () => closeSheet($('#placeSheet')));
-$('#pinSheet [data-close]').addEventListener('click', () => closeSheet($('#pinSheet')));
 $('#mpHere').addEventListener('click', async () => {
   haptic();
   const b = $('#mpHere'); b.textContent = '取得中…';
@@ -6408,7 +6092,7 @@ $('#rdNext').addEventListener('click', () => stepRide(1));
   body.addEventListener('touchend', e => {
     if (sx == null) return;
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && !e.target.closest('.leaflet-container')) stepRide(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) stepRide(dx < 0 ? 1 : -1);
   }, { passive: true });
 }
 $('#rdEdit').addEventListener('click', () => { haptic(); closeSheet($('#rideSheet')); if (RD) openEntry(RD); });
@@ -6504,7 +6188,6 @@ $$('[data-regps]').forEach(b => b.addEventListener('click', async () => {
   if (p) { setLL(E[which], p); delete E[which].manual; delete E[which].place; delete E[which].pin; E.dirty[which] = false; E.pick[which] = null; $(sugId(which)).innerHTML = ''; }
   else toast('位置情報を取得できませんでした');
   renderEntryLoc();
-  if (p) syncEntryMap(which);
 }));
 // 住所欄：入力すると手入力扱い。兵庫県内は市区町 → 町名の順に候補を出す
 $$('[data-addr]').forEach(inp => {
@@ -6539,7 +6222,6 @@ $$('.sug').forEach(box => {
       }
       $(sugId(w)).innerHTML = '';
       inp.blur();
-      syncEntryMap(w, true);
     } else {
       inp.focus();
       renderSug(w);
