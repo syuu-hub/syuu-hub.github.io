@@ -1038,6 +1038,13 @@ svg{display:block}
 .hol-setting{flex-wrap:wrap;row-gap:10px;padding:14px 0}
 .seg.hol{flex:1 1 100%;margin:0}
 .seg.hol button{flex:1;min-width:0;padding:0}
+.seg.kind-seg{flex-wrap:wrap}
+.seg.kind-seg button{flex:1 1 0;min-width:0;padding:0 4px;white-space:nowrap}
+.comm-list{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%;margin-top:8px}
+.comm-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+.comm-list .btn{min-width:0;padding:0 8px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.comm-list .btn:disabled{opacity:1;color:var(--muted)}
+.comm-btns{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:8px}
 .seg.dow-h button{height:auto;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:12px}
 .seg.dow-h button b{font-size:13px}
 .seg.dow-h button small{font-size:11px;font-weight:700;opacity:.8}
@@ -1333,6 +1340,16 @@ svg{display:block}
           <div class="k">固定休日</div>
           <div class="seg hol" id="holidaySeg"></div>
         </div>
+          <div class="sub-h">推定手取り</div>
+          <div class="setting">
+          <div class="k">消費税率<small class="k-sub">手取りは税抜の売上 × 歩合</small></div>
+          <button class="btn sm num" id="taxRateBtn">10%</button>
+        </div>
+          <div class="setting hol-setting">
+          <div class="k">歩合の段階<small class="k-sub">締め期間の売上（税込）で決まる。押して変える</small></div>
+          <ul class="comm-list num" id="commList"></ul>
+          <div class="comm-btns"><button class="btn sm" id="commAddBtn">＋ 段階を追加</button><button class="link-btn" id="commResetBtn" type="button">初期値に戻す</button></div>
+        </div>
           </div>
         </div>
         <div class="fold" id="gPay">
@@ -1340,17 +1357,40 @@ svg{display:block}
           <div class="fold-b" id="gPayB" hidden>
           <div class="sub-h">料金</div>
           <div class="setting">
-          <div class="k">迎車料金<small class="k-sub">配車アプリ・無線</small></div>
+          <div class="k">迎車料金</div>
           <button class="btn sm num" id="pickupFeeBtn">¥0</button>
+        </div>
+          <div class="setting hol-setting">
+          <div class="k">迎車料金が付く乗車<small class="k-sub">押して選ぶ（複数可）</small></div>
+          <div class="seg hol kind-seg" id="pickupKindSeg"></div>
         </div>
           <div class="setting">
           <div class="k">遠距離割</div>
           <button class="switch" role="switch" aria-checked="true" data-setting="longOn" aria-label="遠距離割"></button>
         </div>
           <div class="setting" id="longFromRow">
-          <div class="k">遠距離割の基準</div>
+          <div class="k">遠距離割の基準<small class="k-sub">この金額を超えた分を割り引く</small></div>
           <button class="btn sm num" id="longFromBtn">¥9,000</button>
         </div>
+          <div class="setting" id="longRateRow">
+          <div class="k">遠距離割の割引率</div>
+          <button class="btn sm num" id="longRateBtn">10%</button>
+        </div>
+          <div class="setting">
+          <div class="k">障害者割の割引率<small class="k-sub">遠距離割のあとの運賃に</small></div>
+          <button class="btn sm num" id="handiRateBtn">10%</button>
+        </div>
+          <div class="setting hol-setting">
+          <div class="k">割引の端数<small class="k-sub">この単位で四捨五入</small></div>
+          <div class="seg hol" id="discRoundSeg"><button data-dr="1">1円</button><button data-dr="10">10円</button><button data-dr="100">100円</button></div>
+        </div>
+          <div class="setting" id="uberFeeRow">
+          <div class="k">Uber 現金の手配料</div>
+          <button class="btn sm num" id="uberFeeBtn">¥100</button>
+        </div>
+          <div class="sub-h">その他の料金</div>
+          <ul class="list" id="extraList"></ul>
+        <button class="btn sm" style="width:100%;margin-top:10px" id="extraAddBtn">＋ 料金を追加</button>
           <div class="sub-h">決済方法</div>
           <ul class="list" id="payList"></ul>
         <button class="btn sm" style="width:100%;margin-top:10px" id="payAddBtn">＋ 決済方法を追加</button>
@@ -1701,6 +1741,38 @@ svg{display:block}
   </div>
 </div>
 
+<!-- ===== その他の料金の編集 ===== -->
+<div class="sheet center" id="extraSheet" hidden role="dialog" aria-modal="true" aria-labelledby="exTitle">
+  <div class="sheet-inner np-inner">
+    <header class="sheet-head">
+      <button class="close-btn" data-close>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>閉じる
+      </button>
+      <h2 id="exTitle">その他の料金</h2>
+    </header>
+    <div class="group">
+      <div class="glabel">名前</div>
+      <input class="text-in" id="exName" placeholder="例：予約料金" maxlength="16" enterkeyhint="done">
+    </div>
+    <div class="group">
+      <div class="glabel"><span>金額</span><small>売上に含む</small></div>
+      <div class="fields"><button class="field" id="exAmt"><span class="k">1回あたり</span><span class="v num">¥0</span></button></div>
+    </div>
+    <div class="group">
+      <div class="glabel"><span>付く乗車</span><small>選んだ乗車で自動で足す</small></div>
+      <div class="seg hol kind-seg" id="exKinds"></div>
+    </div>
+    <div class="group" id="exAppsG">
+      <div class="glabel"><span>配車アプリ</span><small>選ばなければ全部</small></div>
+      <div class="seg hol kind-seg" id="exApps"></div>
+    </div>
+    <footer class="e-foot">
+      <button class="btn danger" id="exDelete">削除</button>
+      <button class="btn primary" id="exOk">保存</button>
+    </footer>
+  </div>
+</div>
+
 <!-- ===== 配車アプリの編集 ===== -->
 <div class="sheet center" id="appSheet" hidden role="dialog" aria-modal="true" aria-labelledby="appTitle">
   <div class="sheet-inner np-inner">
@@ -1893,12 +1965,12 @@ const tollOut = r => r.toll && !(r.fare && r.fare.tollIn) ? r.toll : 0;   // 売
 //   U ≧ G（割引が手配料以下）：日報「現金収入」は G、手配料と割引の差（U − G）は給与で回収
 //   U ＜ G（割引が手配料より多い）：日報「現金収入」は U、差額（G − U）は日報「Uber」、給与回収なし
 // 売上（合計）はいずれも G のまま。表示額を入れていない乗車は割引なし（U = G + 100）として扱う
-const UBER_FEE = 100;
+const uberFee = () => S.settings.uberFee ?? 100;   // Uberの現金の手配料（設定）
 const isUberApp = app => !!app && /uber/i.test(app.name || '');
 function uberCashOf(r, G, U) {
   const gross = G != null ? G : r.total + tollOut(r) + feeOut(r);
-  const shown = U != null ? U : r.uberShown != null ? r.uberShown : gross + UBER_FEE;
-  return { gross, shown, disc: gross + UBER_FEE - shown, uber: Math.max(0, gross - shown), salary: Math.max(0, shown - gross) };
+  const shown = U != null ? U : r.uberShown != null ? r.uberShown : gross + uberFee();
+  return { gross, shown, disc: gross + uberFee() - shown, uber: Math.max(0, gross - shown), salary: Math.max(0, shown - gross) };
 }
 const uberCash = r => r.kind === 'app' && r.pay === 'cash' && isUberApp(r.app) ? uberCashOf(r) : null;
 const feeOut = r => r.fare && r.fare.feeIn ? 0 : ((r.fare || {}).appFee || 0) + ((r.fare || {}).handleFee || 0);   // 売上外の手数料
@@ -1963,7 +2035,7 @@ function haptic(ms = 12) { try { navigator.vibrate && navigator.vibrate(ms); } c
 function freshState() {
   return {
     v: 2,
-    settings: { sv: SETTINGS_VER, wake: true, addr: true, apps: DEFAULT_APPS, pays: DEFAULT_PAYS, tickets: DEFAULT_TICKETS, pickupFee: 300, longOn: true, longFrom: 9000, closingDay: 20, monthGoal: 0, hiFare: 0, hoursCap: 288, dayHours: 0, stationStand: true, autoPlace: true, holidays: [], histPause: false, histOrder: 'asc', anaBlock: 3, tab: 'home', anaPlace: 'eff', places: [] },
+    settings: { sv: SETTINGS_VER, wake: true, addr: true, apps: DEFAULT_APPS, pays: DEFAULT_PAYS, tickets: DEFAULT_TICKETS, pickupFee: 300, pickupKinds: ['app', 'radio'], longOn: true, longFrom: 9000, longRate: 10, handiRate: 10, discRound: 10, extras: [], uberFee: 100, taxRate: 10, commission: null, closingDay: 20, monthGoal: 0, hiFare: 0, hoursCap: 288, dayHours: 0, stationStand: true, autoPlace: true, holidays: [], histPause: false, histOrder: 'asc', anaBlock: 3, tab: 'home', anaPlace: 'eff', places: [] },
     shifts: [],   // {id,start,end,goal,status,statusSince,trip}
     rides: [],    // {id,shiftId,ts,start,fare:{meter,pickup,appFee},total,noPickup,pay,kind,app,from,to}
     events: [],   // {id,shiftId,ts,status,prev}（位置は記録しない）
@@ -2817,7 +2889,7 @@ function openRide(id, dir = 0) {
     $('#rdPos').textContent = i >= 0 ? `${i + 1}/${list.length}` : ''; }
   const f = r.fare, outFee = feeOut(r);   // 売上外の手数料（アプリ内決済の手数料は売上に含む）
   // 料金：メーター金額 → 迎車・手数料・割引 → （高速代があれば割引適用後合計と高速代）→ お支払い金額（実際に受け取った額）
-  const adj = f.pickup || f.appFee || f.handleFee || f.long || f.handi;
+  const adj = f.pickup || f.appFee || f.handleFee || f.long || f.handi || extraSum(f);
   const frow = (label, amt, cls = '') => `<div class="fr ${cls}"><span>${esc(label)}</span><b>${amt}</b></div>`;   // 料金の1行：項目は左、金額は右
   // 乗車・降車：入力画面・履歴と同じ ○→● の経路で、時刻・場所・住所（省略しない）
   const stop = (cls, k, t, p) => {
@@ -2851,12 +2923,13 @@ function openRide(id, dir = 0) {
       <div class="rd-fare num">
         ${frow('メーター金額', yen((f.meter || 0) + (f.long || 0) + (f.handi || 0)))}
         ${f.pickup ? frow('迎車料金', '+' + yen(f.pickup)) : r.noPickup ? frow('迎車料金', '迎車なし', 'zero') : ''}
+        ${(f.extra || []).map(x => frow(x.n, '+' + yen(x.a))).join('')}
         ${f.long ? frow('遠距離割', '−' + yen(f.long), 'disc') : ''}
         ${f.handi ? frow('障害者割', '−' + yen(f.handi), 'disc') : ''}
         ${f.feeIn && f.appFee ? frow('アプリ手数料', '+' + yen(f.appFee)) : ''}
         ${f.feeIn && f.handleFee ? frow('取扱手数料', '+' + yen(f.handleFee)) : ''}
         ${tIn ? frow('高速代', '+' + yen(r.toll)) : ''}
-        ${(f.pickup || f.long || f.handi || f.feeIn || tIn) && (tollOut(r) || outFee) ? frow('割引適用後合計', yen(r.total), 'sub') : ''}
+        ${(f.pickup || f.long || f.handi || f.feeIn || tIn || extraSum(f)) && (tollOut(r) || outFee) ? frow('割引適用後合計', yen(r.total), 'sub') : ''}
         ${!f.feeIn && f.appFee ? `<div class="fr out"><span>アプリ手数料<small>売上外</small></span><b>+${yen(f.appFee)}</b></div>` : ''}
         ${!f.feeIn && f.handleFee ? `<div class="fr out"><span>取扱手数料<small>売上外</small></span><b>+${yen(f.handleFee)}</b></div>` : ''}
         ${tollOut(r) ? `<div class="fr out"><span>高速代<small>売上外</small></span><b>+${yen(r.toll)}</b></div>` : ''}
@@ -2867,7 +2940,7 @@ function openRide(id, dir = 0) {
       <h3><span>Uber 現金の受け取り</span></h3>
       <div class="rd-fare num">
         ${frow('メーター合計', yen(u.gross))}
-        ${frow('手配料', '+' + yen(UBER_FEE))}
+        ${frow('手配料', '+' + yen(uberFee()))}
         ${u.disc ? frow('Uber割引', '−' + yen(u.disc), 'disc') : ''}
         ${frow('お客さまから受け取る', yen(u.shown), 'sum')}
       </div>
@@ -3377,11 +3450,13 @@ const planMsOf = k => { const p = dayPlan(k); return (p && !p.off && p.hours != 
 const planTotal = pdays => pdays.reduce((a, k) => a + planMsOf(k), 0);
 // 労働時間＝出庫〜入庫（待機・休憩を含む）
 // 推定手取り：締め期間の売上に応じた歩合（トップページ index.html の「推定手取り額」と同じ段階）
-const COMMISSION = [[480000, 61], [465000, 60], [450000, 59], [435000, 58], [420000, 57], [405000, 56], [390000, 55], [375000, 53.5], [360000, 52], [340000, 51], [320000, 50], [0, 45]];
-// 歩合の段階は売上（税込）で決め、手取りは消費税（10%）を引いた売上 × 歩合
-const exTax = v => Math.floor(v / 1.1);   // 税込 → 税抜（消費税10%）
+const COMMISSION_DEF = [[480000, 61], [465000, 60], [450000, 59], [435000, 58], [420000, 57], [405000, 56], [390000, 55], [375000, 53.5], [360000, 52], [340000, 51], [320000, 50], [0, 45]];
+// 歩合の段階は売上（税込）で決め、手取りは消費税を引いた売上 × 歩合。段階と消費税率は設定で変えられる
+const commTable = () => { const t = (S.settings.commission && S.settings.commission.length ? S.settings.commission : COMMISSION_DEF).slice().sort((a, b) => b[0] - a[0]);
+  return t.at(-1)[0] > 0 ? [...t, [0, t.at(-1)[1]]] : t; };
+const exTax = v => Math.floor(v / (1 + (S.settings.taxRate ?? 10) / 100));   // 税込 → 税抜
 function commission(sales) {
-  const i = COMMISSION.findIndex(([from]) => sales >= from), rate = COMMISSION[i][1], next = COMMISSION[i - 1], base = exTax(sales);
+  const T = commTable(), i = T.findIndex(([from]) => sales >= from), rate = T[i][1], next = T[i - 1], base = exTax(sales);
   return { rate, base, income: Math.floor(base * rate / 100), next: next ? { left: next[0] - sales, rate: next[1] } : null };
 }
 function incomeHtml(sales, from, to) {
@@ -4317,17 +4392,6 @@ function renderAnalysis() {
     <div class="ana-tip"></div>` : '<div class="ana-empty">記録が少ないです</div>';
   const hourTake = hRate ? `${hRate.h}時台が一番 ${kv(Math.round(hRate.rate))}/時${hPer && hPer !== hRate ? `・回数は${hPer.h}時台` : ''}` : '';
 
-  // ── 運賃の分布（1,000円ごと。1万円以上はまとめる）：高額の範囲を強調
-  const fares = A.rides.map(r => r.total), FB = Array.from({ length: 11 }, (_, i) => ({ i, n: 0 }));
-  for (const f of fares) FB[Math.min(10, Math.floor(f / 1000))].n++;
-  const fbA = FB.findIndex(x => x.n), FBs = FB.slice(Math.max(0, fbA));
-  const fMed = quant(fares, .5), hiShare = hiN / Math.max(1, fares.length);
-  const fareHtml = `${cols(FBs.map(x => ({ v: x.n, hi: x.i * 1000 >= hiFrom, cap: Math.round(x.n / fares.length * 100) + '%',
-      x: x.i === 10 ? '1万〜' : x.i, tip: `${x.i === 10 ? '10,000円以上' : `${yen(x.i * 1000)}〜${yen(x.i * 1000 + 999)}`}：${x.n}回（${Math.round(x.n / fares.length * 100)}%）` })))}
-    <div class="ana-note wrap">横軸は千円（その金額から）・オレンジは高額（${hiFrom >= 100000 ? compactYen(hiFrom) : yen(hiFrom)}以上${hiAuto ? '・自動' : ''}）</div>
-    <div class="ana-tip"></div>`;
-  const fareTake = `真ん中 ${yen(Math.round(fMed / 100) * 100)}・高額 ${Math.round(hiShare * 100)}%`;
-
   // ── 乗せ方：待ち時間込みの1時間あたり（横棒・高い順）と回数の割合
   const KE = kindEff(A.rides, effOf, perHour, 3), keMax = Math.max(...KE.map(x => x.eff), 1);
   const kindHtml = KE.length ? `<ol class="hb">${KE.map((x, i) => `<li data-tip="${esc(x.l)}：待ち時間込み ${yen(Math.round(x.eff))}/時・${x.n}回（${Math.round(x.n / A.rides.length * 100)}%）・1回あたり 待ち＋乗車 ${Math.round(x.min / x.n)}分" aria-pressed="false" role="button" tabindex="0">
@@ -4377,7 +4441,6 @@ function renderAnalysis() {
       <div class="heat-legend"><span>稼げない</span><span class="scale">${HEAT_LV.slice().reverse().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>稼げる</span></div>
       <div class="ana-tip"></div>
 `)}
-    ${fold('fare', '運賃の分布', fareTake, fareHtml)}
     ${fold('kind', '乗せ方', kindTake, kindHtml)}
     ${fold('place', '乗車地', plTake, `
       <div class="seg pl-sort" id="plSort">${Object.values(PS).map(x => `<button data-ps="${x.k}" aria-pressed="${x === ps}">${x.label}</button>`).join('')}</div>
@@ -4547,8 +4610,21 @@ function renderData() {
   $('#dayHoursBtn').textContent = S.settings.dayHours ? S.settings.dayHours + '時間' : est.hours ? `自動 ${est.hours}時間` : '自動';
   $('#holidaySeg').innerHTML = WEEKDAYS.split('').map((w, i) => `<button data-hol="${i}" aria-pressed="${hl.includes(i)}">${w}</button>`).join('');
   $('#pickupFeeBtn').textContent = yen(S.settings.pickupFee);
+  $('#pickupKindSeg').innerHTML = KINDS_ALL().map(k => `<button data-pk="${k.k}" aria-pressed="${hasPickup(k.k)}">${k.short || k.label}</button>`).join('');
   $('#longFromBtn').textContent = yen(S.settings.longFrom);
-  $('#longFromRow').hidden = !S.settings.longOn;
+  $('#longFromRow').hidden = $('#longRateRow').hidden = !S.settings.longOn;
+  $('#longRateBtn').textContent = (S.settings.longRate ?? 10) + '%';
+  $('#handiRateBtn').textContent = (S.settings.handiRate ?? 10) + '%';
+  $$('#discRoundSeg [data-dr]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.dr === (S.settings.discRound || 10)));
+  $('#uberFeeRow').hidden = !S.settings.apps.some(isUberApp);
+  $('#uberFeeBtn').textContent = yen(uberFee());
+  $('#extraList').innerHTML = (S.settings.extras || []).length ? S.settings.extras.map(x => `<li><button class="row" data-extra-edit="${esc(x.id)}">
+      <span class="body"><div class="main">${esc(x.name)}</div><div class="sub num">${yen(x.amt)} ・ ${esc(extraWhere(x))}</div></span>
+      <span class="aside" style="color:var(--accent);font-size:13px;font-weight:700">編集</span>
+    </button></li>`).join('') : '<li class="empty">予約料金など、決まった乗車で付く料金を追加できます。</li>';
+  $('#taxRateBtn').textContent = (S.settings.taxRate ?? 10) + '%';
+  $('#commList').innerHTML = commTable().map(([from, rate], i, T) => `<li><button class="btn sm" data-cm-from="${i}" ${from === 0 ? 'disabled' : ''}>${from === 0 ? (T.length > 1 ? `${compactYen(T[i - 1][0])}未満` : 'いつも') : yen(from) + '〜'}</button><button class="btn sm" data-cm-rate="${i}">${rate}%</button></li>`).join('');
+  $('#commResetBtn').hidden = !(S.settings.commission && S.settings.commission.length);
   $('#ticketList').innerHTML = TICKETS().length ? TICKETS().map(t => `<li><button class="row" data-ticket-edit="${esc(t.id)}">
       <span class="body"><div class="main">${esc(t.name)}</div></span>
       <span class="aside" style="color:var(--accent);font-size:13px;font-weight:700">編集</span>
@@ -4572,7 +4648,7 @@ function renderData() {
   // 折りたたみの見出しに今の設定を1行で
   setFoldSum('gWork', [dayUnit() ? (dayGoalNow() ? '1日' + compactYen(dayGoalNow()) : '目標なし') : S.settings.monthGoal ? '月' + compactYen(S.settings.monthGoal) : '目標なし', S.settings.closingDay ? S.settings.closingDay + '日締' : '末締', S.settings.hoursCap ? S.settings.hoursCap + 'h' : '上限なし', dayHoursEff() ? '1日' + dayHoursEff() + 'h' : '',
     hl.length ? hl.map(i => WEEKDAYS[i]).join('') + '休' : ''].filter(Boolean).join('・'));
-  setFoldSum('gPay', [`迎車${yen(S.settings.pickupFee)}`, S.settings.longOn ? `遠距離割${compactYen(S.settings.longFrom)}超` : '遠距離割なし', `決済${PAYS().length}`, `アプリ${S.settings.apps.length}`].join('・'));
+  setFoldSum('gPay', [`迎車${yen(S.settings.pickupFee)}`, S.settings.longOn ? `遠距離割${compactYen(S.settings.longFrom)}超${S.settings.longRate ?? 10}%` : '遠距離割なし', (S.settings.extras || []).length ? `その他${S.settings.extras.length}` : '', `決済${PAYS().length}`, `アプリ${S.settings.apps.length}`].filter(Boolean).join('・'));
   setFoldSum('gInput', [S.settings.addr ? '住所を取得' : '住所なし', S.settings.autoPlace ? '施設名' : '', S.settings.stationStand ? '駅→乗り場' : ''].filter(Boolean).join('・'));
   setFoldSum('gView', [S.settings.wake ? '常時点灯' : '', S.settings.histOrder === 'desc' ? '新しい順' : '古い順', `${blockH()}時間ごと`, S.settings.hiFare ? `高額${compactYen(S.settings.hiFare)}〜` : '高額は自動'].filter(Boolean).join('・'));
   setFoldSum('gData', (bytes / 1024).toFixed(0) + ' KB');
@@ -4762,17 +4838,18 @@ function openEntry(rideId, shiftId) {
 function entryTotal() { return +E.amount || 0; }   // メーターの「合計」（運賃＋迎車・手数料＋高速代−割引。お客さまが払う金額）
 
 // 迎車料金が付く乗車（配車アプリ・無線）は、総額から迎車料金を差し引いて運賃を出す。配車アプリはさらにアプリ手数料（決済方法で変わる）も
-const hasPickup = kind => kind === 'app' || kind === 'radio';
+const hasPickup = kind => (S.settings.pickupKinds || ['app', 'radio']).includes(kind);   // 迎車料金が付く乗車の種類（設定）
 // 「迎車なし」はメーターの迎車を押し忘れた時用：迎車料金を差し引かず内訳にも含めない
 // 割引（いずれも10円単位で四捨五入）
-// 遠距離割：運賃メーターが設定の金額（既定9,000円）を超えた部分の1割（設定でオフ可）。障害者割：遠距離割後の運賃の1割
+// 遠距離割：運賃メーターが設定の金額（既定9,000円）を超えた部分 × 割引率（既定10%、設定でオフ可）。障害者割：遠距離割後の運賃 × 割引率（既定10%）
 // （読み込み時の記録の修正 fixMeterTotals からも使うので function で書く）
-function tenth(v) { return Math.round(Math.max(0, v) * 0.1 / 10) * 10; }
-function longDisc(fare, st = S.settings) { return st.longOn ? tenth(fare - (st.longFrom || 0)) : 0; }
-function handiDisc(fare) { return tenth(fare); }
+// 割引額：対象の金額 × 割引率（％）を、設定の単位（既定10円）で四捨五入
+function discOf(v, rate, st = S.settings) { const u = st.discRound || 10; return Math.round(Math.max(0, v) * (rate ?? 10) / 100 / u) * u; }
+function longDisc(fare, st = S.settings) { return st.longOn ? discOf(fare - (st.longFrom || 0), st.longRate, st) : 0; }
+function handiDisc(fare, st = S.settings) { return discOf(fare, st.handiRate, st); }
 // 割引後の運賃 net から、割引前の運賃（メーター運賃）と割引を逆算する：運賃 − 遠距離割 − 障害者割 ＝ net
 function solveFare(net, handiOn, st = S.settings) {
-  const at = m => { const long = longDisc(m, st), handi = handiOn ? handiDisc(m - long) : 0; return { fare: m, long, handi, d: m - long - handi - net }; };
+  const at = m => { const long = longDisc(m, st), handi = handiOn ? handiDisc(m - long, st) : 0; return { fare: m, long, handi, d: m - long - handi - net }; };
   if (net <= 0) return at(net);
   let best = at(net);
   for (let m = net; m <= net * 1.3 + 100 && best.d; m += 10) {   // 運賃は10円単位
@@ -4782,16 +4859,21 @@ function solveFare(net, handiOn, st = S.settings) {
   }
   return best;
 }
+// その他の料金（設定で自由に追加）：決めた乗車の種類（配車アプリはアプリも選べる）で自動で足す。売上に含む
+const extrasFor = (kind, app, st = S.settings) => (st.extras || []).filter(x => x.amt > 0 && (x.kinds || []).includes(kind)
+  && (kind !== 'app' || !(x.apps || []).length || (app && x.apps.includes(app.id))));
+const extraSum = f => ((f && f.extra) || []).reduce((a, x) => a + (x.a || 0), 0);
 function entryBreakdown() {
   const gross = entryTotal(), toll = E.toll || 0;
   const cfg = E.kind === 'app' && E.app && S.settings.apps.find(a => a.id === E.app.id);
-  const pickup = (cfg || E.kind === 'radio') && !E.noPickup ? pickupFor(cfg) : 0;
+  const pickup = hasPickup(E.kind) && (E.kind !== 'app' || cfg) && !E.noPickup ? pickupFor(cfg) : 0;
   const appFee = cfg ? appFeeFor(cfg, E.pay) : 0, handleFee = cfg ? handleFeeFor(cfg, E.pay) : 0;
-  const net = gross - pickup - appFee - handleFee - toll;   // 割引後の運賃
+  const extra = extrasFor(E.kind, E.app).map(x => ({ n: x.name, a: x.amt })), ex = extra.reduce((a, x) => a + x.a, 0);
+  const net = gross - pickup - appFee - handleFee - ex - toll;   // 割引後の運賃
   const feeIn = feeInFor(cfg, E.pay) && !!(appFee || handleFee);   // 手数料は売上に含める
   const { fare, long, handi } = solveFare(net, !!E.handi);   // 遠距離割は自動（設定の金額を超えた時だけ効く）
   // total：売上（高速代は売上外。アプリ手数料・取扱手数料はアプリ内決済の時だけ売上、それ以外は売上外）、meter：割引後の運賃、fare：割引前の運賃（メーター運賃）
-  return { gross, pickup, appFee, handleFee, feeIn, toll, long, handi, fare, total: gross - (feeIn ? 0 : appFee + handleFee), meter: net };   // 高速代も売上に含める
+  return { gross, pickup, appFee, handleFee, extra, feeIn, toll, long, handi, fare, total: gross - (feeIn ? 0 : appFee + handleFee), meter: net };   // 高速代も売上に含める
 }
 // 以前の記録：アプリ手数料・取扱手数料を売上に含めていたのを外す（設定の版 6）
 function fixAppFees(s) {
@@ -4890,7 +4972,7 @@ function renderEntry() {
   $('#eFare').innerHTML = yenHtml(total);
   const bd = entryBreakdown();
   const fees = [bd.appFee && `アプリ手数料 +${yen(bd.appFee)}`, bd.handleFee && `取扱手数料 +${yen(bd.handleFee)}`].filter(Boolean);
-  const parts = [bd.pickup && '迎車料金 +' + yen(bd.pickup), ...(bd.feeIn ? fees : []), E.toll && `高速代 +${yen(E.toll)}`].filter(Boolean);
+  const parts = [bd.pickup && '迎車料金 +' + yen(bd.pickup), ...bd.extra.map(x => `${esc(x.n)} +${yen(x.a)}`), ...(bd.feeIn ? fees : []), E.toll && `高速代 +${yen(E.toll)}`].filter(Boolean);
   const outs = [...(bd.feeIn ? [] : fees.map(t => t + '（売上外）'))].filter(Boolean);
   const discs = [bd.long && '遠距離割 −' + yen(bd.long), bd.handi && '障害者割 −' + yen(bd.handi)].filter(Boolean);
   const brk = $('#eBreak');
@@ -4899,7 +4981,7 @@ function renderEntry() {
   const bi = (t, cls = '') => `<span class="bi ${cls}">${t}</span>`;   // 項目の途中では折り返さない
   // 乗車詳細と同じ名前：メーター金額 → 迎車・手数料・割引 →（高速代があれば割引適用後合計・高速代）→ お支払い金額
   const adj = parts.length || discs.length || outs.length;
-  brk.innerHTML = short ? bi(`合計が ${[bd.pickup && '迎車料金', bd.appFee && 'アプリ手数料', bd.handleFee && '取扱手数料', bd.toll && '高速代'].filter(Boolean).join('・')} より少ない`)
+  brk.innerHTML = short ? bi(`合計が ${[bd.pickup && '迎車料金', bd.extra.length && 'その他の料金', bd.appFee && 'アプリ手数料', bd.handleFee && '取扱手数料', bd.toll && '高速代'].filter(Boolean).join('・')} より少ない`)
     : !adj ? ''
     : [bi(`メーター金額 <b>${yen(Math.max(0, bd.fare))}</b>`),
        ...parts.map(t => bi(t)), ...discs.map(t => bi(t, 'disc-amt')),
@@ -4931,7 +5013,7 @@ function renderEntry() {
     eu.setAttribute('aria-pressed', E.uberShown != null && u.disc !== 0);
     eu.classList.toggle('warn', total > 0 && u.disc < 0);
     $('#eUberSub').textContent = !total ? 'メーター合計を先に入力'
-      : u.disc < 0 ? `${yen(u.shown)}：メーター＋${UBER_FEE}円より多い`
+      : u.disc < 0 ? `${yen(u.shown)}：メーター＋${uberFee()}円より多い`
       : `${yen(u.shown)}・` + (!u.disc ? '割引なし' : `割引${yen(u.disc)}`) + (u.uber ? `・Uber ${yen(u.uber)}` : `・給与回収 ${yen(u.salary)}`);
   }
   if (E.pay === 'ticket') {
@@ -5058,9 +5140,10 @@ function saveEntry() {
   commitAddr('from'); commitAddr('to');
   for (const w of ['from', 'to']) { const o = E[w]; if (o.manual && !o.place && o.addr) queuePlaceName(o.addr); }   // 施設名だけの入力は記録の後で検索して登録
   const bd = entryBreakdown(), total = bd.total;
-  if (bd.meter < 0) { toast('合計が迎車料金・手数料・高速代より少ないため記録できません'); return; }
+  if (bd.meter < 0) { toast('合計が迎車料金・手数料・その他の料金・高速代より少ないため記録できません'); return; }
   const fare = { meter: bd.meter, pickup: bd.pickup, appFee: bd.appFee };
   if (bd.handleFee) fare.handleFee = bd.handleFee;
+  if (bd.extra.length) fare.extra = bd.extra;
   if (bd.feeIn) fare.feeIn = true;
   if (bd.toll) fare.tollIn = true;
   if (bd.long) fare.long = bd.long;
@@ -5070,7 +5153,7 @@ function saveEntry() {
   const memo = $('#eMemo').value.trim().replace(/\s+/g, ' ').slice(0, 60);
   const isUC = E.kind === 'app' && isUberApp(E.app) && E.pay === 'cash';
   const uberShown = isUC && E.uberShown != null ? E.uberShown : null;
-  if (uberShown != null && uberCashOf({}, entryTotal(), uberShown).disc < 0) { toast(`Uber表示額がメーター合計＋${UBER_FEE}円より多くなっています`); return; }
+  if (uberShown != null && uberCashOf({}, entryTotal(), uberShown).disc < 0) { toast(`Uber表示額がメーター合計＋${uberFee()}円より多くなっています`); return; }
   if (E.editId) {
     const r = S.rides.find(x => x.id === E.editId);
     Object.assign(r, { ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to });
@@ -5274,7 +5357,7 @@ const placeCsv = o => o?.place ? o.place.name + (o.place.kind ? `（${o.place.ki
 
 function exportLog(onlyShiftId) {
   const head = ['日時', '営業日', '種別', 'ステータス', '備考',
-    '運賃合計', '運賃', '迎車料金', 'アプリ手数料', '取扱手数料', '遠距離割', '障害者割', '高速代', '迎車なし', '決済方法', 'チケットの種類', '乗車種別', '配車アプリ',
+    '運賃合計', '運賃', '迎車料金', 'アプリ手数料', '取扱手数料', 'その他の料金', '遠距離割', '障害者割', '高速代', '迎車なし', '決済方法', 'チケットの種類', '乗車種別', '配車アプリ',
     '乗車時刻', '乗車施設', '乗車住所', '乗車住所の入力', '乗車緯度', '乗車経度', '降車施設', '降車住所', '降車住所の入力', '降車緯度', '降車経度'];
   const keep = x => !onlyShiftId || x.shiftId === onlyShiftId;
   const rows = [];
@@ -5291,7 +5374,7 @@ function exportLog(onlyShiftId) {
   }
   for (const r of S.rides.filter(keep)) {
     rows.push([r.ts, [stamp(r.ts), shiftDay(r.shiftId), '乗車記録', '実車', '',
-      r.total, r.fare.meter, r.fare.pickup, r.fare.appFee, r.fare.handleFee || '', r.fare.long || '', r.fare.handi || '', r.toll || '', r.noPickup ? '○' : '', payLabel(r.pay, r.app), r.ticket ? r.ticket.name : '', kindLabel(r.kind, r.app), r.app ? r.app.name : '',
+      r.total, r.fare.meter, r.fare.pickup, r.fare.appFee, r.fare.handleFee || '', extraSum(r.fare) || '', r.fare.long || '', r.fare.handi || '', r.toll || '', r.noPickup ? '○' : '', payLabel(r.pay, r.app), r.ticket ? r.ticket.name : '', kindLabel(r.kind, r.app), r.app ? r.app.name : '',
       r.start ? stamp(r.start) : '', placeCsv(r.from), r.from?.addr, addrSrc(r.from), r.from?.lat, r.from?.lng, placeCsv(r.to), r.to?.addr, addrSrc(r.to), r.to?.lat, r.to?.lng]]);
   }
   if (!rows.length) { toast('出力するデータがありません'); return; }
@@ -5421,7 +5504,8 @@ function importLogCsv(text) {
       const fare = { meter: num(r, '運賃') || 0, pickup: num(r, '迎車料金') || 0, appFee: num(r, 'アプリ手数料') || 0 };
       if (num(r, '取扱手数料')) fare.handleFee = num(r, '取扱手数料');
       // 手数料は売上に含める。運賃合計に手数料が入っていない（以前の出力）なら足す
-      const fee0 = (fare.appFee || 0) + (fare.handleFee || 0), feeAdd = fee0 && (num(r, '運賃合計') || 0) !== fare.meter + fare.pickup + fee0 ? fee0 : 0;
+      if (num(r, 'その他の料金')) fare.extra = [{ n: 'その他の料金', a: num(r, 'その他の料金') }];
+      const fee0 = (fare.appFee || 0) + (fare.handleFee || 0), feeAdd = fee0 && (num(r, '運賃合計') || 0) !== fare.meter + fare.pickup + extraSum(fare) + fee0 ? fee0 : 0;
       if (fee0) fare.feeIn = true;
       if (num(r, '遠距離割')) fare.long = num(r, '遠距離割');
       if (num(r, '障害者割')) fare.handi = num(r, '障害者割');
@@ -5431,7 +5515,7 @@ function importLogCsv(text) {
       if (ticket) ride.ticket = { id: ticket.id, name: ticket.name };
       if (num(r, '高速代')) {   // 高速代は売上に含める。運賃合計に入っていない（以前の出力）なら足す
         ride.toll = num(r, '高速代'); fare.tollIn = true;
-        if (ride.total < fare.meter + fare.pickup + (fare.feeIn ? fare.appFee + (fare.handleFee || 0) : 0) + ride.toll) ride.total += ride.toll;
+        if (ride.total < fare.meter + fare.pickup + extraSum(fare) + (fare.feeIn ? fare.appFee + (fare.handleFee || 0) : 0) + ride.toll) ride.total += ride.toll;
       }
       items.push({ type: 'ride', ts: ride.start || ts, ride });
     }
@@ -5602,6 +5686,73 @@ $('#closingBtn').addEventListener('click', () => openNumpad('締め日', S.setti
 $('#appList').addEventListener('click', e => { const b = e.target.closest('[data-app-edit]'); if (b) openAppEditor(b.dataset.appEdit); });
 $('#appAddBtn').addEventListener('click', () => openAppEditor(null));
 $('#appOk').addEventListener('click', saveApp);
+// 乗車の種類（流し・乗り場・無線・予約・配車アプリ）
+const KINDS_ALL = () => [...KIND, { k: 'app', label: '配車アプリ', short: 'アプリ' }];
+const extraWhere = x => { const ks = KINDS_ALL().filter(k => (x.kinds || []).includes(k.k)).map(k => k.k === 'app' && (x.apps || []).length ? S.settings.apps.filter(a => x.apps.includes(a.id)).map(a => a.name).join('・') || '配車アプリ' : k.label);
+  return ks.length ? ks.join('・') : '付く乗車なし'; };
+$('#pickupKindSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-pk]'); if (!b) return;
+  haptic(); const cur = new Set(S.settings.pickupKinds || ['app', 'radio']);
+  cur.has(b.dataset.pk) ? cur.delete(b.dataset.pk) : cur.add(b.dataset.pk);
+  S.settings.pickupKinds = KINDS_ALL().map(k => k.k).filter(k => cur.has(k)); save(); renderData();
+});
+const rateNumpad = (title, key, sub) => openNumpad(title, S.settings[key] ?? 10, v => { S.settings[key] = Math.min(v, 100); save(); renderData(); }, { unit: '%', label: sub || '割引率', digits: 3 });
+$('#longRateBtn').addEventListener('click', () => rateNumpad('遠距離割の割引率', 'longRate'));
+$('#handiRateBtn').addEventListener('click', () => rateNumpad('障害者割の割引率', 'handiRate'));
+$('#discRoundSeg').addEventListener('click', e => { const b = e.target.closest('[data-dr]'); if (!b) return; haptic(); S.settings.discRound = +b.dataset.dr; save(); renderData(); });
+$('#uberFeeBtn').addEventListener('click', () => openNumpad('Uber 現金の手配料', uberFee(), v => { S.settings.uberFee = v; save(); renderData(); }, { label: '1回あたり', digits: 4 }));
+// 消費税率・歩合（小数も入るように文字で入れる）
+const askRate = (msg, v) => { const t = prompt(msg, v); if (t === null) return null; const n = parseFloat(t.normalize('NFKC').replace(/[%％\s]/g, '')); if (!(n >= 0 && n <= 100)) { toast('0〜100の数字で入れてください'); return null; } return Math.round(n * 10) / 10; };
+$('#taxRateBtn').addEventListener('click', () => { const v = askRate('消費税率（%）', S.settings.taxRate ?? 10); if (v == null) return; S.settings.taxRate = v; save(); renderData(); renderAll(); });
+const setComm = T => { S.settings.commission = T.filter(([f]) => f >= 0).sort((a, b) => b[0] - a[0]); save(); renderData(); renderAll(); };
+$('#commList').addEventListener('click', e => {
+  const T = commTable(), bf = e.target.closest('[data-cm-from]'), br = e.target.closest('[data-cm-rate]');
+  if (br) { const i = +br.dataset.cmRate, v = askRate(`${T[i][0] ? yen(T[i][0]) + '〜' : T.length > 1 ? compactYen(T[i - 1][0]) + '未満' : 'いつも'} の歩合（%）`, T[i][1]); if (v == null) return; T[i] = [T[i][0], v]; setComm(T); return; }
+  if (bf) { const i = +bf.dataset.cmFrom;
+    openNumpad('この歩合になる売上（税込）', T[i][0], v => { if (!v) { if (confirm('この段階を消しますか？')) setComm(T.filter((x, j) => j !== i)); return; }
+      if (T.some((x, j) => j !== i && x[0] === v)) { toast('同じ金額の段階があります'); return; } T[i] = [v, T[i][1]]; setComm(T); }, { label: '0で段階を消す' }); }
+});
+$('#commAddBtn').addEventListener('click', () => { const T = commTable();
+  openNumpad('追加する段階の売上（税込）', '', v => { if (!v || T.some(x => x[0] === v)) { if (v) toast('同じ金額の段階があります'); return; }
+    const below = T.find(x => x[0] < v), r = askRate(`${yen(v)}〜 の歩合（%）`, below ? below[1] : 50); if (r == null) return; setComm([...T, [v, r]]); }, { label: 'この金額から' }); });
+$('#commResetBtn').addEventListener('click', () => { if (!confirm('歩合の段階を初期値に戻しますか？')) return; S.settings.commission = null; save(); renderData(); renderAll(); });
+// その他の料金の追加・編集
+const XE = { id: null, amt: 0, kinds: [], apps: [] };
+function renderExtraSheet() {
+  $('#exAmt .v').textContent = yen(XE.amt);
+  $('#exKinds').innerHTML = KINDS_ALL().map(k => `<button data-xk="${k.k}" aria-pressed="${XE.kinds.includes(k.k)}">${k.short || k.label}</button>`).join('');
+  $('#exAppsG').hidden = !XE.kinds.includes('app') || !S.settings.apps.length;
+  $('#exApps').innerHTML = S.settings.apps.map(a => `<button data-xa="${esc(a.id)}" aria-pressed="${XE.apps.includes(a.id)}">${esc(a.name)}</button>`).join('');
+}
+function openExtraEditor(id) {
+  const x = id ? (S.settings.extras || []).find(e => e.id === id) : null;
+  Object.assign(XE, { id: x ? x.id : null, amt: x ? x.amt : 0, kinds: x ? [...(x.kinds || [])] : ['resv'], apps: x ? [...(x.apps || [])] : [] });
+  $('#exTitle').textContent = x ? 'その他の料金の編集' : 'その他の料金の追加';
+  $('#exName').value = x ? x.name : '';
+  $('#exDelete').hidden = !x;
+  renderExtraSheet(); openSheet($('#extraSheet'));
+}
+$('#extraList').addEventListener('click', e => { const b = e.target.closest('[data-extra-edit]'); if (b) { haptic(); openExtraEditor(b.dataset.extraEdit); } });
+$('#extraAddBtn').addEventListener('click', () => openExtraEditor(null));
+$('#exAmt').addEventListener('click', () => openNumpad('その他の料金', XE.amt, v => { XE.amt = v; renderExtraSheet(); }, { label: '1回あたり' }));
+$('#exKinds').addEventListener('click', e => { const b = e.target.closest('[data-xk]'); if (!b) return; haptic(); const k = b.dataset.xk; XE.kinds = XE.kinds.includes(k) ? XE.kinds.filter(x => x !== k) : [...XE.kinds, k]; renderExtraSheet(); });
+$('#exApps').addEventListener('click', e => { const b = e.target.closest('[data-xa]'); if (!b) return; haptic(); const k = b.dataset.xa; XE.apps = XE.apps.includes(k) ? XE.apps.filter(x => x !== k) : [...XE.apps, k]; renderExtraSheet(); });
+$('#exOk').addEventListener('click', () => {
+  const name = $('#exName').value.trim();
+  if (!name) { toast('名前を入力してください'); $('#exName').focus(); return; }
+  if (!XE.amt) { toast('金額を入れてください'); return; }
+  if (!XE.kinds.length) { toast('付く乗車を選んでください'); return; }
+  const kinds = KINDS_ALL().map(k => k.k).filter(k => XE.kinds.includes(k)), cfg = { name, amt: XE.amt, kinds, apps: kinds.includes('app') ? XE.apps : [] };
+  const list = S.settings.extras = S.settings.extras || [], x = XE.id && list.find(e => e.id === XE.id);
+  if (x) Object.assign(x, cfg); else list.push({ id: 'x' + uid(), ...cfg });
+  save(); closeSheet($('#extraSheet')); renderData(); toast(`${name} を保存しました`);
+});
+$('#exDelete').addEventListener('click', () => {
+  const x = (S.settings.extras || []).find(e => e.id === XE.id);
+  if (!x || !confirm(`${x.name} を削除しますか？\n（記録済みの乗車の内訳はそのまま残ります）`)) return;
+  S.settings.extras = S.settings.extras.filter(e => e !== x); save(); closeSheet($('#extraSheet')); renderData();
+});
+$('#extraSheet [data-close]').addEventListener('click', () => closeSheet($('#extraSheet')));
 $('#longFromBtn').addEventListener('click', () => openNumpad('遠距離割を適用する金額', S.settings.longFrom, v => { S.settings.longFrom = v; save(); renderData(); }, { label: 'この金額を超えた分の1割' }));
 $('#pickupFeeBtn').addEventListener('click', () => openNumpad('迎車料金', S.settings.pickupFee, v => { S.settings.pickupFee = v; save(); renderData(); }, { label: '会社共通・配車アプリと無線' }));
 $('#appFee').addEventListener('click', () => openNumpad('アプリ決済の手数料', AE.fee, v => { AE.fee = v; renderAppSheet(); }));
@@ -5972,7 +6123,7 @@ $('#eUber').addEventListener('click', () => {
   haptic();
   const G = entryTotal();
   if (!G) { toast('先にメーター合計を入力してください'); return; }
-  openNumpad('Uber表示額', E.uberShown != null ? E.uberShown : G + UBER_FEE, v => { if (E) { E.uberShown = v > 0 && v !== G + UBER_FEE ? v : null; renderEntry(); } });
+  openNumpad('Uber表示額', E.uberShown != null ? E.uberShown : G + uberFee(), v => { if (E) { E.uberShown = v > 0 && v !== G + uberFee() ? v : null; renderEntry(); } });
 });
 $('#eDiscHandi').addEventListener('click', () => { haptic(); E.handi = !E.handi; renderEntry(); });
 $('#eKind').addEventListener('click', e => { const b = e.target.closest('[data-kind],[data-app]'); if (b) { haptic(); selectKind(b.dataset.kind, b.dataset.app); renderEntry(); } });
@@ -6069,11 +6220,11 @@ $('#numpad [data-close]').addEventListener('click', () => closeSheet($('#numpad'
 $('#numpad').addEventListener('click', e => { if (e.target.id === 'numpad') closeSheet($('#numpad')); });
 
 document.addEventListener('keydown', e => {
-  const open = ['#numpad', '#planSheet', '#capSheet', '#placeSheet', '#placeDbSheet', '#pauseSheet', '#paySheet', '#appSheet', '#calSheet', '#findSheet', '#reportSheet', '#rideSheet', '#shiftSheet', '#entry'].map(s => $(s)).find(el => !el.hidden);
+  const open = ['#numpad', '#planSheet', '#capSheet', '#placeSheet', '#placeDbSheet', '#pauseSheet', '#paySheet', '#extraSheet', '#appSheet', '#calSheet', '#findSheet', '#reportSheet', '#rideSheet', '#shiftSheet', '#entry'].map(s => $(s)).find(el => !el.hidden);
   if (!open) return;
   if (e.key === 'Escape') { if (open.id === 'entry') E = null; closeSheet(open); return; }
   if (open.id === 'rideSheet' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); stepRide(e.key === 'ArrowLeft' ? -1 : 1); return; }
-  if (e.target.tagName === 'INPUT' || open.id === 'placeSheet' || open.id === 'placeDbSheet' || open.id === 'appSheet' || open.id === 'calSheet' || open.id === 'capSheet' || open.id === 'planSheet' || open.id === 'findSheet' || open.id === 'reportSheet' || open.id === 'rideSheet' || open.id === 'shiftSheet' || open.id === 'pauseSheet' || open.id === 'paySheet' || open.id === 'stepSheet') return;
+  if (e.target.tagName === 'INPUT' || open.id === 'placeSheet' || open.id === 'placeDbSheet' || open.id === 'appSheet' || open.id === 'extraSheet' || open.id === 'calSheet' || open.id === 'capSheet' || open.id === 'planSheet' || open.id === 'findSheet' || open.id === 'reportSheet' || open.id === 'rideSheet' || open.id === 'shiftSheet' || open.id === 'pauseSheet' || open.id === 'paySheet' || open.id === 'stepSheet') return;
   const k = /^[0-9]$/.test(e.key) ? e.key : e.key === 'Backspace' ? 'del' : null;
   if (!k) { if (e.key === 'Enter') (open.id === 'entry' ? $('#eSave') : $('#npOk')).click(); return; }
   e.preventDefault();
