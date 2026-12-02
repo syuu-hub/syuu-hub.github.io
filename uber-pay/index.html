@@ -48,7 +48,7 @@
   .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:15px;
               padding:8px 4px;border-radius:9px;cursor:pointer}
   .seg button.on{color:#fff;background:#48484A}
-  .inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .inputs{display:grid;grid-template-columns:1fr 1fr 34px;gap:8px;margin-top:8px}
   .field{display:block;background:var(--surface2);border-radius:12px;padding:6px 10px;border:2px solid transparent}
   .field:focus-within{border-color:var(--primary)}
   .field span{font-size:11px;color:var(--muted);font-weight:600}
@@ -119,6 +119,7 @@
         <span>Uber表示</span>
         <div class="row"><input id="uber" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"><span class="yen">円</span></div>
       </label>
+      <button class="clear" id="clear" aria-label="入力をクリア">クリア</button>
     </div>
   </section>
 
