@@ -502,8 +502,6 @@ svg{display:block}
 .kpi .dl.up{color:var(--ok)}
 .kpi .dl.down{color:var(--muted)}   /* 下がった数字に赤は使わない（赤は安全・労働時間の警告だけ） */
 .today-k{margin:14px 0 4px}
-.kpis.k2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.wx-k .kpi .dl{color:var(--muted)}
 .today-k .kpi{background:var(--bg)}
 .today-k .v.up{color:var(--ok)}
 .today-k .v.down{color:var(--muted)}   /* 下回った数字に赤は使わない */
@@ -2059,6 +2057,7 @@ function freshState() {
   };
 }
 // 設定の引き継ぎ：機能の変更で設定の形が変わった時は、ここで古い値を新しい設定に移す（消さずに引き継ぐ）
+try { localStorage.removeItem('taxiboard.wx.v1'); localStorage.removeItem('taxiboard.wx.v1.st'); } catch (e) {}   // 以前の天気（アメダス）の保存分を消す
 const SETTINGS_VER = 15;   // 15：高速代も売上に含める（以前の記録は fixTollIn で直す）
 //   // 14：売上の締め日の既定を20日に（末日のままだった設定も20日に）
 //   // 13：決済方法の「アプリ決済」をなくし、GO Pay をどの乗車でも使える決済方法に（記録は fixGoPay で直す）
@@ -2691,85 +2690,6 @@ async function resolvePending() {
 }
 window.addEventListener('online', () => { addrRetryAt = 0; geoRetryAt = 0; placeRetryAt = 0; queueAddr(); processPlaceQueue(); });
 
-/* ============================================================
-   天気：気象庁アメダス（https://www.jma.go.jp/bosai/amedas/）
-   ・営業した時間の1時間ごとの降水量（mm）と気温を、営業の場所に一番近い観測所（降水量を観測している所）から取る
-   ・アメダスの1時間ごとのデータは過去10日ほどしか公開されないので、通信できる時に少しずつ取りためる（端末内に保存）
-   ・「雨」は1時間の降水量が 0.5mm 以上
-   ============================================================ */
-const AMEDAS = 'https://www.jma.go.jp/bosai/amedas/';
-const WX_KEY = 'taxiboard.wx.v1', WX_RAIN = 0.5;
-let wxData = {};   // 'YYYYMMDDHH'（その時の1時間）→ { r: 降水量mm, t: 気温, st: 観測所 }
-try { wxData = JSON.parse(localStorage.getItem(WX_KEY)) || {}; } catch (e) {}
-let wxStations = null, wxRetryAt = 0, wxBusy = false;
-const wxKeyOf = t => { const d = new Date(t); return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}${pad2(d.getHours())}`; };
-const wxAt = t => wxData[wxKeyOf(t)] || null;
-const isRain = w => !!w && w.r >= WX_RAIN;
-// 観測所の一覧（降水量を観測している所だけ）。一度取れば端末に保存
-async function amedasStations() {
-  if (wxStations) return wxStations;
-  try { const c = JSON.parse(localStorage.getItem(WX_KEY + '.st')); if (c && c.length) return (wxStations = c); } catch (e) {}
-  const t = await getJson(AMEDAS + 'const/amedastable.json');
-  wxStations = Object.entries(t).filter(([, v]) => v.elems && v.elems[1] === '1' && v.lat && v.lon)
-    .map(([k, v]) => ({ k, n: v.kjName, lat: v.lat[0] + v.lat[1] / 60, lng: v.lon[0] + v.lon[1] / 60 }))
-    .filter(x => x.lat > 33.4 && x.lat < 35.8 && x.lng > 134.2 && x.lng < 136.1);   // 大阪・京都・兵庫の辺り
-  try { localStorage.setItem(WX_KEY + '.st', JSON.stringify(wxStations)); } catch (e) {}
-  return wxStations;
-}
-// 営業の場所（乗車地の平均。無ければ神戸）に一番近い観測所
-function wxPlaceOf(sh) {
-  const ps = ridesOf(sh.id).map(r => r.from && ridePos(r.from)).filter(Boolean);
-  return ps.length ? { lat: ps.reduce((a, p) => a + p.lat, 0) / ps.length, lng: ps.reduce((a, p) => a + p.lng, 0) / ps.length } : { lat: 34.6913, lng: 135.1830 };
-}
-// 観測所 st の、時刻 t を含む3時間分（10分ごと）を読み、1時間ごとの降水量・気温にまとめる
-async function amedasHours(st, t) {
-  const d = new Date(t), h3 = Math.floor(d.getHours() / 3) * 3;
-  const f = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(h3)}`;
-  const j = await getJson(`${AMEDAS}data/point/${st.k}/${f}.json`);
-  const out = {};
-  for (const [k, v] of Object.entries(j || {})) {
-    // k は 'YYYYMMDDHHMMSS'。HH:10〜(HH+1):00 の10分の降水量を足して、その1時間（HH時台）の降水量にする
-    const y = +k.slice(0, 4), mo = +k.slice(4, 6) - 1, da = +k.slice(6, 8), hh = +k.slice(8, 10), mi = +k.slice(10, 12);
-    const at = new Date(y, mo, da, hh, mi).getTime() - 60000, key = wxKeyOf(at);
-    const o = out[key] || (out[key] = { r: 0, t: null, n: 0, st: st.n });
-    if (v.precipitation10m && v.precipitation10m[0] != null) { o.r += v.precipitation10m[0]; o.n++; }
-    if (v.temp && v.temp[0] != null) o.t = v.temp[0];
-  }
-  for (const k in out) { out[k].r = Math.round(out[k].r * 10) / 10; if (out[k].n < 6) delete out[k]; else delete out[k].n; }   // 1時間そろった分だけ
-  return out;
-}
-// 直近10日の営業で、まだ天気のない時間を取る（通信できる時に。1回に最大8ファイル）
-async function resolveWx() {
-  if (wxBusy || navigator.onLine === false || Date.now() < wxRetryAt) return 0;
-  wxBusy = true;
-  let n = 0;
-  try {
-    const since = Date.now() - 9.5 * 86400e3, nowH = Date.now() - 3600e3;
-    const need = [];
-    for (const sh of S.shifts.filter(x => (x.end || Date.now()) >= since)) {
-      const end = Math.min(sh.end || Date.now(), nowH);
-      for (let t = Math.max(sh.start, since); t < end; t += 3600e3) if (!wxAt(t)) need.push({ sh, t });
-    }
-    if (!need.length) return 0;
-    const sts = await amedasStations();
-    const done = new Set();
-    for (const { sh, t } of need) {
-      if (done.size >= 8) break;
-      const p = wxPlaceOf(sh), st = sts.reduce((b, x) => !b || haversine(p, x) < haversine(p, b) ? x : b, null);
-      const d = new Date(t), fk = st.k + wxKeyOf(t).slice(0, 8) + Math.floor(d.getHours() / 3);
-      if (!st || done.has(fk) || wxAt(t)) continue;
-      done.add(fk);
-      Object.assign(wxData, await amedasHours(st, t)); n++;
-    }
-    // 古い天気（120日より前）は消す
-    const old = wxKeyOf(Date.now() - 120 * 86400e3);
-    for (const k of Object.keys(wxData)) if (k < old) delete wxData[k];
-    try { localStorage.setItem(WX_KEY, JSON.stringify(wxData)); } catch (e) {}
-  } catch (e) { wxRetryAt = Date.now() + 10 * 60000; }   // 通信できない・読めない時は10分あける
-  finally { wxBusy = false; }
-  return n;
-}
-
 // 住所 → 位置（国土地理院の住所検索）。手入力した住所や位置の無い施設を需要マップの正しい場所に置く
 const GSI_SEARCH = 'https://msearch.gsi.go.jp/address-search/AddressSearch';
 const GEO_KEY = 'taxiboard.geo.v2';   // v2：番地まで合わせる（以前の丁目までの結果は使わない）
@@ -3042,7 +2962,7 @@ function openRide(id, dir = 0) {
       </div>
     </section>` : '')(uberCash(r))}
     <section class="rp-sec">
-      <h3><span>乗車・降車</span><span class="num">${[(w => w ? `${isRain(w) ? '雨 ' + w.r + 'mm' : '雨なし'}${w.t != null ? '・' + w.t + '℃' : ''}` : '')(wxAt(r.start || r.ts)), r.start ? Math.round((r.ts - r.start) / 60000) + '分' : ''].filter(Boolean).join('・')}</span></h3>
+      <h3><span>乗車・降車</span><span class="num">${r.start ? Math.round((r.ts - r.start) / 60000) + '分' : ''}</span></h3>
       <div class="rd-route">${stop('from', '乗', r.start ? hhmm(r.start) : '--:--', r.from)}${stop('to', '降', hhmm(r.ts), r.to)}</div>
     </section>
     ${r.memo ? `<section class="rp-sec"><h3><span>メモ</span></h3><div class="rd-memo">${esc(r.memo)}</div></section>` : ''}`;
@@ -4713,27 +4633,6 @@ ${plView === 'map' ? (mapPts.length ? `      <div class="seg map-f" id="mapTime"
         <span class="a num">${ps.fmt(c)}</span>${placeDetail(c, rideOf)}</li>`).join('')}</ol>`
         : `<div class="ana-empty">該当なし</div>`}
 `}`)}
-    ${(() => {   // 天気：雨の時間と雨でない時間の1時間あたり（高速代を除く）・乗車回数
-      const W = { wet: { min: 0, earn: 0, n: 0 }, dry: { min: 0, earn: 0, n: 0 } };
-      for (const sh of A.shifts) {
-        const end = sh.end || Date.now();
-        for (let t = sh.start; t < end;) {
-          const d = new Date(t), next = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1).getTime(), w = wxAt(t);
-          if (w) W[isRain(w) ? 'wet' : 'dry'].min += (Math.min(next, end) - t) / 60000;
-          t = next;
-        }
-      }
-      for (const r of A.rides) { const w = wxAt(r.start || r.ts); if (w) { const x = W[isRain(w) ? 'wet' : 'dry']; x.earn += earnOf(r); x.n++; } }
-      const rate = x => x.min >= 60 ? x.earn / (x.min / 60) : null, perN = x => x.min >= 60 ? x.n / (x.min / 60) : null;
-      const rw = rate(W.wet), rd = rate(W.dry);
-      const take = rw != null && rd != null ? `雨の時 ${kv(Math.round(rw))}/時（雨でない時の ${(rw / rd).toFixed(1)}倍）` : W.dry.min + W.wet.min ? '雨の時間の記録がまだ少ない' : '天気を取りためています';
-      return fold('wx', '天気（気象庁アメダス）', take, `
-      <div class="kpis k2 wx-k">
-        <div class="kpi"><div class="k">雨の時間</div><div class="v num">${rw != null ? kv(Math.round(rw)) : '—'}<small>/時</small></div><span class="dl">${Math.round(W.wet.min / 60)}時間・${perN(W.wet) != null ? perN(W.wet).toFixed(1) + '回/時' : '—'}</span></div>
-        <div class="kpi"><div class="k">雨でない時間</div><div class="v num">${rd != null ? kv(Math.round(rd)) : '—'}<small>/時</small></div><span class="dl">${Math.round(W.dry.min / 60)}時間・${perN(W.dry) != null ? perN(W.dry).toFixed(1) + '回/時' : '—'}</span></div>
-      </div>
-      <div class="ana-note ana-scope" style="margin:8px 0 0">営業した場所に一番近いアメダスの1時間降水量が ${WX_RAIN}mm 以上を「雨」。過去10日ほどの天気を通信できる時に取りためます</div>`);
-    })()}
     ${(() => {   // 定番ルート：同じ時間帯に同じ乗車地から同じ降車地へ
       const rt = regularRoutes(A.rides).slice(0, 8), hm = v => `${Math.floor(v / 60)}:${pad2(v % 60)}`, md2 = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
       return fold('route', '定番ルート', rt.length ? `${rt[0].h}時台 ${esc(rt[0].from)} → ${esc(rt[0].to)} ${rt[0].n}回` : '同じ時間帯・同じ区間の乗車はまだありません', rt.length ? `
@@ -6723,10 +6622,7 @@ startGeo();
 queueAddr();
 // 電池の節約：画面が見えていない間は何もしない。毎秒は経過時間と時計の文字だけ（変わった時だけ書き換え）、
 //   売上・目標などの全体の描き直しは15秒ごと（記録や操作の時はその場で描き直す）
-setInterval(() => { if (!document.hidden) { queueAddr(); wxTick(); } }, 60000);
-// 天気（アメダス）：住所の設定に関係なく、通信できる時に取りためる
-async function wxTick() { if (await resolveWx() && S.settings.tab === 'ana') renderAnalysis(); }
-setTimeout(wxTick, 5000);
+setInterval(() => { if (!document.hidden) queueAddr(); }, 60000);
 let tickN = 0;
 setInterval(() => {
   if (document.hidden) return;
