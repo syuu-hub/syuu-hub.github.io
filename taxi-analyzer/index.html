@@ -4394,7 +4394,7 @@ function placeDetail(c, rideOf) {
 
 function renderAnalysis() {
   queueMicrotask(renderAdvice);   // 描き終わったらアドバイスも（どの描き直しでも）
-  const range = '90';   // 分析の期間は直近90日（前の90日と比べる）
+  const range = 'all';   // 分析の期間は全期間
   const A = analyze(range), body = $('#anaBody'), D = A.dayList;
   // 区切りの始まりを、乗車のある一番早い時間に合わせる（1日は5時始まりで数える。6時出庫の人に「5-8時」の枠を出さない）
   const s0 = Array.from({ length: 24 }, (_, i) => (5 + i) % 24).find(h => A.cnt.some(row => row[h] > 0)) ?? 5;
