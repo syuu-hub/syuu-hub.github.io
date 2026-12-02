@@ -21,9 +21,9 @@
     現金  D=0         : 表示額を受取、日報「現金収入」にメーター金額、給与で F 回収
     現金  0<D≦F       : 表示額を受取、日報「現金収入」にメーター金額、給与で（表示額−メーター）回収
     現金  D>F         : 表示額を受取、領収書を訂正（メーター−表示額）、現金収入=表示額、Uber=メーター−表示額、給与回収なし
-    クレジット D=0    : 立替 F → メーター M+F でクレジット
-    クレジット 0<D<F  : 立替（表示額−メーター）→ メーター=表示額でクレジット、領収書に割引額
-    クレジット D≧F    : 立替 F → メーター M+F でクレジット、割引額を現金で返却、領収書に割引額
+    キャッシュレス D=0    : 立替 F → メーター M+F でキャッシュレス
+    キャッシュレス 0<D<F  : 立替（表示額−メーター）→ メーター=表示額でキャッシュレス、領収書に割引額
+    キャッシュレス D≧F    : 立替 F → メーター M+F でキャッシュレス、割引額を現金で返却、領収書に割引額
 -->
 <style>
   :root{
@@ -39,16 +39,16 @@
   header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
   h1{font-size:17px;margin:0;font-weight:800;flex:1}
   .clear{border:0;background:var(--surface2);color:var(--text);font:inherit;font-size:13px;font-weight:700;
-         padding:0 14px;border-radius:12px;cursor:pointer;display:flex;align-items:center;gap:4px;white-space:nowrap}
+         padding:0 10px;border-radius:12px;cursor:pointer;display:flex;align-items:center;gap:4px;white-space:nowrap}
   .clear svg{width:15px;height:15px}
   .top{display:grid;grid-template-columns:1fr auto;gap:8px}
   .clear:active{background:var(--border)}
   .card{background:var(--surface);border-radius:16px;padding:10px;margin-bottom:8px}
   .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface2);padding:3px;border-radius:12px}
-  .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:15px;
+  .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:15px;white-space:nowrap;
               padding:8px 4px;border-radius:9px;cursor:pointer}
   .seg button.on{color:#fff;background:#48484A}
-  .inputs{display:grid;grid-template-columns:1fr 1fr 34px;gap:8px;margin-top:8px}
+  .inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
   .field{display:block;background:var(--surface2);border-radius:12px;padding:6px 10px;border:2px solid transparent}
   .field:focus-within{border-color:var(--primary)}
   .field span{font-size:11px;color:var(--muted);font-weight:600}
@@ -106,7 +106,7 @@
     <div class="top">
       <div class="seg" id="method">
         <button data-m="cash">現金</button>
-        <button data-m="credit">クレジット</button>
+        <button data-m="credit">キャッシュレス</button>
       </div>
       <button class="clear" id="clear" aria-label="入力をクリア"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>クリア</button>
     </div>
@@ -119,7 +119,6 @@
         <span>Uber表示</span>
         <div class="row"><input id="uber" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" autocomplete="off"><span class="yen">円</span></div>
       </label>
-      <button class="clear" id="clear" aria-label="入力をクリア">クリア</button>
     </div>
   </section>
 
@@ -145,7 +144,8 @@
       <li>メーターとUber端末は連動していないため、入力すると表示金額が変わる（例：1,000円 → 1,100円）。</li>
       <li>割引額 ＝ メーター ＋ 100円 − Uber表示額（自動計算）。</li>
       <li>割引がアプリ手配料を上回る場合、手配料は相殺され、給与からは回収しない。</li>
-      <li>クレジットで表示額がメーター以下の場合は、一旦全額決済し、差額を現金で返却。</li>
+      <li>キャッシュレスで表示額がメーター以下の場合は、一旦全額決済し、差額を現金で返却。</li>
+      <li>キャッシュレス（後席タブレット）は日報の「クレジット」欄に計上。</li>
       <li>訂正した領収書は納金時に提出。</li>
       <li>※処理方法は今後変更になる可能性があります。</li>
     </ul>
@@ -214,25 +214,25 @@
         salary = 0;
       }
     } else if (D === 0){
-      title = 'クレジット・割引なし';
+      title = 'キャッシュレス・割引なし';
       now.push(`${K('1/2')} → ${K('立替')} →「${FEE}」入力・確定 → ${K('その他')}`);
       now.push(`メーターが ${A(M + FEE)} になったのを確認`);
-      now.push(`後席タブレットでクレジット決済`);
+      now.push(`後席タブレットでキャッシュレス決済`);
       rep['クレジット'] = M + FEE;
     } else if (D < FEE){
-      title = 'クレジット・割引あり';
+      title = 'キャッシュレス・割引あり';
       now.push(`メーターの ${K('発行')} で領収書を出す`);
       now.push(`${K('1/2')} → ${K('立替')} →「${U - M}」入力・確定 → ${K('その他')}`);
       now.push(`メーターが ${A(U)} になったのを確認`);
-      now.push(`後席タブレットでクレジット決済`);
+      now.push(`後席タブレットでキャッシュレス決済`);
       after.push(receipt(D));
       rep['クレジット'] = U;
     } else {
-      title = 'クレジット・割引あり（表示がメーター以下）';
+      title = 'キャッシュレス・割引あり（表示がメーター以下）';
       now.push(`メーターの ${K('発行')} で領収書を出す`);
       now.push(`${K('1/2')} → ${K('立替')} →「${FEE}」入力・確定 → ${K('その他')}`);
       now.push(`メーターが ${A(M + FEE)} になったのを確認`);
-      now.push(`後席タブレットでクレジット決済`);
+      now.push(`後席タブレットでキャッシュレス決済`);
       now.push(`割引分 ${A(D)} を現金でお返しする`);
       after.push(receipt(D));
       rep['クレジット'] = M + FEE;
