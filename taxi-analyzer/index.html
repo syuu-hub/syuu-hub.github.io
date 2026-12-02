@@ -494,6 +494,10 @@ svg{display:block}
 .kpi .dl{font-size:11px;font-weight:700;margin-top:2px;color:var(--faint);white-space:nowrap}
 .kpi .dl.up{color:var(--ok)}
 .kpi .dl.down{color:var(--muted)}   /* 下がった数字に赤は使わない（赤は安全・労働時間の警告だけ） */
+.today-k{margin:14px 0 4px}
+.today-k .kpi{background:var(--bg)}
+.today-k .v.up{color:var(--ok)}
+.today-k .v.down{color:var(--muted)}   /* 下回った数字に赤は使わない */
 .kpi.main{background:var(--accent-soft);border:1px solid rgba(255,176,32,.35)}
 .kpi.main .v{color:var(--accent)}
 .pl-sort{margin:0 0 6px}
@@ -4273,8 +4277,36 @@ function eventLines(day, inHours) {
   const when = e.ship ? e.start + ' 入港' : e.day ? '〜' + e.end : e.end ? e.end + 'ごろ終演' : '';
   return `<li class="ev-li" data-info="${k}" role="button" tabindex="0"><span class="ic ev">催</span><div><b>${when}</b> ${esc(e.venue)}${list.length > 1 ? ` <span class="ev-more">ほか${list.length - 1}件</span>` : ''}<small>${esc(e.title)}</small></div><span class="ev-go" aria-hidden="true">›</span></li>`;
 }
+// 出庫後：その日の営業の分析（いまの売上・いつもの同じ時刻との比較・1時間あたり・実車率・ステップ目標の達成）
+function todayPlan(cur, A, D, perHour) {
+  const kv = n => n >= 100000 ? compactYen(n) : yen(n), r100 = v => kv(Math.round(v / 100) * 100);
+  const st = shiftStats(cur), now = Date.now(), el = now - cur.start, dow = new Date(cur.start).getDay();
+  const goal = dailyNeed(cur.start), sales = st.sales;
+  // いつもの同じ時刻：過去の営業（同じ曜日が3日以上ならその曜日）の、出庫から同じ時間までの売上・回数の中央値
+  const past = A.shifts.filter(sh => sh.end && sh.id !== cur.id && sh.end - sh.start >= el * 0.8);
+  const same = past.filter(sh => new Date(sh.start).getDay() === dow), use = same.length >= 3 ? same : past;
+  const upto = sh => ridesOf(sh.id).filter(r => r.ts <= sh.start + el);
+  const uSales = use.length >= 3 ? quant(use.map(sh => upto(sh).reduce((a, r) => a + r.total, 0)), .5) : null;
+  const uCount = use.length >= 3 ? quant(use.map(sh => upto(sh).length), .5) : null;
+  const sp = goal ? stepPlan(cur) : null;
+  const diff = uSales != null ? sales - uSales : null;
+  return `<div class="ana-card plan">
+      <div class="phead"><span class="pk">今日の営業</span><span class="pday">${hhmm(cur.start)} 出庫・${dur(el)}</span></div>
+      <div class="pexp"><span class="v num">${yen(sales)}</span><span class="r">いま</span>${goal ? `<span class="pp num">${Math.round(sales / goal * 100)}<small>%</small></span>` : ''}</div>
+${goal ? `<div class="pbar"><i style="width:${Math.min(100, sales / goal * 100).toFixed(1)}%"></i></div>
+      <div class="plbl num"><span>必要 <b>${r100(goal)}</b></span><span>${sales >= goal ? `＋${r100(sales - goal)}` : `あと ${r100(goal - sales)}`}</span></div>` : ''}
+      <div class="kpis k3 today-k">
+        <div class="kpi"><div class="k">いつもとの差</div><div class="v num ${diff == null ? '' : diff >= 0 ? 'up' : 'down'}">${diff == null ? '—' : (diff >= 0 ? '＋' : '−') + r100(Math.abs(diff))}</div>${uSales != null ? `<span class="dl">いつも ${r100(uSales)}</span>` : ''}</div>
+        <div class="kpi"><div class="k">1時間あたり</div><div class="v num">${st.hourly != null ? kv(Math.round(st.hourly)) : '—'}</div>${perHour ? `<span class="dl">いつも ${kv(Math.round(perHour))}</span>` : ''}</div>
+        <div class="kpi"><div class="k">乗車</div><div class="v num">${st.count}<small>回</small></div>${uCount != null ? `<span class="dl">いつも ${Math.round(uCount)}回</span>` : ''}</div>
+      </div>
+${sp ? `<div class="sub-h">ステップ目標<span>${sp.passed.length ? `達成 ${sp.hits}/${sp.passed.length}` : 'いまの売上から'}</span></div>
+      ${stepsHtml(sp)}` : ''}
+    </div>`;
+}
 function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
   if (D.length < 3) return '';
+  if (curShift()) return todayPlan(curShift(), A, D, perHour);   // 出庫後はその日の分析
   const kv = n => n >= 100000 ? compactYen(n) : yen(n);
   const k1 = v => (v / 1000).toFixed(v >= 10000 ? 0 : 1);
   const r100 = v => kv(Math.round(v / 100) * 100);
