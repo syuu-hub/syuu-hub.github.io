@@ -4354,21 +4354,13 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
       <div class="pexp"><span class="v num">${r100(est)}</span><span class="r">見込み</span>${goal ? `<span class="pp num">${Math.round(est / goal * 100)}<small>%</small></span>` : ''}</div>
 ${goal ? `<div class="pbar"><i style="width:${Math.min(100, est / goal * 100).toFixed(1)}%"></i></div>
       <div class="plbl num"><span>必要 <b>${r100(goal)}</b></span><span>${est >= goal ? `＋${r100(est - goal)}` : `あと ${r100(goal - est)}`}</span></div>
-      <div class="sub-h">ステップ目標<span>${cur ? 'いまの売上から逆算した、これからの累計' : `いつもの出庫 ${hhmm(usualStart(nd, dow))} の場合・何時までにいくら`}</span></div>
+      <div class="sub-h">ステップ目標<span>${cur ? 'いまの売上から' : `${hhmm(usualStart(nd, dow))} 出庫の場合`}</span></div>
       ${stepsHtml(cur ? stepPlan(cur) : stepPlan(null, 0, goal, usualStart(nd, dow)))}` : ''}
-      <ul class="plist">
-        ${goGroups.map(goRow).join('')}
-        ${restSlot ? `<li><span class="ic rest">▼</span><div><b>${restSlot.b.label}時</b> は休憩に</div></li>` : ''}
-        ${standLine}
-        ${eventLines(nd, h => usual(h) || usual((h + 1) % 24))}
-      </ul>
-      <div class="tipgrp">
-      <div class="sub-h">${wname}の時間割（千円/時）</div>
-      <div class="pstrip-wrap"><div class="pstrip" style="grid-template-columns:repeat(${shown.length},minmax(44px,1fr))">${shown.map(s => `<span class="c num">${s.b.head}</span>`).join('')}${shown.map(s => s.rate == null
-        ? `<button class="na${s.out ? ' out' : ''}" aria-pressed="false" data-tip="${s.b.label}時　記録なし"></button>`
-        : `<button class="${heatLv(s.rate / Math.max(1, perHour)).cls} ${tops.has(s.b) ? 'top' : ''} num" aria-pressed="false" data-tip="${wname} ${s.b.label}時　${yen(Math.round(s.rate))}/時　平均の${(s.rate / Math.max(1, perHour)).toFixed(1)}倍">${k1(s.rate)}</button>`).join('')}</div></div>
-      <div class="ana-tip"></div>
-      </div>
+      ${(() => {   // やることは大事な順に3つまで（稼げる時間 → 休む時間 → 乗り場の待ち → イベント）。曜日の時間割は「くわしく見る」の表で
+        const items = [...goGroups.map(goRow), restSlot ? `<li><span class="ic rest">▼</span><div><b>${restSlot.b.label}時</b> は休憩に</div></li>` : '', standLine, eventLines(nd, h => usual(h) || usual((h + 1) % 24))]
+          .join('').split('</li>').filter(x => x.trim()).slice(0, 3).map(x => x + '</li>');
+        return items.length ? `<ul class="plist">${items.join('')}</ul>` : '';
+      })()}
     </div>`;
   return html;
 }
