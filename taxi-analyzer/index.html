@@ -573,6 +573,48 @@ svg{display:block}
 .heat-legend .avg{flex-basis:100%;color:var(--faint)}
 .heat-legend i.na{border:1px dashed var(--line-2)}
 .trend svg{display:block;width:100%;height:140px;overflow:visible}
+/* 傾向のグラフ：1つの系列は灰色、一番の値だけオレンジ。線は2px、棒は最大24px・上の角だけ丸く */
+.kpi-sp .kpi{justify-content:flex-start}
+.spark{position:relative;display:block;width:100%;height:22px;margin:4px 0 2px}
+.spark svg{display:block;width:100%;height:100%;overflow:visible}
+.spark polyline{fill:none;stroke:#6B7584;stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.spark i{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--surface-2)}
+.kpi-sp .kpi.main .spark i{box-shadow:0 0 0 2px var(--surface-2)}
+.lms{position:relative;display:grid;gap:10px}
+.lm-h{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--muted);margin-bottom:4px}
+.lm-h b{font-size:15px;color:var(--text);font-weight:800}
+.lm-p{position:relative;height:52px;border-bottom:1px solid var(--line-2)}
+.lm-p svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.lm-p polyline{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.lm-p .ar{fill:var(--accent);opacity:.1}
+.lm-dot{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--surface)}
+.lm-avg{position:absolute;left:0;right:0;border-top:1px solid var(--line-2)}
+.lm-hit{position:absolute;inset:0;display:grid}
+.lm-hit button{padding:0;border-radius:4px;background:transparent}
+.lm-hit button[aria-pressed="true"]{background:rgba(236,239,243,.07);box-shadow:inset 1px 0 0 rgba(236,239,243,.35)}
+.vc-h{font-size:12px;color:var(--muted);margin:2px 0 4px}
+.vgrp + .vgrp{margin-top:12px}
+.vc{position:relative;display:grid;gap:2px;align-items:end;border-bottom:1px solid var(--line-2)}
+.vc-avg{position:absolute;left:0;right:0;border-top:1px solid rgba(236,239,243,.28);pointer-events:none}
+.vb{position:relative;height:100%;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;padding:0;border-radius:4px 4px 0 0;background:transparent}
+.vb i{display:block;width:min(72%,24px);border-radius:4px 4px 0 0;background:#6B7584}
+.vb.hi i{background:var(--accent)}
+.vb .cap{font-size:10px;color:var(--muted);white-space:nowrap;letter-spacing:-.02em}
+.vb.hi .cap{color:var(--text);font-weight:700}
+.vb[aria-pressed="true"]{background:rgba(236,239,243,.07)}
+.vb[aria-pressed="true"] i{filter:brightness(1.25)}
+.vx{display:grid;gap:2px;margin-top:4px}
+.vx span{font-size:10px;color:var(--faint);text-align:center;white-space:nowrap;overflow:visible}
+.hb{list-style:none;display:grid;gap:2px}
+.hb li{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 6px;margin:0 -6px;border-radius:8px;cursor:pointer}
+.hb li[aria-pressed="true"]{background:var(--surface-2)}
+.hb .nm{font-size:14px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.hb .nm small{display:block;font-size:11px;font-weight:500;color:var(--faint)}
+.hb .bar{display:block;height:8px;border-radius:0 4px 4px 0;background:var(--surface-2);overflow:hidden;margin:0}
+.hb .bar i{display:block;height:100%;border-radius:0 4px 4px 0;background:#6B7584}
+.hb .bar i.hi{background:var(--accent)}
+.hb b{font-size:15px;font-weight:800;white-space:nowrap}
+.hb b small{font-size:11px;color:var(--muted);font-weight:600;margin-left:1px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--muted);margin-top:6px;white-space:nowrap}
 .legend i.dash{width:16px;height:2px;border-radius:0;background:repeating-linear-gradient(90deg,var(--text) 0 4px,transparent 4px 7px);opacity:.7}
 .legend i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:5px;vertical-align:2px}
@@ -4135,9 +4177,6 @@ function renderAnalysis() {
     return { perHour: ms ? earn / (ms / 3600e3) : 0, perDay: D2.length ? sales / D2.length : 0, occ: work ? occ / work : 0, perRide: A2.rides.length ? sales / A2.rides.length : 0 };
   };
   const K = kpi(A, D);
-  const P = range === 'all' ? null : (() => { const B = analyze(range, +range); return B.dayList.length >= 2 && B.rides.length >= 3 ? kpi(B, B.dayList) : null; })();
-  const delta = (k, pt) => { if (!P || !P[k]) return ''; const d = pt ? (K[k] - P[k]) * 100 : (K[k] / P[k] - 1) * 100; if (Math.abs(d) < .5) return '<span class="dl">前期間と同じ</span>';
-    return `<span class="dl ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d).toFixed(pt ? 1 : 0)}${pt ? 'pt' : '%'}</span>`; };
   const perHour = K.perHour, avgDay = K.perDay;
 
   // ── 少ない記録で「たまたま良かった」所が上位にならないよう、全体の平均へ寄せて推定する（経験ベイズの縮小推定）
@@ -4186,12 +4225,118 @@ function renderAnalysis() {
     .filter(c => { const k = placeName(c); if (plSeen.has(k)) return false; plSeen.add(k); return true; }).slice(0, 6);
   const plMax = Math.max(...plRows.map(c => ps.v(c)), 1e-9);
 
-  // ── 推移
-  const trendW = 320, trendH = 110, maxY = Math.max(...D.map(d => d.sales), 1);
-  const bx = i => 6 + i * (trendW - 12) / Math.max(1, D.length - 1), by = v => trendH - v / maxY * (trendH - 6);
-  const bw = Math.max(2, Math.min(10, (trendW - 12) / D.length - 2));
-  const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
   const plan = nextPlan(A, D, { perHour, hiFrom, effOf, shrink });
+  const pct0 = v => Math.round(v * 100) + '<small>%</small>';
+  // ── 週ごと（月曜はじまり）：1日あたりの売上・1時間あたり・実車率・1回あたり
+  const dayOfShift = new Map(A.shifts.map(sh => [sh.id, dayKey(new Date(sh.start))]));
+  const monOf = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
+  const group = keyOf => { const m = new Map();
+    for (const d of D) { const k = keyOf(d.t), x = m.get(k) || { k, days: [], rides: [] }; x.days.push(d); m.set(k, x); }
+    const dk = new Map(D.map(d => [d.k, keyOf(d.t)]));
+    for (const r of A.rides) { const x = m.get(dk.get(dayOfShift.get(r.shiftId))); if (x) x.rides.push(r); }
+    return [...m.values()].sort((a, b) => a.k - b.k).map(x => ({ ...x, ...kpi({ rides: x.rides }, x.days) })); };
+  let W = group(monOf);
+  const byWeek = W.length >= 4;   // 4週に満たない時は日ごと
+  if (!byWeek) W = group(t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); });
+  W = W.slice(-26);
+  const wLbl = w => { const a = new Date(w.k); return byWeek ? `${a.getMonth() + 1}/${a.getDate()}〜の週` : `${a.getMonth() + 1}/${a.getDate()}（${WEEKDAYS[a.getDay()]}）`; };
+  // 直近4週とその前の4週の比べ（傾向）
+  const cut = Date.now() - 28 * 86400e3, cut2 = cut - 28 * 86400e3;
+  const sub = (a, b) => { const ds = D.filter(d => d.t >= a && d.t < b), ks = new Set(ds.map(d => d.k)); return ds.length >= 3 ? kpi({ rides: A.rides.filter(r => ks.has(dayOfShift.get(r.shiftId))) }, ds) : null; };
+  const N4 = sub(cut, Infinity), P4 = sub(cut2, cut);
+  const trendDl = (k, pt) => { if (!N4 || !P4 || !P4[k]) return '<span class="dl">直近4週の比べは記録がそろってから</span>';
+    const d = pt ? (N4[k] - P4[k]) * 100 : (N4[k] / P4[k] - 1) * 100;
+    return Math.abs(d) < .5 ? '<span class="dl">直近4週 横ばい</span>' : `<span class="dl ${d > 0 ? 'up' : 'down'}">直近4週 ${d > 0 ? '▲' : '▼'}${Math.abs(d).toFixed(pt ? 1 : 0)}${pt ? 'pt' : '%'}</span>`; };
+  // 小さな折れ線（KPIの下）：灰色の線、最後の点だけ強調
+  const spark = vals => { const v = vals.filter(x => x != null); if (v.length < 2) return '';
+    const lo = Math.min(...v), hi = Math.max(...v), y = x => 26 - (hi > lo ? (x - lo) / (hi - lo) : .5) * 22, X = i => i / (vals.length - 1) * 100;
+    const pts = vals.map((x, i) => x == null ? null : `${X(i).toFixed(1)},${y(x).toFixed(1)}`).filter(Boolean).join(' ');
+    return `<span class="spark"><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg><i style="left:${X(vals.length - 1)}%;top:${(y(vals.at(-1)) / 30 * 100).toFixed(1)}%"></i></span>`; };
+
+  // 折れ線の小さな並び（同じ横軸）：1行に1つの指標。下の透明な列をタップすると、その週の値を全部出す
+  const lineRow = (label, vals, fmt, avg) => { const v = vals.filter(x => x != null); if (!v.length) return '';
+    const pad = (Math.max(...v) - Math.min(...v)) * .25 || Math.max(...v) * .1 || 1, lo = Math.max(0, Math.min(...v) - pad), hi = Math.max(...v) + pad,   // 変化が見えるよう、値の範囲に合わせる
+      X = i => vals.length > 1 ? i / (vals.length - 1) * 100 : 50, Y = x => 100 - (x - lo) / (hi - lo) * 100;
+    const pts = vals.map((x, i) => x == null ? null : [X(i), Y(x)]).filter(Boolean);
+    const line = pts.map(q => q.map(n => n.toFixed(1)).join(',')).join(' ');
+    const area = pts.length > 1 ? `M${pts[0][0].toFixed(1)},100 L${line.replace(/ /g, ' L')} L${pts.at(-1)[0].toFixed(1)},100 Z` : '';
+    const last = pts.at(-1);
+    return `<div class="lm"><div class="lm-h"><span>${label}</span><b class="num">${fmt(vals.at(-1) ?? v.at(-1))}</b></div>
+        <div class="lm-p"><span class="lm-avg" style="top:${Y(avg).toFixed(1)}%"></span>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="ar" d="${area}"/><polyline points="${line}"/></svg>
+          <i class="lm-dot" style="left:${last[0].toFixed(1)}%;top:${last[1].toFixed(1)}%"></i></div></div>`; };
+  const wAvg = f => mean(W.map(f).filter(x => x != null && x > 0));
+  const trendHtml = `<div class="lms">
+      ${lineRow('1日あたりの売上', W.map(w => w.perDay), kv, wAvg(w => w.perDay))}
+      ${lineRow('1時間あたり', W.map(w => w.perHour || null), kv, wAvg(w => w.perHour))}
+      ${lineRow('実車率', W.map(w => w.occ || null), v => Math.round(v * 100) + '%', wAvg(w => w.occ))}
+      <div class="lm-hit" style="grid-template-columns:repeat(${W.length},minmax(0,1fr))">${W.map(w => `<button aria-pressed="false" aria-label="${wLbl(w)}"
+        data-tip="${wLbl(w)}：1日あたり ${yen(Math.round(w.perDay))}・1時間あたり ${w.perHour ? yen(Math.round(w.perHour)) : '—'}・実車率 ${Math.round(w.occ * 100)}%・${w.days.length}日 ${w.rides.length}回"></button>`).join('')}</div>
+    </div>
+    <div class="taxis num"><span>${wLbl(W[0]).replace(/〜の週|（.）/, '')}</span><span>${wLbl(W.at(-1)).replace(/〜の週|（.）/, '')}</span></div>
+    <div class="ana-note wrap">${byWeek ? '週ごと（月曜はじまり）' : '日ごと（4週たまると週ごと）'}・横線は平均・右端の値が最新</div>
+    <div class="ana-tip"></div>`;
+  const wFirst = W.slice(0, Math.min(4, Math.floor(W.length / 2))), wLast = W.slice(-Math.min(4, Math.floor(W.length / 2)));
+  const trendTake = W.length >= 4 && mean(wFirst.map(w => w.perDay)) ? (r => Math.abs(r - 1) < .03 ? '1日あたりの売上は横ばい' : `1日あたりの売上は${r > 1 ? '上向き' : '下向き'}（はじめの${wFirst.length}${byWeek ? '週' : '日'}の${r.toFixed(2)}倍）`)(mean(wLast.map(w => w.perDay)) / mean(wFirst.map(w => w.perDay))) : 'まだ記録が少ないです';
+
+  // 縦棒（1つの系列）：一番の棒だけ強調、ほかは灰色。横線は平均。棒をタップで値
+  const cols = (items, { h = 104, avg, caps = true } = {}) => { const mx = Math.max(...items.map(x => x.v || 0), 1);
+    return `<div class="vc" style="grid-template-columns:repeat(${items.length},minmax(0,1fr));height:${h}px">
+        ${avg ? `<span class="vc-avg" style="bottom:${(avg / mx * 100 * .86).toFixed(1)}%"></span>` : ''}
+        ${items.map(x => `<button class="vb ${x.hi ? 'hi' : ''} ${x.v ? '' : 'na'}" aria-pressed="false" aria-label="${x.tip}" data-tip="${x.tip}">${caps && x.v ? `<span class="cap num">${x.cap}</span>` : ''}<i style="height:${x.v ? Math.max(2, x.v / mx * 86).toFixed(1) : 0}%"></i></button>`).join('')}
+      </div>
+      <div class="vx num" style="grid-template-columns:repeat(${items.length},minmax(0,1fr))">${items.map(x => `<span>${x.x}</span>`).join('')}</div>`; };
+  const k1c = v => v >= 10000 ? (v / 10000).toFixed(1).replace(/\.0$/, '') + '万' : (v / 1000).toFixed(1) + '千';
+
+  // ── 曜日のくせ（月〜日）：1日あたりの売上と1時間あたり
+  const DW = [1, 2, 3, 4, 5, 6, 0].map(dw => { const ds = D.filter(d => d.dow === dw), ms = sumOf(ds, d => d.ms);
+    return { dw, n: ds.length, perDay: ds.length ? sumOf(ds, d => d.sales) / ds.length : 0, perHour: ms >= 3600e3 ? sumOf(ds, d => d.earn) / (ms / 3600e3) : 0 }; });
+  const dwTop = k => DW.filter(x => x[k]).sort((a, b) => b[k] - a[k])[0];
+  const dwDay = dwTop('perDay'), dwHour = dwTop('perHour');
+  const dowHtml = `<div class="vgrp"><div class="vc-h">1日あたりの売上</div>
+      ${cols(DW.map(x => ({ v: x.perDay, hi: x === dwDay, cap: k1c(x.perDay), x: WEEKDAYS[x.dw], tip: `${WEEKDAYS[x.dw]}曜：1日あたり ${yen(Math.round(x.perDay))}（${x.n}日）` })), { avg: avgDay })}</div>
+    <div class="vgrp"><div class="vc-h">1時間あたり</div>
+      ${cols(DW.map(x => ({ v: x.perHour, hi: x === dwHour, cap: k1c(x.perHour), x: WEEKDAYS[x.dw], tip: `${WEEKDAYS[x.dw]}曜：1時間あたり ${x.perHour ? yen(Math.round(x.perHour)) : '記録なし'}（${x.n}日）` })), { avg: perHour })}</div>
+    <div class="ana-note wrap">オレンジは一番高い曜日・横線は全体の平均</div>
+    <div class="ana-tip"></div>`;
+  const dowTake = dwDay ? `${WEEKDAYS[dwDay.dw]}曜が一番 1日 ${k1c(dwDay.perDay)}（平均の${(dwDay.perDay / Math.max(1, avgDay)).toFixed(1)}倍）` : '';
+
+  // ── 時間帯のくせ（1時間ごと）：1時間あたりと、1時間に乗せた回数。営業した時間が合計1時間以上の時間だけ
+  const HR = Array.from({ length: 24 }, (_, i) => (s0 + i) % 24).map(h => { const du = sumOf(A.duty, row => row[h]), sa = sumOf(A.sales, row => row[h]), c = sumOf(A.cnt, row => row[h]);
+    return { h, du, c, rate: du >= 60 ? sa / (du / 60) : 0, per: du >= 60 ? c / (du / 60) : 0 }; });
+  const hrOn = HR.map(x => x.du >= 60), hA = hrOn.indexOf(true), hB = hrOn.lastIndexOf(true);
+  const HRs = hA < 0 ? [] : HR.slice(hA, hB + 1);
+  const hTop = k => HRs.filter(x => x[k]).sort((a, b) => b[k] - a[k])[0];
+  const hRate = hTop('rate'), hPer = hTop('per');
+  const hx = x => x.h % 3 === 0 || x === HRs[0] ? x.h : '';
+  const hourHtml = HRs.length ? `<div class="vgrp"><div class="vc-h">1時間あたり</div>
+      ${cols(HRs.map(x => ({ v: x.rate, hi: x === hRate, cap: '', x: hx(x), tip: `${x.h}時台：1時間あたり ${x.rate ? yen(Math.round(x.rate)) : '記録が少ない'}（営業 ${Math.round(x.du / 60)}時間・${x.c}回）` })), { avg: perHour, caps: false })}</div>
+    <div class="vgrp"><div class="vc-h">1時間に乗せた回数</div>
+      ${cols(HRs.map(x => ({ v: x.per, hi: x === hPer, cap: '', x: hx(x), tip: `${x.h}時台：1時間に ${x.per.toFixed(1)}回（営業 ${Math.round(x.du / 60)}時間・${x.c}回）` })), { h: 72, caps: false })}</div>
+    <div class="ana-note wrap">乗車時刻の時間ごと・横線は全体の平均・オレンジは一番高い時間</div>
+    <div class="ana-tip"></div>` : '<div class="ana-empty">記録が少ないです</div>';
+  const hourTake = hRate ? `${hRate.h}時台が一番 ${kv(Math.round(hRate.rate))}/時${hPer && hPer !== hRate ? `・回数は${hPer.h}時台` : ''}` : '';
+
+  // ── 運賃の分布（1,000円ごと。1万円以上はまとめる）：高額の範囲を強調
+  const fares = A.rides.map(r => r.total), FB = Array.from({ length: 11 }, (_, i) => ({ i, n: 0 }));
+  for (const f of fares) FB[Math.min(10, Math.floor(f / 1000))].n++;
+  const fbA = FB.findIndex(x => x.n), FBs = FB.slice(Math.max(0, fbA));
+  const fMed = quant(fares, .5), hiShare = hiN / Math.max(1, fares.length);
+  const fareHtml = `${cols(FBs.map(x => ({ v: x.n, hi: x.i * 1000 >= hiFrom, cap: Math.round(x.n / fares.length * 100) + '%',
+      x: x.i === 10 ? '1万〜' : x.i, tip: `${x.i === 10 ? '10,000円以上' : `${yen(x.i * 1000)}〜${yen(x.i * 1000 + 999)}`}：${x.n}回（${Math.round(x.n / fares.length * 100)}%）` })))}
+    <div class="ana-note wrap">横軸は千円（その金額から）・オレンジは高額（${hiFrom >= 100000 ? compactYen(hiFrom) : yen(hiFrom)}以上${hiAuto ? '・自動' : ''}）</div>
+    <div class="ana-tip"></div>`;
+  const fareTake = `真ん中 ${yen(Math.round(fMed / 100) * 100)}・高額 ${Math.round(hiShare * 100)}%`;
+
+  // ── 乗せ方：待ち時間込みの1時間あたり（横棒・高い順）と回数の割合
+  const KE = kindEff(A.rides, effOf, perHour, 3), keMax = Math.max(...KE.map(x => x.eff), 1);
+  const kindHtml = KE.length ? `<ol class="hb">${KE.map((x, i) => `<li data-tip="${esc(x.l)}：待ち時間込み ${yen(Math.round(x.eff))}/時・${x.n}回（${Math.round(x.n / A.rides.length * 100)}%）・1回あたり 待ち＋乗車 ${Math.round(x.min / x.n)}分" aria-pressed="false" role="button" tabindex="0">
+        <span class="nm">${esc(x.l)}<small class="num">${x.n}回・${Math.round(x.n / A.rides.length * 100)}%</small></span>
+        <span class="bar"><i class="${i === 0 ? 'hi' : ''}" style="width:${(x.eff / keMax * 100).toFixed(1)}%"></i></span>
+        <b class="num">${kv(Math.round(x.eff))}<small>/時</small></b></li>`).join('')}</ol>
+    <div class="ana-note wrap">乗せた売上 ÷（前の降車からの待ち＋乗車の時間）・3回以上の乗せ方</div>
+    <div class="ana-tip"></div>` : '<div class="ana-empty">乗車時刻のある記録が少ないです</div>';
+  const kindTake = KE.length >= 2 ? `${KE[0].l}が一番 ${kv(Math.round(KE[0].eff))}/時（${KE.at(-1).l}の${(KE[0].eff / KE.at(-1).eff).toFixed(1)}倍）` : KE.length ? `${KE[0].l} ${kv(Math.round(KE[0].eff))}/時` : '';
 
   // 「くわしく見る」：見出しの下に要点を1行、その下にグラフ（常に表示）
   const fold = (id, title, take, inner, cls = '') => `<div class="ana-card ana-fold ${cls}" data-af="${id}">
@@ -4203,15 +4348,18 @@ function renderAnalysis() {
     ${plan}
     <div id="advSlot"></div>
     ${reviewHtml()}
-    <div class="ana-sh">${range === 'all' ? '全期間' : '直近' + range + '日'}の成績</div>
-    <div class="kpis k3">
-      <div class="kpi main"><div class="k">1時間あたり</div><div class="v num">${kv(Math.round(K.perHour))}</div>${delta('perHour')}</div>
-      <div class="kpi"><div class="k">実車率</div><div class="v num">${Math.round(K.occ * 100)}<small>%</small></div>${delta('occ', true)}</div>
-      <div class="kpi"><div class="k">1回あたり</div><div class="v num">${kv(Math.round(K.perRide))}</div>${delta('perRide')}</div>
+    <div class="ana-sh">全期間の成績</div>
+    <div class="kpis k3 kpi-sp">
+      <div class="kpi main"><div class="k">1時間あたり</div><div class="v num">${kv(Math.round(K.perHour))}</div>${spark(W.map(w => w.perHour || null))}${trendDl('perHour')}</div>
+      <div class="kpi"><div class="k">実車率</div><div class="v num">${pct0(K.occ)}</div>${spark(W.map(w => w.occ || null))}${trendDl('occ', true)}</div>
+      <div class="kpi"><div class="k">1回あたり</div><div class="v num">${kv(Math.round(K.perRide))}</div>${spark(W.map(w => w.perRide || null))}${trendDl('perRide')}</div>
     </div>
 
-    <div class="ana-sh">くわしく見る</div>
-    <div class="ana-note ana-scope">あなたの記録の中での比較です（行っていない場所・時間は評価できません）。1時間あたり・時間効率は高速代を除いた額</div>
+    <div class="ana-sh">傾向</div>
+    <div class="ana-note ana-scope">あなたの記録の中での比較です（行っていない場所・時間は評価できません）。1時間あたりは高速代を除いた額。グラフはタップで数字</div>
+    ${fold('trend', '推移', trendTake, trendHtml, 'trend')}
+    ${fold('dow', '曜日のくせ', dowTake, dowHtml)}
+    ${fold('hour', '時間帯のくせ', hourTake, hourHtml)}
     ${fold('heat', '曜日×時間帯（千円/時）', heatTake, `
       <div class="heat-wrap"><div class="heat" style="grid-template-columns:1.5em repeat(${heatCols.length},minmax(${heatCols.length > 8 ? 30 : 0}px,1fr))">
         <span></span>${heatCols.map(b => `<span class="c num">${b.head}</span>`).join('')}
@@ -4229,6 +4377,8 @@ function renderAnalysis() {
       <div class="heat-legend"><span>稼げない</span><span class="scale">${HEAT_LV.slice().reverse().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>稼げる</span></div>
       <div class="ana-tip"></div>
 `)}
+    ${fold('fare', '運賃の分布', fareTake, fareHtml)}
+    ${fold('kind', '乗せ方', kindTake, kindHtml)}
     ${fold('place', '乗車地', plTake, `
       <div class="seg pl-sort" id="plSort">${Object.values(PS).map(x => `<button data-ps="${x.k}" aria-pressed="${x === ps}">${x.label}</button>`).join('')}</div>
       ${plRows.length ? `<ol class="prank">${plRows.map((c, i) => `<li class="${PL_OPEN.has(c.key) ? 'open' : ''}" data-pl="${esc(c.key)}" role="button" tabindex="0" aria-expanded="${PL_OPEN.has(c.key)}">
@@ -4238,18 +4388,6 @@ function renderAnalysis() {
         <span class="a num">${ps.fmt(c)}</span>${placeDetail(c, rideOf)}</li>`).join('')}</ol>`
         : `<div class="ana-empty">該当なし</div>`}
 `)}
-    ${fold('trend', '売上の推移', `${kv(Math.round(K.perDay))}/日 ${delta('perDay')}`, `
-      <svg viewBox="0 0 ${trendW} ${trendH}" preserveAspectRatio="none" role="img" aria-label="営業日ごとの売上">
-        <line x1="0" y1="${trendH}" x2="${trendW}" y2="${trendH}" stroke="var(--line-2)" stroke-width="1"/>
-        ${D.map((d, i) => `<rect class="tb" x="${(bx(i) - bw / 2).toFixed(1)}" y="${by(d.sales).toFixed(1)}" width="${bw.toFixed(1)}" height="${(trendH - by(d.sales)).toFixed(1)}" rx="2"
-          fill="${d.sales >= avgDay ? 'var(--accent)' : '#6B7584'}" data-tip="${ymdShow(d.t)}（${WEEKDAYS[d.dow]}）：${yen(d.sales)}・${d.n}回・${d.ms ? kv(Math.round(d.earn / (d.ms / 3600e3))) + '/時' : ''}" aria-pressed="false"/>`).join('')}
-        <line x1="0" y1="${by(avgDay).toFixed(1)}" x2="${trendW}" y2="${by(avgDay).toFixed(1)}" stroke="var(--text)" stroke-opacity=".5" stroke-dasharray="4 4" stroke-width="1"/>
-        ${D.length >= 7 ? `<polyline fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${D.map((d, i) => `${bx(i).toFixed(1)},${by(mean(D.slice(Math.max(0, i - 6), i + 1).map(x => x.sales))).toFixed(1)}`).join(' ')}"/>` : ''}
-      </svg>
-      <div class="taxis num"><span>${md(D[0].t)}</span><span>${md(D[Math.floor((D.length - 1) / 2)].t)}</span><span>${md(D[D.length - 1].t)}</span></div>
-      <div class="legend"><span><i class="dash"></i>1日あたり</span><span><i style="background:var(--accent)"></i>それより多い日</span><span><i style="background:#6B7584"></i>少ない日</span>${D.length >= 7 ? '<span><i style="background:var(--text)"></i>直近7日の平均</span>' : ''}</div>
-      <div class="ana-tip"></div>
-`, 'trend')}
     `;
   // 時間割がスクロールする時は「走る」時間が見える位置へ
   const pw = body.querySelector('.pstrip-wrap'), top = pw && pw.querySelector('.top');
