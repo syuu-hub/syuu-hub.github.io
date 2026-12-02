@@ -3110,13 +3110,6 @@ function monthData(y, m) {
 
 // 月の労働時間の上限と残り出勤日（固定休日を除く）
 const capMs = () => (S.settings.hoursCap || 0) * 3600000;
-// 改善基準告示（タクシー・日勤、2024年4月〜）
-const KAIZEN = { day: 13, dayMax: 15, over14Week: 3, rest: 11, restMin: 9 };
-// 前の営業の入庫から t までの休息（時間）。前の営業が無ければ null
-function restHours(t = Date.now(), exceptId = null) {
-  const prev = S.shifts.filter(sh => sh.end && sh.end <= t && sh.id !== exceptId).sort((a, b) => b.end - a.end)[0];
-  return prev ? (t - prev.end) / 3600e3 : null;
-}
 // 1日の予定労働時間の自動推定：直近8週の入庫済みの営業の出庫〜入庫の中央値（30分単位、5回以上）
 let EST = { k: '', v: { hours: 0 } };
 function estWork() {
@@ -4336,17 +4329,6 @@ function adviceList() {
       t: `今月の労働時間が上限を超える見込み`,
       why: `実績 ${hours(used)}＋予定 ${hours(plan)} ＝ ${hours(used + plan)}（上限 ${S.settings.hoursCap}時間）`,
       act: `1日の予定を短くし、<b>稼げない時間帯から</b>削る。上限は売上より優先` });
-  }
-  // 8b) 改善基準告示：直近28日の拘束時間（1日13時間・上限15時間、14時間超は週3回まで）と休息期間（11時間が基本・9時間以上）
-  { const since = Date.now() - 28 * 86400e3, recent = S.shifts.filter(sh => sh.end && sh.start >= since);
-    const over15 = recent.filter(sh => sh.end - sh.start > KAIZEN.dayMax * 3600e3).length, over13 = recent.filter(sh => sh.end - sh.start > KAIZEN.day * 3600e3).length;
-    const shortRest = recent.map(sh => restHours(sh.start, sh.id)).filter(h => h != null && h < KAIZEN.restMin).length;
-    const weeks = {}; recent.filter(sh => sh.end - sh.start > 14 * 3600e3).forEach(sh => { const d = new Date(sh.start); d.setDate(d.getDate() - (d.getDay() + 6) % 7); const k = dayKey(d); weeks[k] = (weeks[k] || 0) + 1; });
-    const over14w = Object.values(weeks).some(n => n > KAIZEN.over14Week);
-    if (over15 || shortRest || over14w || over13 >= 4) items.push({ cat: '安全', gain: Infinity,
-      t: over15 || shortRest ? '拘束時間・休息期間が基準を外れた日があります' : '拘束時間の長い日が続いています',
-      why: [over15 && `拘束15時間超 <b>${over15}日</b>`, over13 && `13時間超 ${over13}日`, over14w && '14時間超が週4回以上の週あり', shortRest && `休息9時間未満 <b>${shortRest}回</b>`].filter(Boolean).join('・') + '（直近28日）',
-      act: '1日の拘束は<b>13時間以内</b>（上限15時間）、入庫から次の出庫まで<b>11時間</b>（最低9時間）あける。改善基準告示（タクシー・日勤）' });
   }
   // 9) 記録の精度
   const noStart = A.rides.filter(r => !r.start).length / A.rides.length;
