@@ -39,7 +39,9 @@
   header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
   h1{font-size:17px;margin:0;font-weight:800;flex:1}
   .clear{border:0;background:var(--surface2);color:var(--text);font:inherit;font-size:13px;font-weight:700;
-         padding:0 6px;border-radius:12px;cursor:pointer;writing-mode:vertical-rl;letter-spacing:.2em}
+         padding:0 14px;border-radius:12px;cursor:pointer;display:flex;align-items:center;gap:4px;white-space:nowrap}
+  .clear svg{width:15px;height:15px}
+  .top{display:grid;grid-template-columns:1fr auto;gap:8px}
   .clear:active{background:var(--border)}
   .card{background:var(--surface);border-radius:16px;padding:10px;margin-bottom:8px}
   .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface2);padding:3px;border-radius:12px}
@@ -101,9 +103,12 @@
   </header>
 
   <section class="card">
-    <div class="seg" id="method">
-      <button data-m="cash">現金</button>
-      <button data-m="credit">クレジット</button>
+    <div class="top">
+      <div class="seg" id="method">
+        <button data-m="cash">現金</button>
+        <button data-m="credit">クレジット</button>
+      </div>
+      <button class="clear" id="clear" aria-label="入力をクリア"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>クリア</button>
     </div>
     <div class="inputs">
       <label class="field">
