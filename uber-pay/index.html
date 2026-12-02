@@ -44,9 +44,10 @@
   .top{display:grid;grid-template-columns:1fr auto;gap:6px}
   .clear:active{background:var(--border)}
   .card{background:var(--surface);border-radius:16px;padding:10px;margin-bottom:8px}
-  .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface2);padding:3px;border-radius:12px}
-  .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:15px;white-space:nowrap;
-              padding:8px 4px;border-radius:9px;cursor:pointer}
+  .seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px;background:var(--surface2);padding:3px;border-radius:12px}
+  .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:clamp(13px,4vw,15px);white-space:nowrap;
+              padding:8px 0;border-radius:9px;cursor:pointer;min-width:0;
+              display:flex;justify-content:center;align-items:center;letter-spacing:-.02em}
   .seg button.on{color:#fff;background:#48484A}
   .inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
   .field{display:block;background:var(--surface2);border-radius:12px;padding:6px 10px;border:2px solid transparent}
