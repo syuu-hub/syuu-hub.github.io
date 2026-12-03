@@ -477,8 +477,6 @@ svg{display:block}
 .prank li:not(:first-child) .bar i{background:#6B7584}
 .prank .sb{font-size:12px;color:var(--faint);line-height:1.4}
 .prank .sb span{white-space:nowrap}   /* 「待ち22分」などの途中で折り返さない */
-.prank .wl{grid-column:2/-1;font-size:12px;font-weight:700;color:var(--muted);margin-top:-2px}
-.prank .wl.over{color:var(--accent)}
 .prank .a{font-size:17px;font-weight:800;white-space:nowrap;text-align:right;line-height:20px}
 .prank li{cursor:pointer;border-radius:6px}
 .prank li.open{background:var(--surface-2);margin:0 -8px;padding:10px 8px}
@@ -563,18 +561,6 @@ svg{display:block}
 .pstrip button.na{background:transparent;border:1px dashed var(--line-2);color:var(--faint)}
 .pstrip button[aria-pressed="true"]{outline:2px solid var(--text);outline-offset:1px}
 .pstrip button.top{box-shadow:inset 0 0 0 2px var(--text)}
-.ptt{list-style:none;display:grid;gap:10px;margin:2px 0 6px}
-.ptt li{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:10px;align-items:center}
-.ptt .tm{font-size:13px;font-weight:800;white-space:nowrap}
-.ptt .bar{display:block;height:8px;border-radius:4px;background:var(--surface-3);overflow:hidden}
-.ptt .bar i{display:block;height:100%;border-radius:4px;background:#6B7584}
-.ptt .good .bar i{background:#2FBF71}
-.ptt small{display:flex;gap:2px 10px;flex-wrap:wrap;font-size:11px;color:var(--faint);margin-top:4px;line-height:1.35}
-.ptt small b{color:var(--muted);font-weight:700}
-.ptt .vl{font-size:14px;font-weight:800;text-align:right;white-space:nowrap}
-.ptt .vl small{display:inline;font-size:10px;color:var(--muted);margin:0}
-.ptt .vl em{display:block;font-style:normal;font-size:10px;font-weight:700;color:var(--faint)}
-.ptt .good .vl em{color:#2FBF71}
 .plist{list-style:none;display:grid;gap:0;margin:10px 0 4px;border-top:1px solid var(--line)}
 .plist li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;padding:8px 0;font-size:14px;line-height:1.45}
 .plist li + li{border-top:1px solid var(--line)}
@@ -4074,7 +4060,7 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
     const fare = mean(stand.map(earnOf)), timed = stand.filter(r => effOf.has(r.id));
     const rideMin = timed.length ? mean(timed.map(r => effOf.get(r.id).ride)) : 15;
     const limit = Math.round(fare / perHour * 60 - rideMin);
-    const waitAvg = timed.length >= 3 ? Math.round(mean(timed.map(r => effOf.get(r.id).wait))) : null;
+    const wv = timed.filter(r => effOf.get(r.id).wait != null), waitAvg = wv.length >= 3 ? Math.round(meanWait(wv, effOf)) : null;
     if (limit > 0) standLine = `<li><span class="ic st">待</span><div>乗り場は <b class="num">${limit}分</b> まで${waitAvg != null ? `<small>いま平均${waitAvg}分${waitAvg > limit ? '・待ちすぎ' : ''}</small>` : ''}</div></li>`;
   }
   // 稼ぎどきが隣り合う時間なら1行にまとめる（例：20-23時と23-2時 → 20-2時）
@@ -4087,27 +4073,11 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
     const how = [kb ? kb.l : '', ...pl.map(c => esc(placeName(c)))].filter(Boolean);
     return `<li><span class="ic go">▲</span><div><b>${label}時</b> ${g[0].weak ? 'がいちばん良い' : 'に走る'} <span class="num">${g.length > 1 ? k1(lo) + '〜' + k1(hi) : k1(hi)}千円/時</span>${how.length ? `<small>${how.join('・')}</small>` : ''}</div></li>`;
   };
-  // 時間割：この曜日のいつもの営業時間を時間帯ごとに。1時間あたりの見込みと、その時間によく乗せている場所・稼げる乗せ方
-  //   見込みは新しい記録を重くし、記録が少ない時は全体の平均へ寄せた値（上の slots と同じ）
-  const dayRides = A.rides.filter(r => new Date(r.start || r.ts).getDay() === dow);
-  const ttS = shown.filter(s => s.rate != null), ttMax = Math.max(...ttS.map(s => s.rate), 1);
-  const tt = ttS.map(s => {
-    const hs = new Set(s.b.hs), inB = r => hs.has(new Date(r.start || r.ts).getHours());
-    const dayB = dayRides.filter(inB), src = dayB.length >= 6 ? dayB : A.rides.filter(inB);   // その曜日の記録が少ない時は全曜日
-    const pl = demandPlaces(src, hiFrom).filter(c => c.name && c.n >= 2)[0], kb = kindEff(src, effOf, perHour, 3)[0];
-    const ratio = s.rate / Math.max(1, perHour), lv = ratio >= 1.1 ? ['good', '稼げる'] : ratio >= 0.9 ? ['mid', 'ふつう'] : ['low', '稼ぎにくい'];
-    const hint = [pl ? `<span>場所 <b>${esc(placeShort(pl))}</b></span>` : '', kb ? `<span>乗せ方 <b>${esc(kb.l)}</b></span>` : ''].filter(Boolean).join('');
-    return `<li class="${lv[0]}"><span class="tm num">${s.b.label}時</span>
-        <span class="bd"><span class="bar"><i style="width:${(s.rate / ttMax * 100).toFixed(1)}%"></i></span>${hint ? `<small>${hint}</small>` : ''}</span>
-        <span class="vl num">${kv(Math.round(s.rate / 100) * 100)}<small>/時</small><em>${lv[1]}</em></span></li>`;
-  });
-  const ttHtml = tt.length >= 2 ? `<div class="sub-h">${wname}の時間割<span>1時間あたりの見込み・よく乗せる場所・稼げる乗せ方</span></div><ol class="ptt">${tt.join('')}</ol>` : '';
   const html = `<div class="ana-card plan">
       <div class="phead"><span class="pk">次の営業</span><span class="pday">${dayLbl ? dayLbl + ' ' : ''}${nd.getMonth() + 1}/${nd.getDate()}（${WEEKDAYS[dow]}）</span></div>
       ${goal ? `<div class="pexp"><span class="v num">${r100(goal)}</span><span class="r">稼げば目標どおり</span></div>
       <div class="plbl num"><span>いつもの${wname}は ${r100(est)}${est >= goal ? '・届く見込み' : '・届かない見込み'}</span></div>`
         : `<div class="pexp"><span class="v num">${r100(est)}</span><span class="r">いつもの${wname}の売上</span></div>`}
-      ${ttHtml}
       ${(() => {   // やることは3つまで（乗り場の待ち → イベント）。曜日の時間割は「くわしく見る」の表で
         const items = [standLine, eventLines(nd, h => usual(h) || usual((h + 1) % 24))]   // 「〇時に走る」「〇時は休憩に」は出さない
           .join('').split('</li>').filter(x => x.trim()).slice(0, 3).map(x => x + '</li>');
@@ -4146,12 +4116,36 @@ function reviewHtml() {
 }
 
 // 乗車の種類ごとの時間効率：乗せた売上 ÷（前の降車からの空き時間＋乗車時間）。少ない記録は全体の平均へ寄せる
+// 乗車ごとの時間（分）
+//   gap ：前の降車（無ければ出庫）からこの乗車まで。2時間を超える空きは休憩とみなし2時間で打ち切る（1時間あたりの計算に使う）
+//   wait：待ち時間。この乗車の1つ前の待機（前の降車の後に始めた待機）の長さ。待機していなければ null
+//   ride：乗車時間
+function rideTimes(A) {
+  const effOf = new Map(), byShift = new Map(), evBy = new Map(), shOf = new Map(A.shifts.map(sh => [sh.id, sh]));
+  for (const r of A.rides) (byShift.get(r.shiftId) || byShift.set(r.shiftId, []).get(r.shiftId)).push(r);
+  for (const e of S.events) if (shOf.has(e.shiftId)) (evBy.get(e.shiftId) || evBy.set(e.shiftId, []).get(e.shiftId)).push(e);
+  for (const [sid, rs] of byShift) {
+    const sh = shOf.get(sid); if (!sh) continue;
+    const evs = (evBy.get(sid) || []).toSorted((a, b) => a.ts - b.ts);
+    rs.sort((a, b) => (a.start || a.ts) - (b.start || b.ts));
+    let prevEnd = sh.start;
+    for (const r of rs) {
+      const st = r.start || r.ts, gap = Math.min(120, Math.max(0, (st - prevEnd) / 60000));
+      const i = evs.findLastIndex(e => e.ts <= st && e.ts >= prevEnd - 60000 && e.status === 'wait');
+      const wait = i < 0 ? null : Math.min(120, Math.max(0, (Math.min(st, evs[i + 1]?.ts ?? st) - evs[i].ts) / 60000));
+      prevEnd = r.ts;
+      if (r.start) effOf.set(r.id, { gap, wait, ride: Math.max(1, (r.ts - r.start) / 60000) });
+    }
+  }
+  return effOf;
+}
+const meanWait = (rides, effOf) => { const w = rides.map(r => effOf.get(r.id)?.wait).filter(x => x != null); return w.length ? mean(w) : null; };
 function kindEff(rides, effOf, perHour, minN = 3) {
   const m = new Map();
   for (const r of rides) {
     const e = effOf.get(r.id); if (!e) continue;
     const l = kindLabel(r.kind, r.app), x = m.get(l) || { l, n: 0, s: 0, min: 0 };
-    x.n++; x.s += earnOf(r); x.min += e.wait + e.ride; m.set(l, x);
+    x.n++; x.s += earnOf(r); x.min += e.gap + e.ride; m.set(l, x);
   }
   return [...m.values()].filter(x => x.n >= minN).map(x => ({ ...x, eff: (x.s + perHour) / (x.min / 60 + 1) })).sort((a, b) => b.eff - a.eff);
 }
@@ -4220,32 +4214,23 @@ function renderAnalysis() {
   const bestBlock = (blocks.filter(c => c.du >= 180).length ? blocks.filter(c => c.du >= 180) : blocks).toSorted((a, b) => b.rate - a.rate)[0];   // 記録が十分あるマスから選ぶ
   const heatCols = allBlocks.filter(c => c.c > 0).map(c => c.b);   // 乗車の記録のない時間は出さない（出庫前後の数分だけの営業では出さない）
 
-  // ── 乗車地：回数・待ち時間込みの時間効率・高額の出やすさを1つの表に（並べ替えで切り替え）
+  // ── 乗車地：回数・空車・待機の時間込みの時間効率・高額の出やすさを1つの表に（並べ替えで切り替え）
   const hiAuto = !S.settings.hiFare;
   const hiFrom = S.settings.hiFare || Math.max(3000, Math.ceil(quant(A.rides.map(r => r.total), .8) / 1000) * 1000);
   const hiN = A.rides.filter(r => r.total >= hiFrom).length, hiP0 = hiN / A.rides.length;
   const allPl = demandPlaces(A.rides, hiFrom).filter(c => c.n >= 2);
-  // 待ち時間：前の降車（無ければ出庫）からこの乗車まで。2時間を超える空きは休憩とみなし2時間で打ち切る
-  const effOf = new Map();
-  { const byShift = new Map(); for (const r of A.rides) { if (!byShift.has(r.shiftId)) byShift.set(r.shiftId, []); byShift.get(r.shiftId).push(r); }
-    const shOf = new Map(A.shifts.map(sh => [sh.id, sh]));
-    for (const [sid, rs] of byShift) { rs.sort((a, b) => (a.start || a.ts) - (b.start || b.ts)); let prevEnd = shOf.get(sid).start;
-      for (const r of rs) { const st = r.start || r.ts, wait = Math.min(120, Math.max(0, (st - prevEnd) / 60000)); prevEnd = r.ts;
-        if (r.start) effOf.set(r.id, { wait, ride: Math.max(1, (r.ts - r.start) / 60000) }); } } }
+  const effOf = rideTimes(A);
   const rideOf = new Map(A.rides.map(r => [r.id, r]));
   const pls = allPl.filter(c => c.name).map(c => {
     const rs = c.ids.map(id => A.rides.find(r => r.id === id)).filter(Boolean), tr = rs.filter(r => effOf.has(r.id));
-    const mins = sumOf(tr, r => effOf.get(r.id).wait + effOf.get(r.id).ride);
-    return { ...c, avg: c.sales / c.n, wait: tr.length ? mean(tr.map(r => effOf.get(r.id).wait)) : null,
+    const mins = sumOf(tr, r => effOf.get(r.id).gap + effOf.get(r.id).ride);
+    return { ...c, avg: c.sales / c.n, wait: meanWait(tr, effOf),
       eff: tr.length >= 3 ? shrink(sumOf(tr, earnOf), mins / 60, perHour, 1) : null, hiR: shrink(c.hi, c.n, hiP0, 5) };
   });
-  const PS = { eff: { k: 'eff', label: '1時間あたり', note: '待ち時間込み・推定/時', v: c => c.eff, fmt: c => `${kv(Math.round(c.eff))}<small>/時</small>` },
+  const PS = { eff: { k: 'eff', label: '時間効率', note: '空車・待機の時間込み・推定/時', v: c => c.eff, fmt: c => `${kv(Math.round(c.eff))}<small>/時</small>` },
                n: { k: 'n', label: '回数', note: '乗せた回数', v: c => c.n, fmt: c => `${c.n}<small>回</small>` },
                hi: { k: 'hi', label: '高額', note: `${hiFrom >= 100000 ? compactYen(hiFrom) : yen(hiFrom)}以上の割合${hiAuto ? '・自動' : ''}`, v: c => c.hi ? c.hiR : null, fmt: c => `${Math.round(c.hi / c.n * 100)}<small>%</small>` } };
   const ps = PS[S.settings.anaPlace] || PS.eff;
-  // 待つ目安：その場所の1回の売上が、待ち＋乗車の時間をいつもの1時間あたりで割に合う長さ
-  const rideMin = (() => { const t = [...effOf.values()]; return t.length ? mean(t.map(e => e.ride)) : 15; })();
-  const waitLim = c => perHour > 0 ? Math.round(c.avg / perHour * 60 - rideMin) : 0;
   const plSeen = new Set();   // 同じ名前（例：◯◯丁目 付近）が並ばないよう、上位のものだけ
   const plRows = pls.filter(c => ps.v(c) != null).sort((a, b) => ps.v(b) - ps.v(a))
     .filter(c => { const k = placeName(c); if (plSeen.has(k)) return false; plSeen.add(k); return true; }).slice(0, 6);
@@ -4253,40 +4238,13 @@ function renderAnalysis() {
 
   const plan = nextPlan(A, D, { perHour, hiFrom, effOf, shrink });
   const pct0 = v => Math.round(v * 100) + '<small>%</small>';
-  // ── 週ごと（月曜はじまり）：1日あたりの売上・1時間あたり・実車率・1回あたり
   const dayOfShift = new Map(A.shifts.map(sh => [sh.id, dayKey(new Date(sh.start))]));
-  const monOf = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
-  const group = keyOf => { const m = new Map();
-    for (const d of D) { const k = keyOf(d.t), x = m.get(k) || { k, days: [], rides: [] }; x.days.push(d); m.set(k, x); }
-    const dk = new Map(D.map(d => [d.k, keyOf(d.t)]));
-    for (const r of A.rides) { const x = m.get(dk.get(dayOfShift.get(r.shiftId))); if (x) x.rides.push(r); }
-    return [...m.values()].sort((a, b) => a.k - b.k).map(x => ({ ...x, ...kpi({ rides: x.rides }, x.days) })); };
-  let W = group(monOf);
-  const byWeek = W.length >= 4;   // 4週に満たない時は日ごと
-  if (!byWeek) W = group(t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); });
-  W = W.slice(-26);
-  const wLbl = w => { const a = new Date(w.k); return byWeek ? `${a.getMonth() + 1}/${a.getDate()}〜の週` : `${a.getMonth() + 1}/${a.getDate()}（${WEEKDAYS[a.getDay()]}）`; };
   // 最近4週
   const cut = Date.now() - 28 * 86400e3;
   const sub = (a, b) => { const ds = D.filter(d => d.t >= a && d.t < b), ks = new Set(ds.map(d => d.k)); return ds.length >= 3 ? kpi({ rides: A.rides.filter(r => ks.has(dayOfShift.get(r.shiftId))) }, ds) : null; };
   const N4 = sub(cut, Infinity);
   // タイルの下：最近4週の同じ数字（全期間より高ければ緑）
   const recent = (k, fmt) => N4 && N4[k] != null ? `<span class="dl ${N4[k] > K[k] * 1.005 ? 'up' : ''}">最近4週は ${fmt(N4[k])}</span>` : '';
-
-  // 折れ線の小さな並び（同じ横軸）：1行に1つの指標。下の透明な列をタップすると、その週の値を全部出す
-  // 推移：最近8週（4週に満たない時は最近8日）の1日あたりの売上を縦棒で。いちばん右（最新）をオレンジ
-  const man = v => v >= 10000 ? (v / 10000).toFixed(1).replace(/\.0$/, '') + '万' : (v / 1000).toFixed(1) + '千';
-  const W8 = W.slice(-8), wAvg = mean(W8.map(w => w.perDay).filter(x => x > 0));
-  const trendHtml = () => `<div class="vgrp"><div class="vc-h">1日あたりの売上</div>
-      ${cols(W8.map((w, i) => { const a = new Date(w.k); return { v: w.perDay, hi: i === W8.length - 1, cap: man(w.perDay),
-        x: byWeek ? `${a.getMonth() + 1}/${a.getDate()}` : WEEKDAYS[a.getDay()],
-        tip: `${wLbl(w)}：1日あたり ${yen(Math.round(w.perDay))}・1時間あたり ${w.perHour ? yen(Math.round(w.perHour)) : '—'}・実車率 ${Math.round(w.occ * 100)}%（${w.days.length}日・${w.rides.length}回）` }; }), { avg: wAvg })}</div>
-    <div class="ana-note wrap">${byWeek ? '週ごと（日付は月曜）' : '日ごと（4週たまると週ごと）'}・オレンジが最新・横線は平均・タップでくわしく</div>
-    <div class="ana-tip"></div>`;
-  // 要点：最近4週とその前の4週の1日あたり（金額の差で）
-  const n4 = W.slice(-4), p4 = W.slice(-8, -4), avgOf = ws => mean(ws.map(w => w.perDay));
-  const trendTake = byWeek && p4.length === 4 ? (d => Math.abs(d) < 500 ? `最近4週の1日あたり ${man(avgOf(n4))}・前の4週と同じくらい` : `最近4週の1日あたり ${man(avgOf(n4))}・前の4週より${yen(Math.round(Math.abs(d) / 100) * 100)}${d > 0 ? '多い' : '少ない'}`)(avgOf(n4) - avgOf(p4))
-    : W.length ? `最新の1日あたり ${man(W.at(-1).perDay)}` : 'まだ記録が少ないです';
 
   // 縦棒（1つの系列）：一番の棒だけ強調、ほかは灰色。横線は平均。棒をタップで値
   const cols = (items, { h = 104, avg, caps = true } = {}) => { const mx = Math.max(...items.map(x => x.v || 0), 1);
@@ -4304,13 +4262,13 @@ function renderAnalysis() {
       ${cols(DW.map(x => ({ v: x.perDay, hi: x === dwDay, cap: k1c(x.perDay), x: WEEKDAYS[x.dw], tip: `${WEEKDAYS[x.dw]}曜：1日あたり ${yen(Math.round(x.perDay))}（${x.n}日）` })), { avg: avgDay })}</div>
     <div class="ana-tip"></div></div>` : '';
 
-  // ── 乗せ方：待ち時間込みの1時間あたり（横棒・高い順）と回数の割合
+  // ── 乗せ方：空車・待機の時間込みの1時間あたり（横棒・高い順）と回数の割合
   const KE = kindEff(A.rides, effOf, perHour, 3), keMax = Math.max(...KE.map(x => x.eff), 1);
-  const kindHtml = KE.length ? `<ol class="hb">${KE.map((x, i) => `<li data-tip="${esc(x.l)}：待ち時間込み ${yen(Math.round(x.eff))}/時・${x.n}回（${Math.round(x.n / A.rides.length * 100)}%）・1回あたり 待ち＋乗車 ${Math.round(x.min / x.n)}分" aria-pressed="false" role="button" tabindex="0">
+  const kindHtml = KE.length ? `<ol class="hb">${KE.map((x, i) => `<li data-tip="${esc(x.l)}：空車・待機の時間込み ${yen(Math.round(x.eff))}/時・${x.n}回（${Math.round(x.n / A.rides.length * 100)}%）・1回あたり 空車・待機＋乗車 ${Math.round(x.min / x.n)}分" aria-pressed="false" role="button" tabindex="0">
         <span class="nm">${esc(x.l)}<small class="num">${x.n}回・${Math.round(x.n / A.rides.length * 100)}%</small></span>
         <span class="bar"><i class="${i === 0 ? 'hi' : ''}" style="width:${(x.eff / keMax * 100).toFixed(1)}%"></i></span>
         <b class="num">${kv(Math.round(x.eff))}<small>/時</small></b></li>`).join('')}</ol>
-    <div class="ana-note wrap">1時間あたりは待ち時間も入れた額（前の降車から次の降車まで）</div>
+    <div class="ana-note wrap">1時間あたりは空車・待機の時間も入れた額（前の降車から次の降車まで）</div>
     <div class="ana-tip"></div>` : '<div class="ana-empty">乗車時刻のある記録が少ないです</div>';
   const kindTake = KE.length >= 2 ? `${KE[0].l}が一番 ${kv(Math.round(KE[0].eff))}/時（${KE.at(-1).l}の${(KE[0].eff / KE.at(-1).eff).toFixed(1)}倍）` : KE.length ? `${KE[0].l} ${kv(Math.round(KE[0].eff))}/時` : '';
 
@@ -4331,7 +4289,6 @@ function renderAnalysis() {
       <div class="kpi"><div class="k">1回あたり</div><div class="v num">${kv(Math.round(K.perRide))}</div>${recent('perRide', v => kv(Math.round(v)))}</div>
     </div>
 
-    ${fold('trend', '推移', trendTake, trendHtml())}
 
     <div class="ana-sh">稼ぎ方のくせ<small>あなたの記録の中での比べ</small></div>
     ${fold('heat', 'いつ稼げるか', heatTake, `<div class="tipgrp">
@@ -4360,7 +4317,7 @@ function renderAnalysis() {
         <span class="n num">${i + 1}</span>
         <span class="b"><span class="nm">${esc(placeShort(c))}</span><span class="bar"><i style="width:${(ps.v(c) / plMax * 100).toFixed(1)}%"></i></span>
           <span class="sb num">${[ps.k === 'hi' ? `高額${c.hi}/${c.n}回` : `${c.n}回`, `平均${kv(Math.round(c.avg))}`, c.wait != null ? `待ち${Math.round(c.wait)}分` : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('・')}</span></span>
-        <span class="a num">${ps.fmt(c)}</span>${c.wait != null && waitLim(c) > 0 ? `<span class="wl ${c.wait > waitLim(c) ? 'over' : ''}">${c.wait > waitLim(c) ? `待ちすぎ：${waitLim(c)}分で乗れなければ移動` : `${waitLim(c)}分までなら待ってよい`}</span>` : ''}${placeDetail(c, rideOf)}</li>`).join('')}</ol>`
+        <span class="a num">${ps.fmt(c)}</span>${placeDetail(c, rideOf)}</li>`).join('')}</ol>`
         : `<div class="ana-empty">該当なし</div>`}
 `)}
     `;
@@ -4379,13 +4336,7 @@ function adviceList() {
   const kv = n => n >= 100000 ? compactYen(n) : yen(Math.round(n / 100) * 100);   // 平均・見込みは100円単位（メーターと同じ刻み）
   const sales = sumOf(A.rides, r => r.total), ms = sumOf(D, d => d.ms), perHour = ms ? sumOf(A.rides, earnOf) / (ms / 3600e3) : 0;   // 1時間あたりは高速代を除く
   const perDay = sales / D.length, items = [];
-  // 待ち時間・乗車時間（分析と同じ：前の降車からこの乗車まで。2時間を超える空きは休憩とみなす）
-  const effOf = new Map();
-  { const byShift = new Map(); for (const r of A.rides) { if (!byShift.has(r.shiftId)) byShift.set(r.shiftId, []); byShift.get(r.shiftId).push(r); }
-    const shOf = new Map(A.shifts.map(sh => [sh.id, sh]));
-    for (const [sid, rs] of byShift) { rs.sort((a, b) => (a.start || a.ts) - (b.start || b.ts)); let prevEnd = shOf.get(sid).start;
-      for (const r of rs) { const st = r.start || r.ts, wait = Math.min(120, Math.max(0, (st - prevEnd) / 60000)); prevEnd = r.ts;
-        if (r.start) effOf.set(r.id, { wait, ride: Math.max(1, (r.ts - r.start) / 60000) }); } } }
+  const effOf = rideTimes(A);
 
   // 1) 稼げる日に早く上がっていないか（1日の目標で早上がりする罠）
   const L = dayHoursEff() || 10;
@@ -4401,7 +4352,7 @@ function adviceList() {
   // 2) 乗り場で待ちすぎていないか（機会費用）
   const stand = A.rides.filter(r => r.kind === 'stand' && effOf.has(r.id));
   if (stand.length >= 5 && perHour > 0) {
-    const fare = mean(stand.map(earnOf)), rideMin = mean(stand.map(r => effOf.get(r.id).ride)), waitAvg = mean(stand.map(r => effOf.get(r.id).wait));
+    const fare = mean(stand.map(earnOf)), rideMin = mean(stand.map(r => effOf.get(r.id).ride)), waitAvg = meanWait(stand, effOf) ?? 0;
     const limit = Math.max(0, Math.round(fare / perHour * 60 - rideMin));
     if (waitAvg > limit + 3) {
       const perDayStand = stand.length / D.length;
@@ -4417,7 +4368,7 @@ function adviceList() {
     const b = ke[0], w = ke.at(-1), share = w.n / A.rides.length;
     items.push({ cat: '乗せ方', gain: share * A.rides.length / D.length * ((b.eff - w.eff) / perHour) * (w.min / w.n / 60) * perHour * 0.5,
       t: `${b.l}は${w.l}より ${Math.round((b.eff / w.eff - 1) * 100)}% 効率が良い`,
-      why: `待ち時間込みの1時間あたり：${b.l} ${kv(Math.round(b.eff))}（${b.n}回）／ ${w.l} ${kv(Math.round(w.eff))}（${w.n}回）`,
+      why: `空車・待機の時間込みの1時間あたり：${b.l} ${kv(Math.round(b.eff))}（${b.n}回）／ ${w.l} ${kv(Math.round(w.eff))}（${w.n}回）`,
       act: `${w.l}に使っている時間の一部を<b>${b.l}</b>に回す。時間帯ごとの向き不向きは分析の時間割で` });
   }
   // 4) 時間帯（〇時は休憩・〇時に走る）は出さない
