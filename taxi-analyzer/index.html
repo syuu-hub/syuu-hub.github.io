@@ -4754,7 +4754,7 @@ function openEntry(rideId, shiftId) {
       renderEntryLoc();
     });
   }
-  $('#entryTitle').textContent = r ? '乗車記録の修正' : past ? `乗車の追加（${ymdShow(past.start)}）` : '乗車記録';
+  $('#entryTitle').textContent = r ? '乗車記録の修正' : past ? '乗車の追加' : '乗車記録';
   $('#eDelete').hidden = !r && !E.pend;
   $('#eDelete').textContent = E.pend ? '記録しない' : '削除';
   $('#eStart').value = E.start ? toHM(E.start) : '';
