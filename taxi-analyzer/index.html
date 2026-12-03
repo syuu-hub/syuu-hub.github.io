@@ -3999,9 +3999,11 @@ function todayPlan(cur, A, D, perHour) {
   const diff = uSales != null ? sales - uSales : null;
   return `<div class="ana-card plan">
       <div class="phead"><span class="pk">今日の営業</span><span class="pday">${hhmm(cur.start)} 出庫・${dur(el)}</span></div>
-      <div class="pexp"><span class="v num">${yen(sales)}</span><span class="r">いま</span>${goal ? `<span class="pp num">${Math.round(sales / goal * 100)}<small>%</small></span>` : ''}</div>
+      ${!goal ? `<div class="pexp"><span class="v num">${yen(sales)}</span><span class="r">いまの売上</span></div>`
+        : sales < goal ? `<div class="pexp"><span class="r">あと</span><span class="v num">${r100(goal - sales)}</span><span class="r">稼げば目標</span></div>`
+        : `<div class="pexp"><span class="v num">目標達成</span><span class="r num">目標より ＋${r100(sales - goal)}</span></div>`}
 ${goal ? `<div class="pbar"><i style="width:${Math.min(100, sales / goal * 100).toFixed(1)}%"></i></div>
-      <div class="plbl num"><span>必要 <b>${r100(goal)}</b></span><span>${sales >= goal ? `＋${r100(sales - goal)}` : `あと ${r100(goal - sales)}`}</span></div>` : ''}
+      <div class="plbl num"><span>いま ${yen(sales)}</span><span>目標 ${r100(goal)}</span></div>` : ''}
       <div class="kpis k3 today-k">
         <div class="kpi"><div class="k">いつもとの差</div><div class="v num ${diff == null ? '' : diff >= 0 ? 'up' : 'down'}">${diff == null ? '—' : (diff >= 0 ? '＋' : '−') + r100(Math.abs(diff))}</div>${uSales != null ? `<span class="dl">いつも ${r100(uSales)}</span>` : ''}</div>
         <div class="kpi"><div class="k">1時間あたり</div><div class="v num">${st.hourly != null ? kv(Math.round(st.hourly)) : '—'}</div>${perHour ? `<span class="dl">いつも ${kv(Math.round(perHour))}</span>` : ''}</div>
@@ -4088,9 +4090,9 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
   };
   const html = `<div class="ana-card plan">
       <div class="phead"><span class="pk">次の営業</span><span class="pday">${dayLbl ? dayLbl + ' ' : ''}${nd.getMonth() + 1}/${nd.getDate()}（${WEEKDAYS[dow]}）</span></div>
-      <div class="pexp"><span class="v num">${r100(est)}</span><span class="r">見込み</span>${goal ? `<span class="pp num">${Math.round(est / goal * 100)}<small>%</small></span>` : ''}</div>
-${goal ? `<div class="pbar"><i style="width:${Math.min(100, est / goal * 100).toFixed(1)}%"></i></div>
-      <div class="plbl num"><span>必要 <b>${r100(goal)}</b></span><span>${est >= goal ? `＋${r100(est - goal)}` : `あと ${r100(goal - est)}`}</span></div>` : ''}
+      ${goal ? `<div class="pexp"><span class="v num">${r100(goal)}</span><span class="r">稼げば目標どおり</span></div>
+      <div class="plbl num"><span>いつもの${wname}は ${r100(est)}${est >= goal ? '・届く見込み' : '・届かない見込み'}</span></div>`
+        : `<div class="pexp"><span class="v num">${r100(est)}</span><span class="r">いつもの${wname}の売上</span></div>`}
       ${(() => {   // やることは3つまで（乗り場の待ち → イベント）。曜日の時間割は「くわしく見る」の表で
         const items = [standLine, eventLines(nd, h => usual(h) || usual((h + 1) % 24))]   // 「〇時に走る」「〇時は休憩に」は出さない
           .join('').split('</li>').filter(x => x.trim()).slice(0, 3).map(x => x + '</li>');
