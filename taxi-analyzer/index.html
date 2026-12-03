@@ -676,6 +676,7 @@ svg{display:block}
 .close-btn{height:48px;padding:0 14px 0 8px;border-radius:var(--r-sm);display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:600}
 
 .entry-body,.rp-body,.cal-body{overscroll-behavior:contain}
+.sheet-inner:focus{outline:none}
 .entry-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
 /* 縦向き：金額 → 時刻・場所 → 種別・決済 の順（横向きは左に金額、右に残りをまとめてスクロール） */
 .e-side{display:contents}
@@ -2198,10 +2199,7 @@ async function reverseGeocode(p) {
   if (!S.settings.addr || navigator.onLine === false || Date.now() < addrRetryAt) return undefined;
   const fail = () => { addrRetryAt = Date.now() + 60000; return undefined; };
   try {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 8000);
-    const res = await fetch(`${GSI_REVERSE}?lat=${p.lat}&lon=${p.lng}`, { signal: ctl.signal });
-    clearTimeout(timer);
+    const res = await fetch(`${GSI_REVERSE}?lat=${p.lat}&lon=${p.lng}`, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) return fail();
     const r = (await res.json() || {}).results;
     let addr = '';
@@ -2471,13 +2469,9 @@ function toPlace(key, val, rawName, lat, lng, info, list) {
   list.push({ name, kind, info, lat, lng });
 }
 async function getJson(url) {
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 8000);
-  try {
-    const res = await fetch(url, { signal: ctl.signal });
-    if (!res.ok) throw new Error(res.status);
-    return await res.json();
-  } finally { clearTimeout(timer); }
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(res.status);
+  return await res.json();
 }
 // OpenStreetMapの施設検索（Photon と Nominatim に同時に問い合わせて合わせる）
 function placeSearch(q, done) {
@@ -2794,7 +2788,7 @@ function reportPays(rides, withToll = false) {
     }
   };
   for (const p of PAYS()) if (p.k !== 'app') add(p.k, p.label);
-  for (const r of rides.slice().sort((a, b) => a.ts - b.ts)) {
+  for (const r of rides.toSorted((a, b) => a.ts - b.ts)) {
     const key = r.pay === 'app' && r.app ? 'app:' + r.app.id : r.pay === 'ticket' && r.ticket ? 'ticket:' + r.ticket.name : r.pay;
     const uc = uberCash(r);
     if (uc && uc.uber) {   // 割引が手配料より多い Uber 現金：現金は受け取った額、差額は「Uber」へ
@@ -2905,7 +2899,7 @@ function shiftCtx(id) {
   const endEv = sh.end ? evs.filter(e => e.status === 'off').at(-1) || null : null;
   const inner = [...evs.filter(e => e !== departEv && e !== endEv).map(e => e.ts),
     ...ridesOf(id).flatMap(r => [r.start || r.ts, r.ts])];
-  const sorted = S.shifts.slice().sort((a, b) => a.start - b.start), i = sorted.indexOf(sh);
+  const sorted = S.shifts.toSorted((a, b) => a.start - b.start), i = sorted.indexOf(sh);
   const prev = sorted[i - 1], next = sorted[i + 1];
   return {
     sh, departEv, endEv, hasInner: inner.length > 0,
@@ -3705,7 +3699,7 @@ function deletePause() {
 
 // 履歴で表示する営業日（シフト）。未選択なら営業中のシフト、なければ直近のシフト
 let LOG_SH = null;
-function logShifts() { return S.shifts.slice().sort((a, b) => a.start - b.start); }
+function logShifts() { return S.shifts.toSorted((a, b) => a.start - b.start); }
 function logShift() {
   return (LOG_SH && S.shifts.find(s => s.id === LOG_SH)) || curShift() || logShifts().at(-1) || null;
 }
@@ -3749,7 +3743,7 @@ function renderLog() {
   if (!items.length) { list.innerHTML = '<li class="empty">乗車なし</li>'; return; }
   // 1件＝1カード。情報の順位：①時刻と金額 ②乗車地→降車地 ③決済・種別
   // 乗車には時刻の順の番号（乗車詳細の「2/10」と同じ並び）を付ける
-  const no = new Map(st.rides.slice().sort((a, b) => (a.start || a.ts) - (b.start || b.ts)).map((r, i) => [r.id, i + 1]));
+  const no = new Map(st.rides.toSorted((a, b) => (a.start || a.ts) - (b.start || b.ts)).map((r, i) => [r.id, i + 1]));
   const top = (t1, t2, amt, cls, n) => `<div class="rc-top">${n ? `<span class="rc-no num ${n === '‖' ? 'p' : ''}">${n}</span>` : ''}<span class="rc-time num">${t1}<i>→</i>${t2}</span><span class="rc-amt num ${cls || ''}">${amt}</span></div>`;
   const route = (a, b) => `<div class="rc-route"><div class="rc-pl from">${esc(a)}</div><div class="rc-pl to">${esc(b)}</div></div>`;
   list.innerHTML = items.map(({ r, p }) => p ? `
@@ -3855,7 +3849,7 @@ const HEAT_LV = [
 ];
 const heatLv = ratio => HEAT_LV.find(l => ratio >= l.min);
 const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
-const quant = (a, q) => { if (!a.length) return 0; const b = a.slice().sort((x, y) => x - y), i = (b.length - 1) * q, lo = Math.floor(i); return b[lo] + (b[Math.ceil(i)] - b[lo]) * (i - lo); };
+const quant = (a, q) => { if (!a.length) return 0; const b = a.toSorted((x, y) => x - y), i = (b.length - 1) * q, lo = Math.floor(i); return b[lo] + (b[Math.ceil(i)] - b[lo]) * (i - lo); };
 // 乗車時刻のない乗車：同じ営業で、前の乗車の降車より後・この降車より前に押した「実車」の時刻（なければ null）
 function occStart(r) {
   const prevEnd = ridesOf(r.shiftId).filter(x => x.ts < r.ts).reduce((a, x) => Math.max(a, x.ts), 0);
@@ -3987,7 +3981,7 @@ function eventLines(day, inHours) {
   const list = EVENTS.filter(e => e.date === k && (e.cap || 0) >= 1500 && (!at(e) || (inHours(+at(e).slice(0, 2)) && !(isToday && at(e) < nowHM))))
     .sort((a, b) => (at(a) || '99').localeCompare(at(b) || '99'));
   if (!list.length) return '';
-  const e = list.slice().sort((a, b) => (b.cap || 0) - (a.cap || 0))[0];
+  const e = list.toSorted((a, b) => (b.cap || 0) - (a.cap || 0))[0];
   const when = e.ship ? e.start + ' 入港' : e.day ? '〜' + e.end : e.end ? e.end + 'ごろ終演' : '';
   return `<li class="ev-li" data-info="${k}" role="button" tabindex="0"><span class="ic ev">催</span><div><b>${when}</b> ${esc(e.venue)}${list.length > 1 ? ` <span class="ev-more">ほか${list.length - 1}件</span>` : ''}<small>${esc(e.title)}</small></div><span class="ev-go" aria-hidden="true">›</span></li>`;
 }
@@ -4064,7 +4058,7 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
   });
   const known = slots.filter(s => s.rate != null);
   // 稼ぎどき：平均の1.1倍以上の上位2つ。無ければその曜日でいちばん良い時間
-  const byRate = known.slice().sort((a, b) => b.rate - a.rate);
+  const byRate = known.toSorted((a, b) => b.rate - a.rate);
   const goSlots = byRate.filter(s => s.rate >= perHour * 1.1).slice(0, 2);
   if (!goSlots.length && byRate.length) goSlots.push({ ...byRate[0], weak: true });
   goSlots.sort((a, b) => HEAT_BLOCKS.indexOf(a.b) - HEAT_BLOCKS.indexOf(b.b));   // 走る順（時間順）に
@@ -4206,7 +4200,7 @@ function renderAnalysis() {
     const wdu = b.hs.reduce((a, h) => a + A.wduty[d][h], 0), wsa = b.hs.reduce((a, h) => a + A.wsales[d][h], 0);
     if (du >= 60 && allBlocks[i].rate != null) blocks.push({ d, b, du, c, raw: sa / (du / 60), rate: shrink(wsa, wdu / 60, allBlocks[i].rate, 3) });
   });
-  const bestBlock = (blocks.filter(c => c.du >= 180).length ? blocks.filter(c => c.du >= 180) : blocks).slice().sort((a, b) => b.rate - a.rate)[0];   // 記録が十分あるマスから選ぶ
+  const bestBlock = (blocks.filter(c => c.du >= 180).length ? blocks.filter(c => c.du >= 180) : blocks).toSorted((a, b) => b.rate - a.rate)[0];   // 記録が十分あるマスから選ぶ
   const heatCols = allBlocks.filter(c => c.c > 0).map(c => c.b);   // 乗車の記録のない時間は出さない（出庫前後の数分だけの営業では出さない）
 
   // ── 乗車地：回数・待ち時間込みの時間効率・高額の出やすさを1つの表に（並べ替えで切り替え）
@@ -4375,7 +4369,7 @@ function renderAnalysis() {
             data-tip="${w}曜 ${b.label}時　${yen(Math.round(c.rate))}/時　平均の${ratio.toFixed(1)}倍">${(c.rate / 1000).toFixed(c.rate >= 10000 ? 0 : 1)}</button>`;
         }).join('')).join('')}
       </div></div>
-      <div class="heat-legend"><span>稼げない</span><span class="scale">${HEAT_LV.slice().reverse().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>稼げる</span></div>
+      <div class="heat-legend"><span>稼げない</span><span class="scale">${HEAT_LV.toReversed().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>稼げる</span></div>
       <div class="ana-tip"></div>
 `)}
     ${fold('kind', '乗せ方', kindTake, kindHtml)}
@@ -4482,10 +4476,10 @@ function renderAdvice() {
   // 分析の「次の営業」のすぐ下に出す（記録が少なく分析が出ない時は下の欄に）
   const slot = $('#advSlot'), body = slot || $('#advBody');
   $('#advBody').hidden = !!slot; $('.adv-sh').hidden = !!slot;
-  if (slot) $('#advBody').innerHTML = '';
+  if (slot) $('#advBody').replaceChildren();
   const R = adviceList();
   // 分析の中では「いま一番効くこと」の1枚だけ（無い時は何も出さない）
-  if (slot) { R.items = R.need ? [] : R.items.slice(0, 1); if (!R.items.length) { slot.innerHTML = ''; return; } }
+  if (slot) { R.items = R.need ? [] : R.items.slice(0, 1); if (!R.items.length) { slot.replaceChildren(); return; } }
   const cards = R.need
     ? `<div class="ana-card"><div class="ana-empty">記録が増えると、あなた専用のアドバイスが出ます<br><span class="num">いま ${R.D}日・${R.n}件（3日・10件から）</span></div></div>`
     : !R.items.length ? `<div class="ana-card"><div class="ana-empty">いまの記録では、大きな改善点は見つかりませんでした。<br>この調子で続けましょう</div></div>`
@@ -4699,17 +4693,31 @@ window.addEventListener('popstate', () => {
   } finally { NAV.popping = false; }
 });
 
+// 一番手前の画面だけを操作・読み上げの対象に（後ろの画面とアプリ本体は inert）
+function syncInert() {
+  const top = NAV.stack.at(-1);
+  for (const c of document.body.children) if (c.id === 'app' || c.classList.contains('sheet')) c.inert = !!top && c !== top;
+}
 function openSheet(el) {
+  const back = document.activeElement;
+  if (!el.contains(back) && !el.retFocus) el.retFocus = back;   // 閉じた時にフォーカスを戻す先
   el.hidden = false;
   requestAnimationFrame(() => el.classList.add('open'));
   if (!NAV.stack.includes(el)) { NAV.stack.push(el); navPush(); }
   // 後から開いた画面を手前に出す（日報 → 乗車の詳細 → 編集 のように重ねて開く時）
   el.style.zIndex = Math.min(39, 20 + NAV.stack.indexOf(el));
+  syncInert();
+  // フォーカスを画面の中へ（キーボード・読み上げで後ろのボタンに行かないように）
+  if (!el.contains(document.activeElement)) { const box = el.querySelector('.sheet-inner') || el; box.tabIndex = -1; box.focus({ preventScroll: true }); }
 }
 function closeSheet(el) {
   const i = NAV.stack.indexOf(el);
   if (i >= 0) { NAV.stack.splice(i, 1); if (!NAV.popping) navBack(); }
   el.classList.remove('open');
+  syncInert();
+  // 開いたボタンへフォーカスを戻す（入力欄には戻さない：スマホでキーボードが出るため）
+  const ret = el.retFocus; el.retFocus = null;
+  if (ret && ret.isConnected && !ret.closest('[inert],[hidden]') && ret.matches('button, a[href], [role="button"]')) ret.focus({ preventScroll: true });
   setTimeout(() => { if (!el.classList.contains('open')) el.hidden = true; }, 200);   // 閉じる途中で開き直した時は隠さない
 }
 
@@ -4753,7 +4761,7 @@ function openEntry(rideId, shiftId) {
   $('#eMemo').value = r && r.memo ? r.memo : '';
   $('#eEnd').value = toHM(E.ts);
   E.pick = {};
-  for (const w of ['from', 'to']) { E.dirty[w] = false; addrInput(w).value = E[w].place ? E[w].place.name : shortAddr(E[w].addr) || ''; $(sugId(w)).innerHTML = ''; }
+  for (const w of ['from', 'to']) { E.dirty[w] = false; addrInput(w).value = E[w].place ? E[w].place.name : shortAddr(E[w].addr) || ''; $(sugId(w)).replaceChildren(); }
   renderEntry(); renderEntryLoc();
   $('#toast').classList.remove('show');   // 直前のステータスの「取り消し」は入力中に出さない
   openSheet($('#entry'));
@@ -5300,7 +5308,7 @@ function exportLog(onlyShiftId) {
 }
 
 function exportSummary() {
-  const shifts = S.shifts.slice().sort((a, b) => a.start - b.start);
+  const shifts = S.shifts.toSorted((a, b) => a.start - b.start);
   if (!shifts.length) { toast('出力するデータがありません'); return; }
   // 決済方法の列：表示中のもの＋外した決済方法でも記録があるもの
   const used = new Set(S.rides.map(r => r.pay));
@@ -5698,7 +5706,7 @@ function savePlace() {
   // 乗車記録から登録した時は、その欄に登録した場所を入れる
   if (w && E) {
     const pl = placeDb().find(x => x.key === key);
-    if (pl) { addrInput(w).value = pl.name; E.dirty[w] = true; E.pick[w] = pl; $(sugId(w)).innerHTML = ''; renderEntryLoc(); }
+    if (pl) { addrInput(w).value = pl.name; E.dirty[w] = true; E.pick[w] = pl; $(sugId(w)).replaceChildren(); renderEntryLoc(); }
   }
   toast(`${name} を${isNew ? '登録' : '保存'}しました` + (moved ? `（履歴${moved}件に反映）` : ''));
 }
@@ -5722,7 +5730,7 @@ function resetPlace() {
 }
 $('#placeDbBtn').addEventListener('click', openPlaceDb);
 $('#pdQ').addEventListener('input', renderPlaceDb);
-$('#pdQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+$('#pdQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (e.isComposing || e.keyCode === 229) return;   /* 日本語の変換確定の Enter（Safari は keyCode 229）では進まない */ e.target.blur(); } });
 $('#pdList').addEventListener('click', e => {
   const b = e.target.closest('[data-pd]');
   if (b) { haptic(); openPlaceEditor(b.dataset.pd); return; }
@@ -5742,8 +5750,8 @@ $('#mpHere').addEventListener('click', async () => {
   b.textContent = '現在地の住所を入れる';
   if (a) $('#mpAddr').value = a; else toast(p ? '住所を取得できませんでした（通信を確認）' : '位置情報を取得できませんでした');
 });
-['#mpName', '#mpAddr', '#mpAlias'].forEach((s, i, a) => $(s).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(i < a.length - 1 ? a[i + 1] : '#mpNote').focus(); } }));
-$('#mpNote').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+['#mpName', '#mpAddr', '#mpAlias'].forEach((s, i, a) => $(s).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (e.isComposing || e.keyCode === 229) return; $(i < a.length - 1 ? a[i + 1] : '#mpNote').focus(); } }));
+$('#mpNote').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (e.isComposing || e.keyCode === 229) return; e.target.blur(); } });
 $('#payList').addEventListener('click', e => { const b = e.target.closest('[data-pay-edit]'); if (b) openPayEditor(b.dataset.payEdit); });
 $('#payAddBtn').addEventListener('click', () => openPayEditor(null));
 // タクシーチケットの追加・名前変更・削除
@@ -5867,7 +5875,7 @@ function renderFind() {
 $('#findBtn').addEventListener('click', () => { haptic(); openFind(); });
 $('#findSheet [data-close]').addEventListener('click', () => closeSheet($('#findSheet')));
 $('#fdQ').addEventListener('input', e => { FD.q = e.target.value; renderFind(); });
-$('#fdQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+$('#fdQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (e.isComposing || e.keyCode === 229) return; e.target.blur(); } });
 $('#findSheet').addEventListener('click', e => {
   const b = e.target.closest('[data-dow],[data-blk],[data-min],[data-sort],[data-rd]'); if (!b) return;
   haptic();
@@ -5926,7 +5934,7 @@ $('#departBtn').addEventListener('click', depart);
 $$('[data-export]').forEach(b => b.addEventListener('click', () => {
   const k = b.dataset.export;
   if (k === 'log-all') exportLog();
-  else if (k === 'log-shift') { const sh = curShift() || S.shifts.slice().sort((a, b) => b.start - a.start)[0]; sh ? exportLog(sh.id) : toast('出力するデータがありません'); }
+  else if (k === 'log-shift') { const sh = curShift() || S.shifts.toSorted((a, b) => b.start - a.start)[0]; sh ? exportLog(sh.id) : toast('出力するデータがありません'); }
   else exportSummary();
 }));
 $$('.switch[data-setting]').forEach(s => s.addEventListener('click', () => {
@@ -5981,7 +5989,7 @@ $$('[data-regps]').forEach(b => b.addEventListener('click', async () => {
   $(which === 'from' ? '#eFromGps' : '#eToGps').textContent = '取得中…';
   const p = await getPos(3000);
   if (!E) return;
-  if (p) { setLL(E[which], p); delete E[which].manual; delete E[which].place; delete E[which].pin; E.dirty[which] = false; E.pick[which] = null; $(sugId(which)).innerHTML = ''; }
+  if (p) { setLL(E[which], p); delete E[which].manual; delete E[which].place; delete E[which].pin; E.dirty[which] = false; E.pick[which] = null; $(sugId(which)).replaceChildren(); }
   else toast('位置情報を取得できませんでした');
   renderEntryLoc();
 }));
@@ -5992,10 +6000,10 @@ $$('[data-addr]').forEach(inp => {
   inp.addEventListener('focus', () => renderSug(w));
   inp.addEventListener('blur', () => setTimeout(() => {
     if (document.activeElement === inp) return;
-    $(sugId(w)).innerHTML = '';
+    $(sugId(w)).replaceChildren();
     if (E && E.dirty[w] && !E.pick[w]) inp.value = withPref(inp.value.trim());
   }, 150));
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(sugId(w)).innerHTML = ''; w === 'from' ? addrInput('to').focus() : inp.blur(); } });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (e.isComposing || e.keyCode === 229) return; $(sugId(w)).replaceChildren(); w === 'from' ? addrInput('to').focus() : inp.blur(); } });
 });
 $$('.sug').forEach(box => {
   box.addEventListener('pointerdown', e => { if (e.target.closest('[data-sug],[data-addpl]')) e.preventDefault(); });   // キーボードを閉じない
@@ -6016,7 +6024,7 @@ $$('.sug').forEach(box => {
       if (w === 'from' && pl.kind === '駅' && S.settings.stationStand && E.kind !== 'app' && E.kind !== 'stand') {
         selectKind('stand'); renderEntry(); toast('駅での乗車なので「乗り場」にしました');
       }
-      $(sugId(w)).innerHTML = '';
+      $(sugId(w)).replaceChildren();
       inp.blur();
     } else {
       inp.focus();
@@ -6028,7 +6036,7 @@ $$('.sug').forEach(box => {
 const SUG = { from: [], to: [] };
 function renderSug(w) {
   const inp = addrInput(w), box = $(sugId(w));
-  if (!E || !E.dirty[w] || E.pick[w]) { box.innerHTML = ''; return; }
+  if (!E || !E.dirty[w] || E.pick[w]) { box.replaceChildren(); return; }
   const r = hyogoSuggest(inp.value), pr = placeSuggest(inp.value, w);
   // 市区町 → 施設（駅など） → 町名の順
   const hy = r.list || [];
