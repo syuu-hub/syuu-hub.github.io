@@ -392,7 +392,6 @@ svg{display:block}
 .ana-tip{font-size:13px;color:var(--text);min-height:1.5em;margin-top:8px;line-height:1.5}   /* 数値の説明は省略せず折り返す */
 .ana-tip:empty{display:none}
 .ana-note{font-size:12px;color:var(--faint);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ana-note.ana-scope{white-space:normal;margin:-2px 2px 10px;line-height:1.5}
 .ana-empty{padding:28px 8px;text-align:center;color:var(--faint);font-size:14px;line-height:1.7}
 .ana-aim{background:linear-gradient(135deg,rgba(255,176,32,.22),rgba(255,176,32,.06));border:1px solid rgba(255,176,32,.45);border-radius:var(--r-md);padding:14px 16px;margin-bottom:8px}
 .ana-aim .k{font-size:12px;font-weight:800;color:var(--accent);letter-spacing:.08em}
@@ -516,8 +515,8 @@ svg{display:block}
 .heat .up2,.heat-legend .up2,.pstrip .up2{background:#2FBF71;color:#06210F}
 .heat .up1,.heat-legend .up1,.pstrip .up1{background:rgba(61,214,140,.38)}
 .heat .mid,.heat-legend .mid,.pstrip .mid{background:var(--surface-3)}
-.heat .dn1,.heat-legend .dn1,.pstrip .dn1{background:rgba(255,107,107,.32)}
-.heat .dn2,.heat-legend .dn2,.pstrip .dn2{background:rgba(255,107,107,.68);color:#2A0606}
+.heat .dn1,.heat-legend .dn1,.pstrip .dn1{background:var(--surface-2);color:var(--muted)}
+.heat .dn2,.heat-legend .dn2,.pstrip .dn2{background:transparent;border:1px solid var(--line-2);color:var(--faint)}
 .heat-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:11px;color:var(--muted);margin-top:10px}
 .heat-legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .heat-legend i{display:inline-block;width:14px;height:10px;border-radius:2px}
@@ -3807,6 +3806,8 @@ function demandPlaces(src = S.rides, hiFrom = Infinity) {   // hiFrom：この�
     name: Object.entries(c.names).sort((a, b) => b[1] - a[1])[0]?.[0] || '',   // 最も多い住所
   })).sort((a, b) => b.n - a.n);
 }
+// 分析の一覧用：住所から出した名前は都道府県・市・区を省く（加納町4丁目 付近）
+const placeShort = c => c.exact || !c.name ? placeName(c) : (c.name.replace(/^.+?[都道府県]/, '').replace(/^.+?市/, '').replace(/^.+?区/, '') || c.name) + ' 付近';
 const placeName = c => c.name ? c.name + (c.exact ? '' : ' 付近') : c.lat.toFixed(4) + ', ' + c.lng.toFixed(4);
 
 /* ============================================================
@@ -4098,7 +4099,7 @@ function reviewHtml() {
   else if (R.need) verdict = `判定まで あと <b class="num">${R.need}日</b> の営業<small>直近14日の営業が5日以上で判定します</small>`;
   else if (R.dir > 0) verdict = `目標に届く日が続いています。1日 <b class="num">＋${yen(R.delta)}</b> 上げましょう<small>${R.delta > REVIEW_STEP ? `直近14日の中央値 ${yen(Math.round(R.med14 / 100) * 100)} に追いつく分。` : ''}${goalChange(R.newGoal)}${dayUnit() ? '' : `（出勤予定${R.wd}日）`}</small>`;
   else if (R.dir < 0) verdict = `届かない日が4週続いています。1日 <b class="num">${yen(REVIEW_STEP)}</b> 下げて、型を見直しましょう<small>${goalChange(R.newGoal)}</small>`;
-  else verdict = `いまの目標のままで続けましょう<small>届いた日が7割以上、悪い日も必要額の85%以上で引き上げ</small>`;
+  else verdict = `いまの目標のままで続けましょう<small>届いた日が7割以上、低い日も必要額の85%以上で引き上げ</small>`;
   const btn = goalAuto() ? '' : R.dir && !R.need ? (R.wait
     ? `<div class="ana-note">次の見直しは ${md(R.wait)} から</div>`
     : `<button class="btn sm ${R.dir > 0 ? 'primary' : ''}" data-goalset="${R.newGoal}">${dayUnit() ? '1日' : '月'}の目標を ${yen(R.newGoal)} にする</button>`) : '';
@@ -4107,9 +4108,9 @@ function reviewHtml() {
       <div class="verdict">${verdict}</div>
       ${btn}
       <div class="kpis k3">
-        <div class="kpi"><div class="k">届いた日</div><div class="v num">${R.n ? pct(R.rate) : '—'}</div><div class="s">目標 70%</div></div>
-        <div class="kpi"><div class="k">悪い日の売上</div><div class="v num">${R.n >= 4 ? compactYen(Math.round(R.low)) : '—'}</div><div class="s">下から4分の1</div></div>
-        <div class="kpi"><div class="k">週のぶれ</div><div class="v num">${R.wcv != null ? '±' + Math.round(R.wcv * 100) + '<small>%</small>' : '—'}</div><div class="s">${R.weeks >= 3 ? `直近${R.weeks}週` : '3週から'}</div></div>
+        <div class="kpi"><div class="k">目標に届いた日</div><div class="v num">${R.n ? pct(R.rate) : '—'}</div><div class="s">めやす 7割</div></div>
+        <div class="kpi"><div class="k">低い日の売上</div><div class="v num">${R.n >= 4 ? compactYen(Math.round(R.low)) : '—'}</div><div class="s">4日に1日はこれ以下</div></div>
+        <div class="kpi"><div class="k">週ごとの差</div><div class="v num">${R.wcv != null ? '±' + Math.round(R.wcv * 100) + '<small>%</small>' : '—'}</div><div class="s">${R.weeks >= 3 ? `直近${R.weeks}週` : '3週から'}</div></div>
       </div>
     </div>`;
 }
@@ -4247,7 +4248,7 @@ function renderAnalysis() {
       ${cols(W8.map((w, i) => { const a = new Date(w.k); return { v: w.perDay, hi: i === W8.length - 1, cap: man(w.perDay),
         x: byWeek ? `${a.getMonth() + 1}/${a.getDate()}` : WEEKDAYS[a.getDay()],
         tip: `${wLbl(w)}：1日あたり ${yen(Math.round(w.perDay))}・1時間あたり ${w.perHour ? yen(Math.round(w.perHour)) : '—'}・実車率 ${Math.round(w.occ * 100)}%（${w.days.length}日・${w.rides.length}回）` }; }), { avg: wAvg })}</div>
-    <div class="ana-note wrap">${byWeek ? '週ごと（日付はその週の月曜）' : '日ごと（4週たまると週ごと）'}・オレンジが最新・横線は平均・棒をタップで1時間あたりなど</div>
+    <div class="ana-note wrap">${byWeek ? '週ごと（日付は月曜）' : '日ごと（4週たまると週ごと）'}・オレンジが最新・横線は平均・タップでくわしく</div>
     <div class="ana-tip"></div>`;
   // 要点：最近4週とその前の4週の1日あたり（金額の差で）
   const n4 = W.slice(-4), p4 = W.slice(-8, -4), avgOf = ws => mean(ws.map(w => w.perDay));
@@ -4263,34 +4264,12 @@ function renderAnalysis() {
       <div class="vx num" style="grid-template-columns:repeat(${items.length},minmax(0,1fr))">${items.map(x => `<span>${x.x}</span>`).join('')}</div>`; };
   const k1c = v => v >= 10000 ? (v / 10000).toFixed(1).replace(/\.0$/, '') + '万' : (v / 1000).toFixed(1) + '千';
 
-  // ── 曜日のくせ（月〜日）：1日あたりの売上と1時間あたり
-  const DW = [1, 2, 3, 4, 5, 6, 0].map(dw => { const ds = D.filter(d => d.dow === dw), ms = sumOf(ds, d => d.ms);
-    return { dw, n: ds.length, perDay: ds.length ? sumOf(ds, d => d.sales) / ds.length : 0, perHour: ms >= 3600e3 ? sumOf(ds, d => d.earn) / (ms / 3600e3) : 0 }; });
-  const dwTop = k => DW.filter(x => x[k]).sort((a, b) => b[k] - a[k])[0];
-  const dwDay = dwTop('perDay'), dwHour = dwTop('perHour');
-  const dowHtml = `<div class="vgrp"><div class="vc-h">1日あたりの売上</div>
+  // ── 曜日ごとの1日あたりの売上（営業した曜日だけ）
+  const DW = [1, 2, 3, 4, 5, 6, 0].map(dw => { const ds = D.filter(d => d.dow === dw); return { dw, n: ds.length, perDay: ds.length ? sumOf(ds, d => d.sales) / ds.length : 0 }; }).filter(x => x.n);
+  const dwDay = DW.toSorted((a, b) => b.perDay - a.perDay)[0];
+  const dowHtml = DW.length >= 2 ? `<div class="tipgrp"><div class="vgrp" style="margin-top:20px"><div class="vc-h">曜日ごとの1日あたりの売上</div>
       ${cols(DW.map(x => ({ v: x.perDay, hi: x === dwDay, cap: k1c(x.perDay), x: WEEKDAYS[x.dw], tip: `${WEEKDAYS[x.dw]}曜：1日あたり ${yen(Math.round(x.perDay))}（${x.n}日）` })), { avg: avgDay })}</div>
-    <div class="vgrp"><div class="vc-h">1時間あたり</div>
-      ${cols(DW.map(x => ({ v: x.perHour, hi: x === dwHour, cap: k1c(x.perHour), x: WEEKDAYS[x.dw], tip: `${WEEKDAYS[x.dw]}曜：1時間あたり ${x.perHour ? yen(Math.round(x.perHour)) : '記録なし'}（${x.n}日）` })), { avg: perHour })}</div>
-    <div class="ana-note wrap">オレンジは一番高い曜日・横線は全体の平均</div>
-    <div class="ana-tip"></div>`;
-  const dowTake = dwDay ? `${WEEKDAYS[dwDay.dw]}曜が一番 1日 ${k1c(dwDay.perDay)}（平均の${(dwDay.perDay / Math.max(1, avgDay)).toFixed(1)}倍）` : '';
-
-  // ── 時間帯のくせ（1時間ごと）：1時間あたりと、1時間に乗せた回数。営業した時間が合計1時間以上の時間だけ
-  const HR = Array.from({ length: 24 }, (_, i) => (s0 + i) % 24).map(h => { const du = sumOf(A.duty, row => row[h]), sa = sumOf(A.sales, row => row[h]), c = sumOf(A.cnt, row => row[h]);
-    return { h, du, c, rate: du >= 60 ? sa / (du / 60) : 0, per: du >= 60 ? c / (du / 60) : 0 }; });
-  const hrOn = HR.map(x => x.du >= 60), hA = hrOn.indexOf(true), hB = hrOn.lastIndexOf(true);
-  const HRs = hA < 0 ? [] : HR.slice(hA, hB + 1);
-  const hTop = k => HRs.filter(x => x[k]).sort((a, b) => b[k] - a[k])[0];
-  const hRate = hTop('rate'), hPer = hTop('per');
-  const hx = x => x.h % 3 === 0 || x === HRs[0] ? x.h : '';
-  const hourHtml = HRs.length ? `<div class="vgrp"><div class="vc-h">1時間あたり</div>
-      ${cols(HRs.map(x => ({ v: x.rate, hi: x === hRate, cap: '', x: hx(x), tip: `${x.h}時台：1時間あたり ${x.rate ? yen(Math.round(x.rate)) : '記録が少ない'}（営業 ${Math.round(x.du / 60)}時間・${x.c}回）` })), { avg: perHour, caps: false })}</div>
-    <div class="vgrp"><div class="vc-h">1時間に乗せた回数</div>
-      ${cols(HRs.map(x => ({ v: x.per, hi: x === hPer, cap: '', x: hx(x), tip: `${x.h}時台：1時間に ${x.per.toFixed(1)}回（営業 ${Math.round(x.du / 60)}時間・${x.c}回）` })), { h: 72, caps: false })}</div>
-    <div class="ana-note wrap">乗車時刻の時間ごと・横線は全体の平均・オレンジは一番高い時間</div>
-    <div class="ana-tip"></div>` : '<div class="ana-empty">記録が少ないです</div>';
-  const hourTake = hRate ? `${hRate.h}時台が一番 ${kv(Math.round(hRate.rate))}/時${hPer && hPer !== hRate ? `・回数は${hPer.h}時台` : ''}` : '';
+    <div class="ana-tip"></div></div>` : '';
 
   // ── 乗せ方：待ち時間込みの1時間あたり（横棒・高い順）と回数の割合
   const KE = kindEff(A.rides, effOf, perHour, 3), keMax = Math.max(...KE.map(x => x.eff), 1);
@@ -4298,33 +4277,32 @@ function renderAnalysis() {
         <span class="nm">${esc(x.l)}<small class="num">${x.n}回・${Math.round(x.n / A.rides.length * 100)}%</small></span>
         <span class="bar"><i class="${i === 0 ? 'hi' : ''}" style="width:${(x.eff / keMax * 100).toFixed(1)}%"></i></span>
         <b class="num">${kv(Math.round(x.eff))}<small>/時</small></b></li>`).join('')}</ol>
-    <div class="ana-note wrap">乗せた売上 ÷（前の降車からの待ち＋乗車の時間）・3回以上の乗せ方</div>
+    <div class="ana-note wrap">1時間あたりは待ち時間も入れた額（前の降車から次の降車まで）</div>
     <div class="ana-tip"></div>` : '<div class="ana-empty">乗車時刻のある記録が少ないです</div>';
   const kindTake = KE.length >= 2 ? `${KE[0].l}が一番 ${kv(Math.round(KE[0].eff))}/時（${KE.at(-1).l}の${(KE[0].eff / KE.at(-1).eff).toFixed(1)}倍）` : KE.length ? `${KE[0].l} ${kv(Math.round(KE[0].eff))}/時` : '';
 
   // 「くわしく見る」：見出しの下に要点を1行、その下にグラフ（常に表示）
   const fold = (id, title, take, inner, cls = '') => `<div class="ana-card ana-fold ${cls}" data-af="${id}">
       <div class="af-h"><span class="t">${title}</span><span class="tk">${take}</span></div><div class="af-b">${inner}</div></div>`;
-  const heatTake = bestBlock ? `最も稼げる ${WEEKDAYS[bestBlock.d]}曜 ${bestBlock.b.label}時` : '';
-  const plTake = plRows.length ? `${ps.label}1位 ${esc(placeName(plRows[0]))}` : '';
+  const heatTake = bestBlock ? `一番は ${WEEKDAYS[bestBlock.d]}曜 ${bestBlock.b.label}時${dwDay && DW.length >= 2 ? `・1日では${WEEKDAYS[dwDay.dw]}曜` : ''}` : '';
+  const plTake = plRows.length ? `${ps.label}の1位は ${esc(placeShort(plRows[0]))}` : '';
 
   body.innerHTML = `
     ${plan}
     <div id="advSlot"></div>
     ${reviewHtml()}
-    <div class="ana-sh">全期間の成績<small>記録全体の平均</small></div>
+    <div class="ana-sh">成績<small>記録全体の平均</small></div>
     <div class="kpis k3 kpi-sp">
       <div class="kpi main"><div class="k">1時間あたり</div><div class="v num">${kv(Math.round(K.perHour))}</div>${recent('perHour', v => kv(Math.round(v)))}</div>
       <div class="kpi"><div class="k">実車率</div><div class="v num">${pct0(K.occ)}</div>${recent('occ', pct0)}</div>
       <div class="kpi"><div class="k">1回あたり</div><div class="v num">${kv(Math.round(K.perRide))}</div>${recent('perRide', v => kv(Math.round(v)))}</div>
     </div>
 
-    <div class="ana-sh">傾向</div>
-    <div class="ana-note ana-scope">あなたの記録の中での比較です（行っていない場所・時間は評価できません）。1時間あたりは高速代を除いた額。グラフはタップで数字</div>
     ${fold('trend', '推移', trendTake, trendHtml())}
-    ${fold('dow', '曜日のくせ', dowTake, dowHtml)}
-    ${fold('hour', '時間帯のくせ', hourTake, hourHtml)}
-    ${fold('heat', '曜日×時間帯（千円/時）', heatTake, `
+
+    <div class="ana-sh">稼ぎ方のくせ<small>あなたの記録の中での比べ</small></div>
+    ${fold('heat', 'いつ稼げるか', heatTake, `<div class="tipgrp">
+      <div class="vc-h">1時間あたりの売上（千円）</div>
       <div class="heat-wrap"><div class="heat" style="grid-template-columns:1.5em repeat(${heatCols.length},minmax(${heatCols.length > 8 ? 30 : 0}px,1fr))">
         <span></span>${heatCols.map(b => `<span class="c num">${b.head}</span>`).join('')}
         <span class="r all">全</span>${allBlocks.filter(c => heatCols.includes(c.b)).map(c => c.rate == null
@@ -4338,15 +4316,16 @@ function renderAnalysis() {
             data-tip="${w}曜 ${b.label}時　${yen(Math.round(c.rate))}/時　平均の${ratio.toFixed(1)}倍">${(c.rate / 1000).toFixed(c.rate >= 10000 ? 0 : 1)}</button>`;
         }).join('')).join('')}
       </div></div>
-      <div class="heat-legend"><span>稼げない</span><span class="scale">${HEAT_LV.toReversed().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>稼げる</span></div>
-      <div class="ana-tip"></div>
+      <div class="heat-legend"><span>平均より低い</span><span class="scale">${HEAT_LV.toReversed().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>高い</span><span class="avg">「全」はすべての曜日・枠で囲んだマスが一番</span></div>
+      <div class="ana-tip"></div></div>
+      ${dowHtml}
 `)}
-    ${fold('kind', '乗せ方', kindTake, kindHtml)}
-    ${fold('place', '乗車地', plTake, `
+    ${fold('kind', 'どの乗せ方が稼げるか', kindTake, kindHtml)}
+    ${fold('place', 'どこで乗せると稼げるか', plTake, `
       <div class="seg pl-sort" id="plSort">${Object.values(PS).map(x => `<button data-ps="${x.k}" aria-pressed="${x === ps}">${x.label}</button>`).join('')}</div>
       ${plRows.length ? `<ol class="prank">${plRows.map((c, i) => `<li class="${PL_OPEN.has(c.key) ? 'open' : ''}" data-pl="${esc(c.key)}" role="button" tabindex="0" aria-expanded="${PL_OPEN.has(c.key)}">
         <span class="n num">${i + 1}</span>
-        <span class="b"><span class="nm">${esc(placeName(c))}</span><span class="bar"><i style="width:${(ps.v(c) / plMax * 100).toFixed(1)}%"></i></span>
+        <span class="b"><span class="nm">${esc(placeShort(c))}</span><span class="bar"><i style="width:${(ps.v(c) / plMax * 100).toFixed(1)}%"></i></span>
           <span class="sb num">${[ps.k === 'hi' ? `高額${c.hi}/${c.n}回` : `${c.n}回`, `平均${kv(Math.round(c.avg))}`, c.wait != null ? `待ち${Math.round(c.wait)}分` : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('・')}</span></span>
         <span class="a num">${ps.fmt(c)}</span>${placeDetail(c, rideOf)}</li>`).join('')}</ol>`
         : `<div class="ana-empty">該当なし</div>`}
