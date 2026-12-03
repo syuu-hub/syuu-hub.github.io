@@ -450,6 +450,9 @@ svg{display:block}
 .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .kpis.k3 .kpi{padding:8px 4px}
 .kpis.k3 .kpi .k{font-size:11px}
+/* 3つ並びの数字はタイルの幅に合わせて小さくし、末尾が「…」で切れないように */
+.kpis.k3 .kpi{container-type:inline-size}
+.kpis.k3 .kpi .v{font-size:clamp(12px,17cqi,22px)}
 .kpis.k3 .kpi.main{background:var(--surface-2);border:1px solid var(--line-2)}
 .kpis.k3 .kpi.main .v{color:var(--text)}
 .kpi .dl{font-size:11px;font-weight:700;margin-top:2px;color:var(--faint);white-space:nowrap}
