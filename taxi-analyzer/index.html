@@ -3955,21 +3955,7 @@ function openEvent(i) {
 $('#infoFilt').addEventListener('click', e => { const b = e.target.closest('[data-if]'); if (!b) return; haptic(); S.settings.infoAll = b.dataset.if === 'all'; saveSoon(); renderInfo(); });
 $('#infoBody').addEventListener('click', e => { const li = e.target.closest('[data-evi]'); if (li) { haptic(); openEvent(+li.dataset.evi); } });
 // 次の営業のイベントの行 → 情報ページのその日へ
-$('#anaBody').addEventListener('click', e => { const li = e.target.closest('.ev-li[data-info]'); if (!li) return; haptic(); INFO.tab = 'ev'; setView('info');
-  requestAnimationFrame(() => { const d = document.querySelector(`.inf-day[data-d="${li.dataset.info}"]`); if (d) d.scrollIntoView({ block: 'start' }); }); });
 $('#evSheet [data-close]').addEventListener('click', () => closeSheet($('#evSheet')));
-function eventLines(day, inHours) {
-  if (!EVENTS) return '';
-  const k = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-  const now = new Date(), isToday = dayKey(now) === dayKey(day), nowHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const at = e => e.ship ? e.start : e.end;   // 船は入港の時刻、ほかは終わる時刻
-  const list = EVENTS.filter(e => e.date === k && (e.cap || 0) >= 1500 && (!at(e) || (inHours(+at(e).slice(0, 2)) && !(isToday && at(e) < nowHM))))
-    .sort((a, b) => (at(a) || '99').localeCompare(at(b) || '99'));
-  if (!list.length) return '';
-  const e = list.toSorted((a, b) => (b.cap || 0) - (a.cap || 0))[0];
-  const when = e.ship ? e.start + ' 入港' : e.day ? '〜' + e.end : e.end ? e.end + 'ごろ終演' : '';
-  return `<li class="ev-li" data-info="${k}" role="button" tabindex="0"><span class="ic ev">催</span><div><b>${when}</b> ${esc(e.venue)}${list.length > 1 ? ` <span class="ev-more">ほか${list.length - 1}件</span>` : ''}<small>${esc(e.title)}</small></div><span class="ev-go" aria-hidden="true">›</span></li>`;
-}
 // 出庫後：その日の営業の分析（いまの売上・いつもの同じ時刻との比較・1時間あたり・実車率）
 function todayPlan(cur, A, D, perHour) {
   const kv = n => n >= 100000 ? compactYen(n) : yen(n), r100 = v => kv(Math.round(v / 100) * 100);
@@ -4000,7 +3986,6 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
   if (D.length < 3) return '';
   if (curShift()) return todayPlan(curShift(), A, D, perHour);   // 出庫後はその日の分析
   const kv = n => n >= 100000 ? compactYen(n) : yen(n);
-  const k1 = v => (v / 1000).toFixed(v >= 10000 ? 0 : 1);
   const r100 = v => kv(Math.round(v / 100) * 100);
   // 次の営業日：営業中ならその日、今日すでに営業したなら翌日以降。固定休みは飛ばす
   const cur = curShift(), nd = cur ? new Date(cur.start) : new Date();
@@ -4016,73 +4001,16 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
   const tk = dayKey(new Date()), past = D.filter(d => d.k !== tk), PD = past.length >= 3 ? past : D;
   const sameV = PD.filter(d => d.dow === dow).map(d => d.sales), allV = PD.map(d => d.sales);
   const useV = sameV.length >= 3 ? sameV : allV;
-  const med = quant(useV, .5), q1 = quant(useV, .25), q3 = quant(useV, .75);
+  const med = quant(useV, .5);
   // 見込みは中央値（帯と同じ物差し）。その曜日が3日未満なら全体の平均へ寄せる
   const est = sameV.length >= 3 ? med : sameV.length ? shrink(sameV.reduce((a, b) => a + b, 0), sameV.length, mean(allV), 3) : med;
   // 目標は今日の必要額（前日までの売上で決まるので、今日の入力では変わらない）
   const goal = dailyNeed(cur ? cur.start : Date.now());
-  // いつもの営業時間：過去の営業日のうち3割以上の日に営業していた時（その曜日が3日以上あればその曜日で）
-  const dayHrs = new Map();
-  for (const sh of A.shifts) {
-    const k = dayKey(new Date(sh.start)), set = dayHrs.get(k) || { dow: new Date(sh.start).getDay(), hs: new Set() };
-    for (let x = sh.start, end = sh.end || Date.now(); x < end; x += 15 * 60000) set.hs.add(new Date(x).getHours());
-    dayHrs.set(k, set);
-  }
-  const sameDays = [...dayHrs.values()].filter(d => d.dow === dow), useDays = sameDays.length >= 3 ? sameDays : [...dayHrs.values()];
-  const usual = h => useDays.filter(d => d.hs.has(h)).length >= useDays.length * 0.3;
-  const inRange = b => b.hs.filter(usual).length >= Math.ceil(b.hs.length * 0.6);   // 時間帯の6割以上がいつもの営業時間なら提案の対象
-  // 時間割（その曜日の3時間ごと）。いつもの営業時間の外は出さない
-  const sumH = (rows, hs) => hs.reduce((a, h) => a + rows.reduce((x, r) => x + r[h], 0), 0);
-  const slots = HEAT_BLOCKS.map(b => {
-    const duAll = sumH(A.duty, b.hs);
-    const du = b.hs.reduce((a, h) => a + A.duty[dow][h], 0), sa = b.hs.reduce((a, h) => a + A.sales[dow][h], 0);
-    if (!inRange(b)) return { b, rate: null, out: true };
-    if (duAll < 60) return { b, rate: null };
-    // 推定は新しい記録を重くした値で（表示する実績は元のまま）
-    const base = shrink(sumH(A.wsales, b.hs), sumH(A.wduty, b.hs) / 60, perHour, 2);
-    const wdu = b.hs.reduce((a, h) => a + A.wduty[dow][h], 0), wsa = b.hs.reduce((a, h) => a + A.wsales[dow][h], 0);
-    return { b, du, duAll, base, rate: shrink(wsa, wdu / 60, base, 3), raw: du ? sa / (du / 60) : null };
-  });
-  const known = slots.filter(s => s.rate != null);
-  // 稼ぎどき：平均の1.1倍以上の上位2つ。無ければその曜日でいちばん良い時間
-  const byRate = known.toSorted((a, b) => b.rate - a.rate);
-  const goSlots = byRate.filter(s => s.rate >= perHour * 1.1).slice(0, 2);
-  if (!goSlots.length && byRate.length) goSlots.push({ ...byRate[0], weak: true });
-  goSlots.sort((a, b) => HEAT_BLOCKS.indexOf(a.b) - HEAT_BLOCKS.indexOf(b.b));   // 走る順（時間順）に
-  const restSlot = byRate.filter(s => s.rate < perHour * 0.9 && s.duAll >= 120 && !goSlots.some(g => g.b === s.b)).at(-1);
-  const tops = new Set(goSlots.map(s => s.b));
-  // 時間割はいつもの営業時間だけを出す（全部外れた時は全部）
-  const inSlots = slots.filter(s => !s.out), shown = (inSlots.length ? inSlots : slots).filter(s => sumH(A.duty, s.b.hs) > 0);   // 記録のない時間は出さない
-  // 乗り場で待ってもよい時間（機会費用）
-  const stand = A.rides.filter(r => r.kind === 'stand');
-  let standLine = '';
-  if (stand.length >= 5 && perHour > 0) {
-    const fare = mean(stand.map(earnOf)), timed = stand.filter(r => effOf.has(r.id));
-    const rideMin = timed.length ? mean(timed.map(r => effOf.get(r.id).ride)) : 15;
-    const limit = Math.round(fare / perHour * 60 - rideMin);
-    const wv = timed.filter(r => effOf.get(r.id).wait != null), waitAvg = wv.length >= 3 ? Math.round(meanWait(wv, effOf)) : null;
-    if (limit > 0) standLine = `<li><span class="ic st">待</span><div>乗り場は <b class="num">${limit}分</b> まで${waitAvg != null ? `<small>いま平均${waitAvg}分${waitAvg > limit ? '・待ちすぎ' : ''}</small>` : ''}</div></li>`;
-  }
-  // 稼ぎどきが隣り合う時間なら1行にまとめる（例：20-23時と23-2時 → 20-2時）
-  const goIdx = goSlots.map(s => HEAT_BLOCKS.indexOf(s.b));
-  const goGroups = goSlots.length === 2 && goIdx[1] - goIdx[0] === 1 ? [goSlots] : goSlots.map(s => [s]);
-  const goRow = g => {
-    const hs = new Set(g.flatMap(s => s.b.hs)), pl = demandPlaces(A.rides.filter(r => hs.has(new Date(r.start || r.ts).getHours())), hiFrom).filter(c => c.name && c.n >= 2).slice(0, 2);
-    const label = `${g[0].b.s}-${(g.at(-1).b.s + g.at(-1).b.n) % 24}`, lo = Math.min(...g.map(s => s.rate)), hi = Math.max(...g.map(s => s.rate));
-    const kb = kindEff(A.rides.filter(r => hs.has(new Date(r.start || r.ts).getHours())), effOf, perHour, 5)[0];   // その時間に効率が良い乗せ方
-    const how = [kb ? kb.l : '', ...pl.map(c => esc(placeName(c)))].filter(Boolean);
-    return `<li><span class="ic go">▲</span><div><b>${label}時</b> ${g[0].weak ? 'がいちばん良い' : 'に走る'} <span class="num">${g.length > 1 ? k1(lo) + '〜' + k1(hi) : k1(hi)}千円/時</span>${how.length ? `<small>${how.join('・')}</small>` : ''}</div></li>`;
-  };
   const html = `<div class="ana-card plan">
       <div class="phead"><span class="pk">次の営業</span><span class="pday">${dayLbl ? dayLbl + ' ' : ''}${nd.getMonth() + 1}/${nd.getDate()}（${WEEKDAYS[dow]}）</span></div>
       ${goal ? `<div class="pexp"><span class="v num">${r100(goal)}</span><span class="r">稼げば目標どおり</span></div>
       <div class="plbl num"><span>いつもの${wname}は ${r100(est)}${est >= goal ? '・届く見込み' : '・届かない見込み'}</span></div>`
         : `<div class="pexp"><span class="v num">${r100(est)}</span><span class="r">いつもの${wname}の売上</span></div>`}
-      ${(() => {   // やることは3つまで（乗り場の待ち → イベント）。曜日の時間割は「くわしく見る」の表で
-        const items = [standLine, eventLines(nd, h => usual(h) || usual((h + 1) % 24))]   // 「〇時に走る」「〇時は休憩に」は出さない
-          .join('').split('</li>').filter(x => x.trim()).slice(0, 3).map(x => x + '</li>');
-        return items.length ? `<ul class="plist">${items.join('')}</ul>` : '';
-      })()}
     </div>`;
   return html;
 }
