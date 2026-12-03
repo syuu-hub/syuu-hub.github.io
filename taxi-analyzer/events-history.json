@@ -49,4 +49,7 @@
 {"date":"2026-12-02","start":"18:00","open":"17:00","venue":"GLION ARENA KOBE","cap":10000,"title":"Mrs. GREEN APPLE Ringo Jam Tour “SHADOWS”","src":"glion"},
 {"date":"2026-12-03","start":"18:00","open":"17:00","venue":"GLION ARENA KOBE","cap":10000,"title":"Mrs. GREEN APPLE Ringo Jam Tour “SHADOWS”","src":"glion"},
 {"date":"2026-12-03","start":"18:30","open":"17:45","venue":"神戸国際会館こくさいホール","cap":2000,"title":"チャイコフスキーバレエ公演「くるみ割り人形」","src":"kih"},
-{"date":"2026-12-03","venue":"神戸国際展示場","cap":5000,"title":"第67回日本肺癌学会学術集会","src":"kcc"}]}
+{"date":"2026-12-03","venue":"神戸国際展示場","cap":5000,"title":"第67回日本肺癌学会学術集会","src":"kcc"},
+{"date":"2026-12-04","start":"18:00","open":"17:15","venue":"神戸国際会館こくさいホール","cap":2000,"title":"渡辺真知子、サーカス、三浦祐太朗 ～時代を彩る名曲コンサート～","src":"kih"},
+{"date":"2026-12-04","start":"19:00","open":"18:30","venue":"神戸文化ホール 中ホール","cap":900,"title":"第46回 神戸クリスマスフェスティバル","src":"bunka"},
+{"date":"2026-12-04","venue":"神戸国際展示場","cap":5000,"title":"第67回日本肺癌学会学術集会","src":"kcc"}]}

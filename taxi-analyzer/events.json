@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03",
+ "updated": "2026-12-04",
  "status": {
   "world": 11,
   "kih": 23,
@@ -7,51 +7,11 @@
   "kcc": 16,
   "vissel": 3,
   "storks": 3,
-  "glion": 20,
+  "glion": 21,
   "npb": 0,
-  "ships": 18
+  "ships": 51
  },
  "events": [
-  {
-   "date": "2026-12-03",
-   "start": "18:00",
-   "end": "20:30",
-   "venue": "GLION ARENA KOBE",
-   "cap": 10000,
-   "title": "Mrs. GREEN APPLE Ringo Jam Tour “SHADOWS”",
-   "url": "https://www.totteikobe.jp/event/article/27671",
-   "performer": "Mrs. GREEN APPLE",
-   "contact": "キョードーインフォメーション 0570-200-888（平日12:00～17:00）",
-   "official": "https://mrsgreenapple.com/feature/ringojamtour_shadows#top",
-   "open": "17:00",
-   "src": "glion"
-  },
-  {
-   "date": "2026-12-03",
-   "start": "18:30",
-   "end": "21:00",
-   "venue": "神戸国際会館こくさいホール",
-   "cap": 2000,
-   "title": "チャイコフスキーバレエ公演「くるみ割り人形」",
-   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2224",
-   "performer": "くるみ割り人形",
-   "price": "価格 S席11,000円 A席8,000円 B席6,000円",
-   "contact": "光藍社チケットセンター 050-3776-6184 (12:00～15:00 土日祝休み)",
-   "open": "17:45",
-   "src": "kih"
-  },
-  {
-   "date": "2026-12-03",
-   "start": null,
-   "end": "17:00",
-   "venue": "神戸国際展示場",
-   "cap": 5000,
-   "title": "第67回日本肺癌学会学術集会",
-   "day": true,
-   "contact": "第67回日本肺癌学会学術集会",
-   "url": "https://conference.haigan.gr.jp/67/",
-   "src": "kcc"
-  },
   {
    "date": "2026-12-04",
    "start": "18:00",
@@ -721,7 +681,7 @@
    "cap": 10000,
    "title": "【参加者特典あり】施設管理担当と巡るGアリ見学ツアー",
    "url": "https://www.totteikobe.jp/event/article/19256",
-   "contact": "いただけます。 ※注意事項 ・動きやすい服装・靴でご参加ください。 ・ツアー中はスタッフの案内に従い、ご案内のないエリアへの立ち入りはご遠慮ください。 ・ツアーの様子の撮影や取材、写真・動画等の広報…",
+   "contact": "フォームよりお問い合わせいただけます。 ※注意事項 ・動きやすい服装・靴でご参加ください。 ・ツアー中はスタッフの案内に従い、ご案内のないエリアへの立ち入りはご遠慮ください。 ・ツアーの様子の撮影や…",
    "goods": "開幕記念グッズプレゼント ※上記は一例となります",
    "src": "glion"
   },
@@ -733,7 +693,7 @@
    "cap": 10000,
    "title": "【参加者特典あり】施設管理担当と巡るGアリ見学ツアー",
    "url": "https://www.totteikobe.jp/event/article/19256",
-   "contact": "いただけます。 ※注意事項 ・動きやすい服装・靴でご参加ください。 ・ツアー中はスタッフの案内に従い、ご案内のないエリアへの立ち入りはご遠慮ください。 ・ツアーの様子の撮影や取材、写真・動画等の広報…",
+   "contact": "フォームよりお問い合わせいただけます。 ※注意事項 ・動きやすい服装・靴でご参加ください。 ・ツアー中はスタッフの案内に従い、ご案内のないエリアへの立ち入りはご遠慮ください。 ・ツアーの様子の撮影や…",
    "goods": "開幕記念グッズプレゼント ※上記は一例となります",
    "src": "glion"
   },
@@ -966,6 +926,82 @@
    "src": "kih"
   },
   {
+   "date": "2027-01-03",
+   "start": "14:00",
+   "end": null,
+   "venue": "中突堤旅客ターミナル",
+   "cap": 2000,
+   "title": "客船 飛鳥Ⅱ",
+   "ship": true,
+   "depart": "17:00",
+   "departDate": "2027-01-04",
+   "from": "基隆",
+   "to": "東京",
+   "tons": 50444,
+   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
+   "src": "ships"
+  },
+  {
+   "date": "2027-01-03",
+   "start": "14:00",
+   "end": "22:00",
+   "venue": "神戸ポートターミナル",
+   "cap": 1400,
+   "title": "客船 MITSUI OCEAN SAKURA",
+   "ship": true,
+   "depart": "22:00",
+   "from": "基隆",
+   "to": "神戸",
+   "tons": 34138,
+   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
+   "src": "ships"
+  },
+  {
+   "date": "2027-01-05",
+   "start": "09:00",
+   "end": "17:00",
+   "venue": "神戸ポートターミナル",
+   "cap": 1400,
+   "title": "客船 MITSUI OCEAN SAKURA",
+   "ship": true,
+   "depart": "17:00",
+   "from": "神戸",
+   "to": "清水",
+   "tons": 34138,
+   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
+   "src": "ships"
+  },
+  {
+   "date": "2027-01-08",
+   "start": "09:00",
+   "end": "17:00",
+   "venue": "神戸ポートターミナル",
+   "cap": 2100,
+   "title": "客船 飛鳥Ⅲ",
+   "ship": true,
+   "depart": "17:00",
+   "from": "清水",
+   "to": "高知",
+   "tons": 52265,
+   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
+   "src": "ships"
+  },
+  {
+   "date": "2027-01-09",
+   "start": "06:30",
+   "end": "17:00",
+   "venue": "神戸ポートターミナル",
+   "cap": 6800,
+   "title": "客船 SPECTRUM OF THE SEAS",
+   "ship": true,
+   "depart": "17:00",
+   "from": "長崎",
+   "to": "横浜",
+   "tons": 169379,
+   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
+   "src": "ships"
+  },
+  {
    "date": "2027-01-09",
    "start": "10:15",
    "end": "12:45",
@@ -1097,6 +1133,21 @@
   },
   {
    "date": "2027-01-11",
+   "start": "09:00",
+   "end": "17:00",
+   "venue": "神戸ポートターミナル",
+   "cap": 2100,
+   "title": "客船 飛鳥Ⅲ",
+   "ship": true,
+   "depart": "17:00",
+   "from": "高知",
+   "to": "長崎",
+   "tons": 52265,
+   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
+   "src": "ships"
+  },
+  {
+   "date": "2027-01-11",
    "start": "10:15",
    "end": "12:45",
    "venue": "神戸文化ホール 中ホール",
@@ -1106,6 +1157,19 @@
    "price": "無料・関係者",
    "contact": "KOBE国際音楽コンクール実行委員会 090-9113-8638",
    "src": "bunka"
+  },
+  {
+   "date": "2027-01-11",
+   "start": "18:00",
+   "end": "20:30",
+   "venue": "神戸国際会館こくさいホール",
+   "cap": 2000,
+   "title": "MOTOHARU SANO & THE COYOTE BAND “IN & OUT TOUR 2026”",
+   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2263",
+   "performer": "佐野元春 & THE COYOTE BAND",
+   "price": "指定席 ¥12,100 特製Tシャツ付き指定席 ¥16,500",
+   "contact": "キョードーインフォメーション 0570-200-888 12:00～17:00（土日祝休業）",
+   "src": "kih"
   },
   {
    "date": "2027-01-11",
@@ -1440,6 +1504,16 @@
    "src": "kih"
   },
   {
+   "date": "2027-01-28",
+   "start": null,
+   "end": null,
+   "venue": "GLION ARENA KOBE",
+   "cap": 10000,
+   "title": "PRIVATE",
+   "url": "https://www.totteikobe.jp/event/article/34249",
+   "src": "glion"
+  },
+  {
    "date": "2027-01-29",
    "start": "13:00",
    "end": "15:30",
@@ -1505,6 +1579,36 @@
    "price": "当日2,000円・自由席・関係者",
    "contact": "ヴィクトワールバレエ企画 06-6351-5224 ※内容は予告なく変更する場合がございます。 前の月へ 次の月へ カスタマーハラスメント対策方針 プライバシーポリシー リンク･著作権について サイ…",
    "src": "bunka"
+  },
+  {
+   "date": "2027-02-16",
+   "start": "08:00",
+   "end": "18:00",
+   "venue": "神戸ポートターミナル",
+   "cap": 3700,
+   "title": "客船 COSTA DELIZIOSA",
+   "ship": true,
+   "depart": "18:00",
+   "from": "東京",
+   "to": "長崎",
+   "tons": 92720,
+   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
+   "src": "ships"
+  },
+  {
+   "date": "2027-02-17",
+   "start": "14:00",
+   "end": "17:00",
+   "venue": "神戸ポートターミナル",
+   "cap": 2100,
+   "title": "客船 飛鳥Ⅲ",
+   "ship": true,
+   "depart": "17:00",
+   "from": "横浜",
+   "to": "基隆",
+   "tons": 52265,
+   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
+   "src": "ships"
   }
  ]
 }
