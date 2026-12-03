@@ -442,7 +442,6 @@ svg{display:block}
 .ev-links{display:grid;gap:8px;margin-top:14px}
 .ev-link{width:100%;text-decoration:none;color:var(--text)}
 .heat button.best{box-shadow:inset 0 0 0 2px var(--text)}
-.taxis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:4px}
 .hls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
 .hl{background:var(--accent-soft);border:1px solid rgba(255,176,32,.35);border-radius:var(--r-md);padding:12px 8px;min-width:0;text-align:center}
 .hl .k{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -576,20 +575,7 @@ svg{display:block}
 .heat-legend .scale i{width:18px}
 .heat-legend .avg{flex-basis:100%;color:var(--faint)}
 .heat-legend i.na{border:1px dashed var(--line-2)}
-.trend svg{display:block;width:100%;height:140px;overflow:visible}
 /* 傾向のグラフ：1つの系列は灰色、一番の値だけオレンジ。線は2px、棒は最大24px・上の角だけ丸く */
-.lms{position:relative;display:grid;gap:10px}
-.lm-h{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--muted);margin-bottom:4px}
-.lm-h b{font-size:15px;color:var(--text);font-weight:800}
-.lm-p{position:relative;height:52px;border-bottom:1px solid var(--line-2)}
-.lm-p svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.lm-p polyline{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
-.lm-p .ar{fill:var(--accent);opacity:.1}
-.lm-dot{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--surface)}
-.lm-avg{position:absolute;left:0;right:0;border-top:1px solid var(--line-2)}
-.lm-hit{position:absolute;inset:0;display:grid}
-.lm-hit button{padding:0;border-radius:4px;background:transparent}
-.lm-hit button[aria-pressed="true"]{background:rgba(236,239,243,.07);box-shadow:inset 1px 0 0 rgba(236,239,243,.35)}
 .vc-h{font-size:12px;color:var(--muted);margin:2px 0 4px}
 .vgrp + .vgrp{margin-top:12px}
 .vc{position:relative;display:grid;gap:2px;align-items:end;border-bottom:1px solid var(--line-2)}
@@ -4254,30 +4240,19 @@ function renderAnalysis() {
   const recent = (k, fmt) => N4 && N4[k] != null ? `<span class="dl ${N4[k] > K[k] * 1.005 ? 'up' : ''}">最近4週は ${fmt(N4[k])}</span>` : '';
 
   // 折れ線の小さな並び（同じ横軸）：1行に1つの指標。下の透明な列をタップすると、その週の値を全部出す
-  const lineRow = (label, vals, fmt, avg) => { const v = vals.filter(x => x != null); if (!v.length) return '';
-    const pad = (Math.max(...v) - Math.min(...v)) * .25 || Math.max(...v) * .1 || 1, lo = Math.max(0, Math.min(...v) - pad), hi = Math.max(...v) + pad,   // 変化が見えるよう、値の範囲に合わせる
-      X = i => vals.length > 1 ? i / (vals.length - 1) * 100 : 50, Y = x => 100 - (x - lo) / (hi - lo) * 100;
-    const pts = vals.map((x, i) => x == null ? null : [X(i), Y(x)]).filter(Boolean);
-    const line = pts.map(q => q.map(n => n.toFixed(1)).join(',')).join(' ');
-    const area = pts.length > 1 ? `M${pts[0][0].toFixed(1)},100 L${line.replace(/ /g, ' L')} L${pts.at(-1)[0].toFixed(1)},100 Z` : '';
-    const last = pts.at(-1);
-    return `<div class="lm"><div class="lm-h"><span>${label}</span><b class="num">${fmt(vals.at(-1) ?? v.at(-1))}</b></div>
-        <div class="lm-p"><span class="lm-avg" style="top:${Y(avg).toFixed(1)}%"></span>
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="ar" d="${area}"/><polyline points="${line}"/></svg>
-          <i class="lm-dot" style="left:${last[0].toFixed(1)}%;top:${last[1].toFixed(1)}%"></i></div></div>`; };
-  const wAvg = f => mean(W.map(f).filter(x => x != null && x > 0));
-  const trendHtml = `<div class="lms">
-      ${lineRow('1日あたりの売上', W.map(w => w.perDay), kv, wAvg(w => w.perDay))}
-      ${lineRow('1時間あたり', W.map(w => w.perHour || null), kv, wAvg(w => w.perHour))}
-      ${lineRow('実車率', W.map(w => w.occ || null), v => Math.round(v * 100) + '%', wAvg(w => w.occ))}
-      <div class="lm-hit" style="grid-template-columns:repeat(${W.length},minmax(0,1fr))">${W.map(w => `<button aria-pressed="false" aria-label="${wLbl(w)}"
-        data-tip="${wLbl(w)}：1日あたり ${yen(Math.round(w.perDay))}・1時間あたり ${w.perHour ? yen(Math.round(w.perHour)) : '—'}・実車率 ${Math.round(w.occ * 100)}%・${w.days.length}日 ${w.rides.length}回"></button>`).join('')}</div>
-    </div>
-    <div class="taxis num"><span>${wLbl(W[0]).replace(/〜の週|（.）/, '')}</span><span>${wLbl(W.at(-1)).replace(/〜の週|（.）/, '')}</span></div>
-    <div class="ana-note wrap">${byWeek ? '週ごと（月曜はじまり）' : '日ごと（4週たまると週ごと）'}・横線は平均・右端の値が最新</div>
+  // 推移：最近8週（4週に満たない時は最近8日）の1日あたりの売上を縦棒で。いちばん右（最新）をオレンジ
+  const man = v => v >= 10000 ? (v / 10000).toFixed(1).replace(/\.0$/, '') + '万' : (v / 1000).toFixed(1) + '千';
+  const W8 = W.slice(-8), wAvg = mean(W8.map(w => w.perDay).filter(x => x > 0));
+  const trendHtml = () => `<div class="vgrp"><div class="vc-h">1日あたりの売上</div>
+      ${cols(W8.map((w, i) => { const a = new Date(w.k); return { v: w.perDay, hi: i === W8.length - 1, cap: man(w.perDay),
+        x: byWeek ? `${a.getMonth() + 1}/${a.getDate()}` : WEEKDAYS[a.getDay()],
+        tip: `${wLbl(w)}：1日あたり ${yen(Math.round(w.perDay))}・1時間あたり ${w.perHour ? yen(Math.round(w.perHour)) : '—'}・実車率 ${Math.round(w.occ * 100)}%（${w.days.length}日・${w.rides.length}回）` }; }), { avg: wAvg })}</div>
+    <div class="ana-note wrap">${byWeek ? '週ごと（日付はその週の月曜）' : '日ごと（4週たまると週ごと）'}・オレンジが最新・横線は平均・棒をタップで1時間あたりなど</div>
     <div class="ana-tip"></div>`;
-  const wFirst = W.slice(0, Math.min(4, Math.floor(W.length / 2))), wLast = W.slice(-Math.min(4, Math.floor(W.length / 2)));
-  const trendTake = W.length >= 4 && mean(wFirst.map(w => w.perDay)) ? (r => Math.abs(r - 1) < .03 ? '1日あたりの売上は横ばい' : `1日あたりの売上は${r > 1 ? '上向き' : '下向き'}（はじめの${wFirst.length}${byWeek ? '週' : '日'}の${r.toFixed(2)}倍）`)(mean(wLast.map(w => w.perDay)) / mean(wFirst.map(w => w.perDay))) : 'まだ記録が少ないです';
+  // 要点：最近4週とその前の4週の1日あたり（金額の差で）
+  const n4 = W.slice(-4), p4 = W.slice(-8, -4), avgOf = ws => mean(ws.map(w => w.perDay));
+  const trendTake = byWeek && p4.length === 4 ? (d => Math.abs(d) < 500 ? `最近4週の1日あたり ${man(avgOf(n4))}・前の4週と同じくらい` : `最近4週の1日あたり ${man(avgOf(n4))}・前の4週より${yen(Math.round(Math.abs(d) / 100) * 100)}${d > 0 ? '多い' : '少ない'}`)(avgOf(n4) - avgOf(p4))
+    : W.length ? `最新の1日あたり ${man(W.at(-1).perDay)}` : 'まだ記録が少ないです';
 
   // 縦棒（1つの系列）：一番の棒だけ強調、ほかは灰色。横線は平均。棒をタップで値
   const cols = (items, { h = 104, avg, caps = true } = {}) => { const mx = Math.max(...items.map(x => x.v || 0), 1);
@@ -4346,7 +4321,7 @@ function renderAnalysis() {
 
     <div class="ana-sh">傾向</div>
     <div class="ana-note ana-scope">あなたの記録の中での比較です（行っていない場所・時間は評価できません）。1時間あたりは高速代を除いた額。グラフはタップで数字</div>
-    ${fold('trend', '推移', trendTake, trendHtml, 'trend')}
+    ${fold('trend', '推移', trendTake, trendHtml())}
     ${fold('dow', '曜日のくせ', dowTake, dowHtml)}
     ${fold('hour', '時間帯のくせ', hourTake, hourHtml)}
     ${fold('heat', '曜日×時間帯（千円/時）', heatTake, `
