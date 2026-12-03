@@ -1,5 +1,5 @@
 // Valhalla ルーティング API クライアント
-import { decodePolyline, cumulative } from './geo.js?v=55';
+import { decodePolyline, cumulative } from './geo.js?v=56';
 
 // Valhalla maneuver type → 日本語と矢印種別
 export const MANEUVER = {
@@ -47,8 +47,10 @@ export class ValhallaClient {
   async matrix(from, targets) {
     const src = { lat: from.point[1], lon: from.point[0] };
     if (from.heading != null) { src.heading = Math.round(from.heading); src.heading_tolerance = 45; }
-    const body = { sources: [src], targets: targets.map((p) => ({ lat: p[1], lon: p[0] })), costing: 'auto', units: 'kilometers',
-      costing_options: { auto: NO_EXPRESSWAY } };
+    // 道に合わせる時は、高速道路の上の点に合わせない（高架の下の道の点が高速道路に合うと、道が見つからない）
+    src.search_filter = ON_ROAD_FILTER;
+    const body = { sources: [src], targets: targets.map((p) => ({ lat: p[1], lon: p[0], search_filter: ON_ROAD_FILTER })), costing: 'auto', units: 'kilometers',
+      costing_options: { auto: AVOID_EXPRESSWAY } };
     await this.throttle();
     const url = `${this.baseUrl}/sources_to_targets?json=${encodeURIComponent(JSON.stringify(body))}`;
     const ctl = new AbortController();
@@ -63,17 +65,31 @@ export class ValhallaClient {
 
   // from: {point:[lng,lat], heading?}, to: [lng,lat]
   // via: 途中で通り抜けるエリアの中心 [[lng,lat], …]（止まらずに通過する 'through' 地点。別ルート案は出ない）
+  // 道が見つからない時は、条件を少しずつゆるめて頼み直す（ROUTE_STEPS）。高速道路・有料道路を通る案は、どの段でも navcore の pickBest で使わない
   async route(from, to, { alternates = 2, via = [] } = {}) {
-    const start = { lat: from.point[1], lon: from.point[0], type: 'break' };
+    let lastErr = null;
+    for (const step of ROUTE_STEPS) {
+      try { return await this.routeOnce(from, to, alternates, via, step); }
+      catch (e) {
+        lastErr = e;
+        if (e.offline || !NO_PATH_CODES.includes(e.code)) throw e; // 通信の問題・ほかの理由は頼み直さない
+      }
+    }
+    throw lastErr;
+  }
+
+  async routeOnce(from, to, alternates, via, step) {
+    const loc = (p, extra = {}) => ({ lat: p[1], lon: p[0], ...extra, ...(step.filter ? { search_filter: ON_ROAD_FILTER } : {}) });
+    const start = loc(from.point, { type: 'break' });
     if (from.heading != null) { start.heading = Math.round(from.heading); start.heading_tolerance = 45; }
-    const mids = via.map((p) => ({ lat: p[1], lon: p[0], type: 'through', radius: 150 }));
+    const mids = via.map((p) => loc(p, { type: 'through', radius: 150 }));
     const body = {
-      locations: [start, ...mids, { lat: to[1], lon: to[0], type: 'break' }],
+      locations: [start, ...mids, loc(to, { type: 'break' })],
       costing: 'auto',
       costing_options: {
         auto: {
           maneuver_penalty: 15, // 曲がる回数を減らす
-          ...NO_EXPRESSWAY, // 高速道路・有料道路は使わない
+          ...(step.exclude ? NO_EXPRESSWAY : AVOID_EXPRESSWAY), // 高速道路・有料道路は使わない
           service_penalty: 30,
         },
       },
@@ -96,9 +112,7 @@ export class ValhallaClient {
     }
     let json = null;
     try { json = await res.json(); } catch { /* noop */ }
-    if (!res.ok || !json || !json.trip) {
-      throw new RouterError((json && (json.error || json.status_message)) || `ルート計算失敗 (${res.status})`);
-    }
+    if (!res.ok || !json || !json.trip) throw routerError(json, res.status);
     const trips = [json.trip, ...((json.alternates || []).map((a) => a.trip).filter(Boolean))];
     return trips.map(parseTrip);
   }
@@ -113,7 +127,23 @@ function pickName(names) {
 // 高速道路（自動車専用の道）・有料道路は使わない（流し営業なので乗れない道。料金もかかる）
 // exclude_*：ルートから外す（対応していないサーバーでは無視される）。use_*：0 ＝ できるだけ使わない。
 // どちらでも防げない時のため、返ってきたルートも調べる（parseTrip の hwyM・tollM、navcore の pickBest）
-export const NO_EXPRESSWAY = { use_highways: 0, use_tolls: 0, exclude_highways: true, exclude_tolls: true, toll_booth_penalty: 3600, use_ferry: 0, exclude_ferries: true };
+export const AVOID_EXPRESSWAY = { use_highways: 0, use_tolls: 0, toll_booth_penalty: 3600, use_ferry: 0 };
+export const NO_EXPRESSWAY = { ...AVOID_EXPRESSWAY, exclude_highways: true, exclude_tolls: true, exclude_ferries: true };
+// 地点を道に合わせる時、高速道路（自動車専用の道）・ランプには合わせない。神戸では阪神高速が国道2号・43号などの真上を
+// 高架で通るので、下の道の点が高速道路に合ってしまい、高速道路を外すと「道が見つからない」になるため
+export const ON_ROAD_FILTER = { max_road_class: 'trunk', exclude_ramp: true };
+// 道が見つからない時の頼み直し：①高速道路・有料道路を外す＋下の道に合わせる → ②外す代わりに「使わない」（ルートは pickBest で調べる）
+// → ③道に合わせる条件も外す
+export const ROUTE_STEPS = [{ exclude: true, filter: true }, { exclude: false, filter: true }, { exclude: false, filter: false }];
+// ルートサーバーの「道が見つからない」の番号（442 道が無い・443 一致しない・171/170 近くに道が無い）
+export const NO_PATH_CODES = [442, 443, 171, 170];
+const ERR_JA = { 442: 'この場所からは道が見つかりませんでした', 443: 'この場所からは道が見つかりませんでした', 171: '近くに通れる道が見つかりませんでした', 170: '近くに通れる道が見つかりませんでした' };
+function routerError(json, status) {
+  const code = json && json.error_code;
+  const e = new RouterError(ERR_JA[code] || (json && (json.error || json.status_message)) || `ルート計算失敗 (${status})`);
+  e.code = code;
+  return e;
+}
 
 export function parseTrip(trip) {
   // 通過地点（through）だけなら区間は1つ。念のため複数の区間もつなげる
