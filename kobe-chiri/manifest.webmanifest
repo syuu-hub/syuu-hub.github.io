@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "神戸ナビ道場",
+  "short_name": "神戸ナビ道場",
+  "description": "神戸市のタクシードライバー向け地理トレーニング。間隔反復とテスト効果で1日10分",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#12161d",
+  "theme_color": "#12161d",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
