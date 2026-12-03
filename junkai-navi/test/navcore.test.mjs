@@ -301,6 +301,21 @@ function ok(c, m) { assert(c, m); if (c) console.log('OK:', m); }
   await vc.route({ point: [135.19, 34.69] }, [135.2, 34.7]);
   globalThis.fetch = realFetch;
   ok(/"exclude_highways":true/.test(url) && /"exclude_tolls":true/.test(url) && /"use_highways":0[,}]/.test(url) && /"use_tolls":0[,}]/.test(url), 'ルートサーバーに高速道路・有料道路を外すように頼む');
+  ok(/"search_filter":\{"max_road_class":"trunk","exclude_ramp":true\}/.test(url), '地点を道に合わせる時、高速道路・ランプには合わせない（高架の下の道の点が高速道路に合わないように）');
+  // 「道が見つからない（442）」の時は、条件をゆるめて頼み直す。ゆるめても高速道路を外す代わりに「使わない」にする
+  {
+    const urls = [];
+    let fails = 1;
+    globalThis.fetch = async (u) => { urls.push(decodeURIComponent(String(u))); if (fails-- > 0) return { ok: false, status: 400, json: async () => ({ error_code: 442, error: 'No path could be found for input' }) }; return { ok: true, json: async () => ({ trip: { legs: [{ shape: '_p~iF~ps|U_ulLnnqC', maneuvers: [{ type: 1, begin_shape_index: 0, length: 0.5 }, { type: 4, begin_shape_index: 1, length: 0 }] }], summary: { time: 60 } } }) }; };
+    const v2 = new ValhallaClient('https://example.invalid'); v2.throttle = async () => {};
+    const rs = await v2.route({ point: [135.19, 34.69] }, [135.2, 34.7]);
+    ok(rs.length === 1 && urls.length === 2 && /exclude_highways/.test(urls[0]) && !/exclude_highways/.test(urls[1]) && /"use_highways":0[,}]/.test(urls[1]), '道が見つからない時は、高速道路を「外す」から「使わない」にゆるめて頼み直す');
+    fails = 9; urls.length = 0;
+    let msg = '';
+    try { await v2.route({ point: [135.19, 34.69] }, [135.2, 34.7]); } catch (e) { msg = e.message; }
+    ok(urls.length === 3 && msg === 'この場所からは道が見つかりませんでした', `ゆるめても見つからない時は日本語で知らせる（${urls.length}回頼んで「${msg}」）`);
+    globalThis.fetch = realFetch;
+  }
   // 2) 返ってきたルートの高速道路・有料道路を見分ける
   const trip = (flags) => ({ legs: [{ shape: '_p~iF~ps|U_ulLnnqC_mqNvxq`@', maneuvers: flags.map((f, i) => ({ type: i === 0 ? 1 : i === flags.length - 1 ? 4 : 15, begin_shape_index: Math.min(i, 2), length: 1, ...f })) }], summary: { time: 300 } });
   const free = parseTrip(trip([{}, {}, {}])), hwy = parseTrip(trip([{}, { highway: true }, {}])), toll = parseTrip(trip([{}, { toll: true }, {}]));
