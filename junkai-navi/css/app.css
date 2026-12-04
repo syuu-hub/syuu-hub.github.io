@@ -361,6 +361,12 @@ body.eco .target-dot::after, body.eco .tour-dot.next::after { animation: none; d
 .cd-sw.ride, .cd-seg.ride { background: #e69f00; }
 .cd-sw.event, .cd-seg.event { background: #0072b2; }
 .cd-sw.spot, .cd-seg.spot, .cd-seg.other { background: #009e73; }
+.cd-sw.street, .cd-seg.street { background: #d55e00; } /* よく手上げがある通り：朱色（ルートの手上げの色と同じ） */
+.cd-sw.life, .cd-seg.life { background: #56b4e9; } /* お客様の1日：空色（カラーユニバーサルデザイン。橙・青・青緑と見分けやすい） */
+.cd-plan { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0 16px; font-size: 14px; line-height: 20px; }
+.cd-plan .t { color: var(--md-on-surface-variant); font-weight: 600; white-space: nowrap; }
+.cd-plan .now { color: var(--md-primary); }
+.cd-plan .a { overflow-wrap: anywhere; }
 .cd-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .cd-item { border: 1px solid var(--md-outline-variant); border-radius: var(--r-m); padding: 12px; background: var(--md-surface-low); }
 .cd-item.now { border: 2px solid var(--md-primary); padding: 11px; }

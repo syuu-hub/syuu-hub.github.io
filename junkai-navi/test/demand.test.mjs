@@ -1,6 +1,9 @@
 // TZ=Asia/Tokyo node test/demand.test.mjs — 現在地の印をルートに合わせる・祝日・乗車実績の重み付け
 import { EndlessNavigator } from '../js/navcore.js';
 import { DemandEngine, expectedRevenueRate, tourRate, passProb, pickupWithin, routeHailSegments } from '../js/demand.js';
+import { dropCategory, returnWeight, simulateReturns } from '../js/life.js';
+import { HAIL_STREETS, distToPath, streetAt } from '../js/streets.js';
+import { timeFactor } from '../js/poi.js';
 import { venueKey, eventWindow, activeVenues, learnWindow, DEFAULT_WIN } from '../js/events.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { importAnalyzerCsv, decodeCsv } from '../js/csv.js';
@@ -8,6 +11,7 @@ import { rideType } from '../js/csv.js';
 import { fitModel, timeWeight, nowInfo, prep, pickupRate } from '../js/model.js';
 import { isHoliday, isOffDay, isPreOffNight, socialCalendar, payday } from '../js/calendar.js';
 import { cumulative, destination, haversine, snapToRoute } from '../js/geo.js';
+DemandEngine.useStreets = false; // よく手上げがある通り（神戸）は下の専用のテストで確かめる
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.error('NG:', m); } else console.log('OK:', m); };
@@ -336,6 +340,72 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   ok(rush.st && rush.st.why.src.spot > 0 && rush.st.why.cats.station === 1, `乗車の無い駅も、朝のラッシュには候補に（${rush.st && rush.st.score.toFixed(2)}）`);
   ok(!none.st && !none.bar, '混ぜる割合が0なら、乗車の無い駅・繁華街は候補にしない');
   ok(rush.st.score > (rush.bar ? rush.bar.score : 0) && late.bar && late.bar.score > (late.st ? late.st.score : 0), `朝は駅、深夜は繁華街を高く（朝 駅${rush.st.score.toFixed(2)}・繁華街${rush.bar ? rush.bar.score.toFixed(2) : 0}／深夜 駅${late.st ? late.st.score.toFixed(2) : 0}・繁華街${late.bar.score.toFixed(2)}）`);
+}
+
+// ===== お客様の1日（降ろした場所の次の需要） =====
+{
+  ok(dropCategory('ホテルオークラ神戸') === 'hotel' && dropCategory('大丸神戸店') === 'shop' && dropCategory('GLION ARENA KOBE') === 'venue' && dropCategory('神戸赤十字病院') === 'hospital' && dropCategory('三ノ宮駅') === 'station' && dropCategory('生田神社') === 'sight', '降ろした施設の種類（ホテル・商業施設・会場・病院・駅・観光地）');
+  // 1日で合計1（1人のお客様が1回乗る）
+  for (const cat of ['hotel', 'shop', 'venue', 'hospital']) {
+    let sum = 0; for (let t = 0; t < 1440; t++) sum += returnWeight(15 * 60, cat, t) / 60;
+    ok(Math.abs(sum - 1) < 0.01, `${cat}：1日の合計 ${sum.toFixed(3)}（1人が1回乗る）`);
+  }
+  // 式と、くじで再現したお客様（モンテカルロ）が合う
+  let x = 3; const rnd = () => (x = (x * 48271) % 2147483647) / 2147483647;
+  const drops = [{ tod: 15 * 60, cat: 'hotel' }, { tod: 13 * 60, cat: 'shop' }, { tod: 12 * 60, cat: 'venue' }];
+  const sim = simulateReturns(drops, 4000, rnd);
+  let maxDiff = 0;
+  for (let b = 0; b < 48; b++) { let th = 0; for (const d of drops) for (let m = 0; m < 30; m++) th += returnWeight(d.tod, d.cat, b * 30 + m) / 60; maxDiff = Math.max(maxDiff, Math.abs(th - sim[b])); }
+  ok(maxDiff < 0.03, `式と、くじで再現したお客様の1日の分布が合う（30分ごとの差 最大 ${maxDiff.toFixed(3)}人）`);
+  // ホテル：15時に降ろしたお客様は、翌朝9〜10時に乗る見込みが高い（夜中は低い）
+  ok(returnWeight(15 * 60, 'hotel', 9 * 60 + 30) > 5 * returnWeight(15 * 60, 'hotel', 2 * 60), 'ホテルで15時に降ろしたお客様は、翌朝9〜10時に乗る見込みが高い');
+  ok(returnWeight(13 * 60, 'shop', 15 * 60) > 3 * returnWeight(13 * 60, 'shop', 19 * 60), '商業施設で13時に降ろしたお客様は、2時間後に乗る見込みが高い');
+
+  // 需要エンジン：乗車の無いホテルも、午後に何度も降ろしていれば、朝の候補に
+  const dm = new DemandEngine();
+  const o = [135.19, 34.69], hotel = destination(o, 0, 1200);
+  for (let k = 0; k < 10; k++) { const p = destination(o, k * 36, 100); dm.csvRides.push({ lng: p[0], lat: p[1], t: T('2026-11-10T13:00:00+09:00') + k * 864e5, name: '昼の街', kind: '流し' }); }
+  for (let k = 0; k < 8; k++) dm.dropRides.push({ lng: hotel[0], lat: hotel[1], t: T('2026-11-10T15:30:00+09:00') + k * 864e5, cat: 'hotel', name: 'ホテルA' });
+  const at = (when, mu, name = 'ホテルA') => { dm.model = { params: { hs: 200, st: 60, K: 8, dayPen: 0.5, K2: 0, lam: 0, mu } }; dm.areas = new Map(); dm.update(new Date(when), 1); return [...dm.areas.values()].find((a) => a.name === name); };
+  const morning = at('2026-11-25T09:30:00+09:00', 0.3), off = at('2026-11-25T09:30:00+09:00', 0);
+  ok(morning && morning.why.src.life > 0 && morning.why.life.cat === 'hotel', `乗車の無いホテルも、午後に何度も降ろしていれば朝の候補に（${morning && morning.score.toFixed(2)}）`);
+  ok(!off, '混ぜる割合が0なら候補にしない');
+  // 朝はホテルが昼の街より上、昼（昼の街で乗せた時刻）は昼の街が上
+  const r = (t) => at(t, 0.3).score / at(t, 0.3, '昼の街').score;
+  ok(r('2026-11-25T09:30:00+09:00') > 1 && r('2026-11-25T13:30:00+09:00') < r('2026-11-25T09:30:00+09:00'), `朝はホテル、昼は昼の街（ホテル÷昼の街：朝 ${r('2026-11-25T09:30:00+09:00').toFixed(2)}・昼 ${r('2026-11-25T13:30:00+09:00').toFixed(2)}）`);
+}
+
+// ===== 平日と休日の朝（乗務員の経験：平日の朝は通院・通勤・出張、休日はチェックアウト・観光） =====
+{
+  const peak = (off) => { let b = 0, bt = 0; for (let t = 5 * 60; t < 13 * 60; t++) { const v = returnWeight(16 * 60, 'hotel', t, off); if (v > b) { b = v; bt = t; } } return bt; };
+  ok(Math.abs(peak(false) - 510) <= 15 && Math.abs(peak(true) - 600) <= 15, `ホテルの翌朝のチェックアウト：平日 ${Math.floor(peak(false) / 60)}:${String(peak(false) % 60).padStart(2, '0')}・休日 ${Math.floor(peak(true) / 60)}:${String(peak(true) % 60).padStart(2, '0')}`);
+  const wd = new Date('2026-12-02T07:30:00+09:00'), we = new Date('2026-12-05T07:30:00+09:00'), we10 = new Date('2026-12-05T10:00:00+09:00'), wd10 = new Date('2026-12-02T10:00:00+09:00');
+  ok(timeFactor('hotel', wd) > timeFactor('hotel', we) && timeFactor('hotel', we10) > timeFactor('hotel', wd10), 'ホテル：平日は7時台（出張）、休日は10時台（観光）が多い');
+  ok(timeFactor('hospital', wd10) > 2 * timeFactor('hospital', we10), '病院：平日の朝（通院）が多い');
+  const sat14 = new Date('2026-12-05T14:00:00+09:00'), wed14 = new Date('2026-12-02T14:00:00+09:00');
+  ok(timeFactor('sight', sat14) >= 1.9 * timeFactor('sight', wed14) && timeFactor('sight', new Date('2026-12-05T03:00:00+09:00')) < 0.05, '観光地：休日の昼が多く、夜中は無い');
+}
+
+// ===== よく手上げがある通り（乗務員の経験） =====
+{
+  const fl = HAIL_STREETS.find((s) => s.id === 'flower'), ik = HAIL_STREETS.find((s) => s.id === 'ikuta');
+  ok(distToPath([135.1961, 34.6910], fl.path) < 20 && distToPath([135.2000, 34.6910], fl.path) > 300, 'フラワーロードまでの距離（通りの上は近く、東へ400m先は遠い）');
+  const night = new Date('2026-12-04T23:00:00+09:00'), noon = new Date('2026-12-02T13:00:00+09:00');
+  const onIk = [135.1925, 34.6954];
+  ok(streetAt(onIk, night).f > streetAt(onIk, noon).f, '生田新道：夜（繁華街の帰り）が昼より強い');
+  ok(streetAt([135.2100, 34.6800], noon) === null, '通りから離れた所は対象外');
+  DemandEngine.useStreets = true;
+  const dm = new DemandEngine();
+  dm.spots.push({ id: 's', name: '遠くの駅', lng: 135.2100, lat: 34.6800, cat: 'station' });
+  dm.update(noon, 1);
+  const onFl = [135.1961, 34.6910];
+  ok(dm.hotRatioAt(onFl) >= 1 && dm.hotRatioAt([135.2050, 34.6950]) < 1, `ルートの手上げの色：フラワーロードの上は「多め」以上（${dm.hotRatioAt(onFl).toFixed(2)}）、関係ない所は塗らない`);
+  ok(dm.rateAt(onFl) > 1.5 * dm.rateAt([135.2050, 34.6950]), '通りを走る間は乗車が起きやすい（ルートの選び方に効く）');
+  const a = [...dm.areas.values()].find((x) => x.why && x.why.streets && x.why.streets.has(fl.name));
+  ok(a && a.why.src.street > 0, `行き先の候補に、よく手上げがある通りが入る（${a ? a.name : 'なし'}）`);
+  DemandEngine.useStreets = false;
+  const d0 = new DemandEngine(); d0.spots.push({ id: 's', name: '遠くの駅', lng: 135.2100, lat: 34.6800, cat: 'station' }); d0.update(noon, 1);
+  ok(d0.hotRatioAt(onFl) < 1, '切れば通りの見込みは入らない');
 }
 
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS');

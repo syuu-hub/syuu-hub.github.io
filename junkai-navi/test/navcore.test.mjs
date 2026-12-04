@@ -3,6 +3,7 @@ import { EndlessNavigator } from '../js/navcore.js';
 import { ValhallaClient, parseTrip } from '../js/valhalla.js';
 import { DemandEngine } from '../js/demand.js';
 import { destination, bearing, haversine, cumulative, pointAt, angleDiff, sampleLine } from '../js/geo.js';
+DemandEngine.useStreets = false; // よく手上げがある通り（神戸）は下の専用のテストで確かめる
 
 let clock = Date.parse('2026-11-20T08:00:00+09:00');
 const now = () => clock;

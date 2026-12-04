@@ -226,7 +226,11 @@
     <div class="modal-head"><h2>候補のエリア <small id="cd-count" class="pl-count"></small></h2><button class="close" data-close="cands" aria-label="閉じる"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></div>
     <div class="modal-body">
       <p class="hint" id="cd-context"></p>
-      <div class="cd-legend"><span><i class="cd-sw ride"></i>乗車実績</span><span><i class="cd-sw event"></i>イベント前</span><span><i class="cd-sw spot"></i>駅・ホテル・登録地点など</span></div>
+      <h3>時間帯ごとのおすすめ（今日）</h3>
+      <p class="hint">営業ログ・お客様の1日・街の成り立ちから、時間帯ごとに需要の多いエリアの上位3か所（今いる所からの距離は見ていません）。</p>
+      <div id="cd-plan" class="cd-plan"></div>
+      <h3>今の候補</h3>
+      <div class="cd-legend"><span><i class="cd-sw ride"></i>乗車実績</span><span><i class="cd-sw street"></i>手上げの通り</span><span><i class="cd-sw life"></i>お客様の1日</span><span><i class="cd-sw event"></i>イベント前</span><span><i class="cd-sw spot"></i>駅・ホテル・登録地点など</span></div>
       <div id="cd-list" class="cd-list"></div>
       <details class="more"><summary>候補にしていないエリア <span id="cd-skip-count"></span></summary><div id="cd-skip" class="cd-list"></div></details>
       <div class="row"><button id="cd-refresh" class="btn ghost"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>今の位置・時刻で計算し直す</button></div>
@@ -252,6 +256,6 @@ window.addEventListener('error', function (e) { var b = document.getElementById(
 window.addEventListener('unhandledrejection', function (e) { var b = document.getElementById('toast'); if (b) { b.textContent = 'エラー: ' + (e.reason && e.reason.message || e.reason); b.classList.remove('hidden'); } });
 </script>
 <!-- 画面やプログラムを変えたら ?v= の番号を全ファイル（index.html・sw.js・js/*.js・diag.html）でそろえて上げる。古いJSが残ると起動時にエラーになる -->
-<script type="module" src="js/main.js?v=56"></script>
+<script type="module" src="js/main.js?v=58"></script>
 </body>
 </html>

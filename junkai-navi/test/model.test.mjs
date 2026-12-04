@@ -1,5 +1,5 @@
 // TZ=Asia/Tokyo node test/model.test.mjs — 速い交差検証（fitModel）が、そのままの計算（fitModelExact）と同じ答えになるか・速さ
-import { fitModel, fitModelExact, prep, cvScoresExact, localCounts, nightShares, SpatialGrid, spotsToXY, poiDensity } from '../js/model.js';
+import { fitModel, fitModelExact, prep, cvScoresExact, localCounts, nightShares, SpatialGrid, spotsToXY, poiDensity, dropsToXY, lifeDensity } from '../js/model.js';
 import { destination } from '../js/geo.js';
 
 let fails = 0;
@@ -99,6 +99,39 @@ for (const seed of [3, 11, 29]) {
   const poi = P.map((q) => poiDensity(SXY, q.x, q.y, new Date(q.t)));
   const llExact = cvScoresExact(P, folds, area, ma.params.hs, [ma.params], poi)[0] / P.length;
   ok(Math.abs(llExact - ma.score) < 1e-9, `街の地点を混ぜても、速い交差検証の点数がそのままの計算と一致（${ma.score.toFixed(6)}）`);
+}
+
+// お客様の1日を混ぜる：午後にホテルへ降ろし、翌朝そのホテルのまわりで乗せるなら混ぜ、関係なければ混ぜない
+{
+  const mkLife = (related, seed) => {
+    let x = seed; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    const o = [135.19, 34.69], hotels = [0, 1, 2, 3, 4, 5].map((i) => destination(o, i * 60, 1500 + rnd() * 1500));
+    const t0 = Date.parse('2026-11-24T00:00:00+09:00'), rides = [], drops = [];
+    for (let d = 1; d <= 30; d++) {
+      const h = hotels[Math.floor(rnd() * hotels.length)];
+      drops.push({ lng: h[0], lat: h[1], t: t0 - d * 864e5 + 15 * 3600e3 + Math.floor(rnd() * 120) * 60e3, cat: 'hotel' });
+      // 翌朝、そのホテルのまわりで乗せる（関係ない時は、ばらばらの場所）
+      const p = related ? destination(h, rnd() * 360, rnd() * 120) : destination(o, rnd() * 360, 500 + rnd() * 3500);
+      rides.push({ lng: p[0], lat: p[1], t: t0 - (d - 1) * 864e5 + 9 * 3600e3 + Math.floor(rnd() * 60) * 60e3 });
+      const q = destination(o, rnd() * 360, rnd() * 3000); // ほかの時間の乗車
+      rides.push({ lng: q[0], lat: q[1], t: t0 - d * 864e5 + 13 * 3600e3 });
+    }
+    return { rides: rides.sort((a, b) => a.t - b.t), drops };
+  };
+  const A = mkLife(true, 7), B = mkLife(false, 7);
+  const ma = fitModel(A.rides, undefined, { drops: A.drops }), mb = fitModel(B.rides, undefined, { drops: B.drops });
+  ok(ma.params.mu > 0 && ma.gainLife > 1.05, `ホテルに降ろした翌朝、そのまわりで乗せる：混ぜる（${Math.round(ma.params.mu * 100)}%、当たる確率 ${ma.gainLife.toFixed(2)}倍）`);
+  ok(mb.params.mu === 0, `関係ない時：混ぜない（${Math.round(mb.params.mu * 100)}%）`);
+  // そのままの計算と同じ点数（当てる日の降車は使わない）
+  const P = prep(A.rides);
+  const days = [...new Set(P.map((p) => p.day))];
+  const folds = days.map((d) => ({ test: P.map((p, i) => (p.day === d ? i : -1)).filter((i) => i >= 0), train: P.map((p, i) => (p.day !== d ? i : -1)).filter((i) => i >= 0) }));
+  const xs = P.map((p) => p.x), ys = P.map((p) => p.y);
+  const area = (Math.max(...xs) - Math.min(...xs) + 2000) * (Math.max(...ys) - Math.min(...ys) + 2000);
+  const DXY = dropsToXY(A.drops, [A.rides[0].lng, A.rides[0].lat]);
+  const life = P.map((q) => lifeDensity(DXY, q.x, q.y, q.tod, q.day, undefined, q.off));
+  const llExact = cvScoresExact(P, folds, area, ma.params.hs, [ma.params], null, life)[0] / P.length;
+  ok(Math.abs(llExact - ma.score) < 1e-9, `お客様の1日を混ぜても、速い交差検証の点数がそのままの計算と一致（${ma.score.toFixed(6)}）`);
 }
 
 // 速さ：1年分ほど（2500件）でも数秒（全部の組み合わせを日ごとに数え直すと数分以上）

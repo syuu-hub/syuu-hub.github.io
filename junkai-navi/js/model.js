@@ -10,17 +10,19 @@
 // ■ 設定（hs, st, K, dayPen）は決め打ちせず、営業ログで「1日ずつ抜いて、その日の乗車場所を他の日から当てる」
 //   交差検証をして、対数予測スコア（正しい確率予報ほど高くなる、厳密に適正なスコア。Gneiting & Raftery 2007）が
 //   一番高い組み合わせを選ぶ
-import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=56';
-import { poiWeight } from './poi.js?v=56';
+import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=58';
+import { poiWeight } from './poi.js?v=58';
+import { returnWeight } from './life.js?v=58';
 
 // 人の暮らしのリズムの要素（営業ログで確かめる。確かめられない時はこの初期値＝理論からの値）
 //   dowPen：同じ曜日でない乗車を弱める（人の動きは1週間の周期でくり返す。González ほか 2008、Song ほか 2010）
 //   pre：休みの前の夜（金曜・祝前日の夜）を、ふだんの平日の夜と別の種類の日として見る
 //   cal：社会の暦（給料日のあと・忘年会・新年会の夜）に、夜に乗せることが多いエリアを高く見る
 // lam：街の成り立ち（駅・ホテル・病院・繁華街・商業施設・登録地点）からの見込みを混ぜる割合（混合モデル）
-export const DEFAULT_PARAMS = { hs: 250, st: 60, K: 8, dayPen: 0.5, dowPen: 0.3, pre: 1, cal: 1, K2: 10, lam: 0.3 };
+// mu：お客様の1日（降ろした場所の次の需要。life.js）を混ぜる割合
+export const DEFAULT_PARAMS = { hs: 250, st: 60, K: 8, dayPen: 0.5, dowPen: 0.3, pre: 1, cal: 1, K2: 10, lam: 0.3, mu: 0.15 };
 export const POI_HS = 150; // 街の地点の広がり（m）
-export const GRID = { hs: [120, 200, 300, 450, 700], st: [30, 60, 120, 240], K: [1, 3, 8, 20, 60], dayPen: [0, 0.4, 0.8], K2: [0, 3, 10, 30], lam: [0, 0.1, 0.25, 0.5] };
+export const GRID = { hs: [120, 200, 300, 450, 700], st: [30, 60, 120, 240], K: [1, 3, 8, 20, 60], dayPen: [0, 0.4, 0.8], K2: [0, 3, 10, 30], lam: [0, 0.1, 0.25, 0.5], mu: [0, 0.15, 0.3] };
 // ===== 地区の時刻の傾向（階層ベイズ：その場所 → 地区（半径 REGION_M）→ 時刻を問わない、の3段の縮小）=====
 // 1回だけ乗せた場所でも、まわりの地区（約800m）で乗せた時刻の傾向を借りる（例：繁華街の地区は夜に多い）。
 // 地区の乗車も少なければ「時刻を問わない」に寄せる。重み cR = 地区の件数 / (地区の件数 + K2)。K2 = 0 は使わない
@@ -96,6 +98,7 @@ export const nowInfo = (date) => {
 // ===== 街の成り立ちからの見込み（混合モデルのもう一方）=====
 // 各地点の重み（時刻 t の需要の見込み。poi.js）で、幅 POI_HS のガウスカーネルを足し、確率の密度（1平方メートルあたり）にする
 // spotsXY：[{ x, y, s（地点）}]
+// 戻り値：{ p：その時刻の場所の確率の密度, a：その時刻の街の需要の強さ（1日の平均を1とした比）}
 export function poiDensity(spotsXY, x, y, date, hp = POI_HS) {
   let tot = 0, v = 0;
   const lim = (4 * hp) ** 2;
@@ -105,11 +108,45 @@ export function poiDensity(spotsXY, x, y, date, hp = POI_HS) {
     const dx = x - p.x, dy = y - p.y, d2 = dx * dx + dy * dy;
     if (d2 < lim) v += w * Math.exp(-d2 / (2 * hp * hp));
   }
-  return tot > 0 ? v / (tot * 2 * Math.PI * hp * hp) : 0;
+  return { p: tot > 0 ? v / (tot * 2 * Math.PI * hp * hp) : 0, a: poiActivity(spotsXY, date, tot) };
+}
+// 街の需要の強さ：その時刻の重みの合計 ÷ その日の30分ごとの平均
+export function poiActivity(spotsXY, date, tot = null) {
+  if (tot == null) { tot = 0; for (const p of spotsXY) tot += poiWeight(p.s, date); }
+  let mean = 0;
+  const d0 = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  for (let b = 0; b < 48; b++) { const t = new Date(d0.getTime() + b * 1800e3); for (const p of spotsXY) mean += poiWeight(p.s, t); }
+  mean /= 48;
+  return mean > 0 ? tot / mean : 1;
 }
 export const spotsToXY = (spots, origin) => spots.filter((s) => Number.isFinite(s.lng) && Number.isFinite(s.lat)).map((s) => ({ x: (s.lng - origin[0]) * 111320 * Math.cos((origin[1] * Math.PI) / 180), y: (s.lat - origin[1]) * 110540, s }));
 // 混ぜた密度：(1 − λ) × 乗車の密度 ＋ λ × 街の成り立ちの密度（どちらも1平方メートルあたりの確率）
-export const mixDensity = (ride, poi, lam) => (lam && poi != null ? (1 - lam) * ride + lam * poi : ride);
+// 時刻で変わる混ぜ方：それぞれの元の「その時刻の強さ」a（1日の平均を1）を掛けて混ぜ、確率になるように割る
+//   p(場所 | 時刻) = Σ w_c a_c(t) p_c(場所 | 時刻) ÷ Σ w_c a_c(t)（w：乗車 1−λ−μ、街 λ、お客様の1日 μ）
+// 朝はホテルのチェックアウト（お客様の1日）が強く、深夜は弱い、のように、どの元が効くかが時刻で変わる
+export const mixDensity = (ride, aR, poi, lam, life = null, mu = 0) => {
+  const l = lam && poi ? lam : 0, m = mu && life ? mu : 0;
+  if (!l && !m) return ride;
+  const wr = (1 - l - m) * (aR || 0), wp = l * (poi ? poi.a : 0), wl = m * (life ? life.a : 0), W = wr + wp + wl;
+  return W > 0 ? (wr * ride + wp * (poi ? poi.p : 0) + wl * (life ? life.p : 0)) / W : ride;
+};
+// お客様の1日からの見込みの密度：降ろした場所 d ごとに、今の時刻にそこで次のお客様が乗る見込み × 場所のカーネル（幅 POI_HS）
+// dropsXY：[{ x, y, tod, cat, day }]。skipDay の日の降車は使わない（交差検証で、当てる日の降車を使わないため）
+// 戻り値：{ p：場所の確率の密度, a：その時刻のお客様の1日の強さ（1日の平均を1とした比。returnWeight は1日で合計1なので、平均は件数÷24）}
+export function lifeDensity(dropsXY, x, y, tod, skipDay = null, hp = POI_HS, off = false) {
+  let tot = 0, v = 0, n = 0;
+  const lim = (4 * hp) ** 2;
+  for (const d of dropsXY) {
+    if (skipDay != null && d.day === skipDay) continue;
+    n++;
+    const w = returnWeight(d.tod, d.cat, tod, off);
+    tot += w;
+    const dx = x - d.x, dy = y - d.y, d2 = dx * dx + dy * dy;
+    if (d2 < lim) v += w * Math.exp(-d2 / (2 * hp * hp));
+  }
+  return { p: tot > 0 ? v / (tot * 2 * Math.PI * hp * hp) : 0, a: n ? (24 * tot) / n : 0 };
+}
+export const dropsToXY = (drops, origin) => drops.filter((d) => Number.isFinite(d.lng) && Number.isFinite(d.lat)).map((d) => { const t = new Date(d.t); return { x: (d.lng - origin[0]) * 111320 * Math.cos((origin[1] * Math.PI) / 180), y: (d.lat - origin[1]) * 110540, tod: t.getHours() * 60 + t.getMinutes(), cat: d.cat || 'other', day: t.toDateString(), d }; });
 
 // ===== 空間の格子（近くの乗車だけを速く探す）=====
 // 全部の乗車どうしを比べると件数の2乗の手間になる（1年分 2500件で約600万回）。一辺 cell の格子に分けておき、
@@ -163,7 +200,7 @@ export function localCounts(P, hs, grid = new SpatialGrid(P, 3 * hs)) {
 // 交差検証で設定を選ぶ。戻り値：{ params, fitted, n, days, score, scoreNoTime, gainTime }
 //   score：1件あたりの対数予測スコア、gainTime：時刻を使うことで、実際の乗車場所に付く確率が何倍になったか
 // 1日ずつ抜いて当てる交差検証の対数予測スコア（combos のそれぞれ、最後の1つは時刻を使わない見方）
-export function cvScoresExact(P, folds, area, hs, combos, poi = null) {
+export function cvScoresExact(P, folds, area, hs, combos, poi = null, life = null) {
   const sums = new Float64Array(combos.length + 1);
   const norm = 1 / (2 * Math.PI * hs * hs), lim = (4 * hs) ** 2;
   for (const f of folds) {
@@ -187,7 +224,7 @@ export function cvScoresExact(P, folds, area, hs, combos, poi = null) {
           if (cb.cal) w *= calWeight(nShare[j], q.cal, 1);
           den += w; if (near[j]) num += w * near[j];
         }
-        sums[ci] += Math.log((1 - BG) * mixDensity(num / den, poi ? poi[ti] : null, cb.lam || 0) + BG / area);
+        sums[ci] += Math.log((1 - BG) * mixDensity(num / den, den / T.length, poi ? poi[ti] : null, cb.lam || 0, life ? life[ti] : null, cb.mu || 0) + BG / area);
       });
       let num0 = 0;
       for (let j = 0; j < T.length; j++) num0 += near[j];
@@ -202,10 +239,12 @@ export function cvScoresExact(P, folds, area, hs, combos, poi = null) {
 //   social：人の暮らしのリズムの要素（曜日の周期・休みの前の夜・社会の暦）を、営業ログで確かめた結果
 // 1段目で場所・時刻の幅などを選び、2段目でその設定のまま暮らしのリズムの要素を1つずつ確かめる。
 // 営業ログで差が出ない要素（その時期の乗車がまだ無いなど）は、理論からの初期値のまま使う
-export function fitModelExact(rides, grid = GRID, { spots = [] } = {}) {
+export function fitModelExact(rides, grid = GRID, { spots = [], drops = [] } = {}) {
   const P = prep(rides);
   const SXY = spots.length && rides.length ? spotsToXY(spots, [rides[0].lng, rides[0].lat]) : [];
   const poi = SXY.length ? P.map((q) => poiDensity(SXY, q.x, q.y, new Date(q.t))) : null;
+  const DXY = drops.length && rides.length ? dropsToXY(drops, [rides[0].lng, rides[0].lat]) : [];
+  const life = DXY.length ? P.map((q) => lifeDensity(DXY, q.x, q.y, q.tod, q.day, POI_HS, q.off)) : null;
   const days = [...new Set(P.map((p) => p.day))];
   if (P.length < 12 || days.length < 4) return { params: { ...DEFAULT_PARAMS }, fitted: false, n: P.length, days: days.length };
   // 一様分布の面積：乗車のある範囲（＋1km）
@@ -213,10 +252,10 @@ export function fitModelExact(rides, grid = GRID, { spots = [] } = {}) {
   const area = (Math.max(...xs) - Math.min(...xs) + 2000) * (Math.max(...ys) - Math.min(...ys) + 2000);
   const folds = days.map((d) => ({ test: P.map((p, i) => (p.day === d ? i : -1)).filter((i) => i >= 0), train: P.map((p, i) => (p.day !== d ? i : -1)).filter((i) => i >= 0) }));
   const combos = [];
-  for (const st of grid.st) for (const K of grid.K) for (const dayPen of grid.dayPen) for (const K2 of grid.K2 || [0]) for (const lam of poi ? grid.lam || [0] : [0]) combos.push({ st, K, dayPen, K2, lam });
+  for (const st of grid.st) for (const K of grid.K) for (const dayPen of grid.dayPen) for (const K2 of grid.K2 || [0]) for (const lam of poi ? grid.lam || [0] : [0]) for (const mu of life ? grid.mu || [0] : [0]) combos.push({ st, K, dayPen, K2, lam, mu });
   let best = null, bestNoTime = -Infinity;
   for (const hs of grid.hs) {
-    const sums = cvScoresExact(P, folds, area, hs, combos, poi);
+    const sums = cvScoresExact(P, folds, area, hs, combos, poi, life);
     combos.forEach((cb, ci) => { if (!best || sums[ci] > best.ll) best = { ll: sums[ci], params: { hs, ...cb } }; });
     bestNoTime = Math.max(bestNoTime, sums[combos.length]);
   }
@@ -230,7 +269,7 @@ export function fitModelExact(rides, grid = GRID, { spots = [] } = {}) {
   const trials = [['pre', [{ pre: 1, dayPen: Math.max(0.4, cur.dayPen) }, { pre: 1, dayPen: 0.8 }]], ['dowPen', [{ dowPen: 0.3 }, { dowPen: 0.6 }]], ['cal', [{ cal: 1 }]]];
   for (const [k, vals] of trials) {
     const cands = vals.map((v) => ({ ...cur, ...v }));
-    const sums = cvScoresExact(P, folds, area, cur.hs, cands, poi);
+    const sums = cvScoresExact(P, folds, area, cur.hs, cands, poi, life);
     let bi = -1;
     cands.forEach((cb, i) => { if (bi < 0 || sums[i] > sums[bi]) bi = i; });
     const gain = sums[bi] - curLL;
@@ -244,7 +283,7 @@ export function fitModelExact(rides, grid = GRID, { spots = [] } = {}) {
     use = next[k];
     social[k] = { use, verdict, gain: Math.exp(gain / n), n: counts[k] };
     if (verdict === 'better') curLL = sums[bi];
-    else if (JSON.stringify(next) !== JSON.stringify(cur)) curLL = cvScoresExact(P, folds, area, next.hs, [next], poi)[0];
+    else if (JSON.stringify(next) !== JSON.stringify(cur)) curLL = cvScoresExact(P, folds, area, next.hs, [next], poi, life)[0];
     cur = next;
   }
   return {
@@ -265,9 +304,10 @@ export function fitModelExact(rides, grid = GRID, { spots = [] } = {}) {
 //  4. 設定の選び方は座標降下法：1つずつ一番良い値を選び、変わらなくなるまで（最大3周）。すべての組み合わせ（300通り）を調べずに、
 //     30〜50回の評価で済む。各評価の結果は覚えておき、同じ設定は計算し直さない
 export const MAX_TEST = 400;
-export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [] } = {}) {
+export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [], drops = [] } = {}) {
   const P = prep(rides);
   const SXY = spots.length && rides.length ? spotsToXY(spots, [rides[0].lng, rides[0].lat]) : [];
+  const DXY = drops.length && rides.length ? dropsToXY(drops, [rides[0].lng, rides[0].lat]) : [];
   const dayKeys = [...new Set(P.map((p) => p.day))];
   if (P.length < 12 || dayKeys.length < 4) return { params: { ...DEFAULT_PARAMS }, fitted: false, n: P.length, days: dayKeys.length };
   const dayOf = P.map((p) => dayKeys.indexOf(p.day));
@@ -285,6 +325,8 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [] } 
   const nT = tests.length;
   // 当てる乗車ごとの、街の成り立ちからの見込み（その時刻の）。設定によらないので1回だけ
   const poi = SXY.length ? new Map(tests.map((q) => [q, poiDensity(SXY, P[q].x, P[q].y, new Date(P[q].t))])) : null;
+  // お客様の1日からの見込み（当てる日の降車は使わない）
+  const life = DXY.length ? new Map(tests.map((q) => [q, lifeDensity(DXY, P[q].x, P[q].y, P[q].tod, P[q].day, POI_HS, P[q].off)])) : null;
 
   // 場所の幅 hs ごとの下ごしらえ（覚えておく）
   // 地区の時刻の傾向：全体で1回数え、抜いた日の乗車の分は、当てる時に引き算する
@@ -347,7 +389,7 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [] } 
 
   const cache = new Map();
   const evalP = (pr) => {
-    const key = JSON.stringify([pr.hs, pr.st, pr.K, pr.dayPen, pr.dowPen || 0, pr.pre || 0, pr.cal || 0, pr.K2 || 0, pr.lam || 0]);
+    const key = JSON.stringify([pr.hs, pr.st, pr.K, pr.dayPen, pr.dowPen || 0, pr.pre || 0, pr.cal || 0, pr.K2 || 0, pr.lam || 0, pr.mu || 0]);
     if (cache.has(key)) return cache.get(key);
     const H = forHs(pr.hs);
     const nAdj = Float64Array.from(H.nLoc), ngAdj = Float64Array.from(H.nightSum);
@@ -374,7 +416,7 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [] } 
         const l = H.near.get(q);
         let num = 0;
         for (let t = 0; t < l.length; t += 2) num += w[l[t]] * l[t + 1];
-        ll += Math.log((1 - BG) * mixDensity(num / den, poi ? poi.get(q) : null, pr.lam || 0) + BG / area);
+        ll += Math.log((1 - BG) * mixDensity(num / den, den / (P.length - ridesOfDay.get(d).length), poi ? poi.get(q) : null, pr.lam || 0, life ? life.get(q) : null, pr.mu || 0) + BG / area);
         if (pairs) for (let t = 0; t < pairs.length; t += 2) { corr[pairs[t]] = 0; cntSub[pairs[t]] = 0; }
       }
       for (const [j, [k, kn]] of m) { nAdj[j] += k; ngAdj[j] += kn; } // 戻す
@@ -384,12 +426,12 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [] } 
   };
 
   // 1段目：座標降下法で hs・st・K・dayPen を選ぶ
-  let cur = { hs: DEFAULT_PARAMS.hs, st: DEFAULT_PARAMS.st, K: DEFAULT_PARAMS.K, dayPen: DEFAULT_PARAMS.dayPen, K2: grid.K2 ? DEFAULT_PARAMS.K2 : 0, lam: poi && grid.lam ? DEFAULT_PARAMS.lam : 0, dowPen: 0, pre: 0, cal: 0 };
+  let cur = { hs: DEFAULT_PARAMS.hs, st: DEFAULT_PARAMS.st, K: DEFAULT_PARAMS.K, dayPen: DEFAULT_PARAMS.dayPen, K2: grid.K2 ? DEFAULT_PARAMS.K2 : 0, lam: poi && grid.lam ? DEFAULT_PARAMS.lam : 0, mu: life && grid.mu ? DEFAULT_PARAMS.mu : 0, dowPen: 0, pre: 0, cal: 0 };
   if (!grid.hs.includes(cur.hs)) cur.hs = grid.hs[Math.floor(grid.hs.length / 2)];
   let curLL = evalP(cur);
   for (let round = 0; round < 3; round++) {
     let changed = false;
-    for (const k of ['hs', 'st', 'K', 'dayPen', 'K2', ...(poi ? ['lam'] : [])]) {
+    for (const k of ['hs', 'st', 'K', 'dayPen', 'K2', ...(poi ? ['lam'] : []), ...(life ? ['mu'] : [])]) {
       for (const v of grid[k] || []) {
         if (v === cur[k]) continue;
         const cand = { ...cur, [k]: v }, ll = evalP(cand);
@@ -398,7 +440,8 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [] } 
     }
     if (!changed) break;
   }
-  const best = { ll: curLL, params: { hs: cur.hs, st: cur.st, K: cur.K, dayPen: cur.dayPen, K2: cur.K2, lam: cur.lam } };
+  const best = { ll: curLL, params: { hs: cur.hs, st: cur.st, K: cur.K, dayPen: cur.dayPen, K2: cur.K2, lam: cur.lam, mu: cur.mu } };
+  const llNoLife = life ? evalP({ ...cur, mu: 0 }) : curLL;
   // 街の成り立ちを混ぜなかった時との比べ（画面に出す）
   const llNoPoi = poi ? evalP({ ...cur, lam: 0 }) : curLL;
   // 地区の時刻の傾向を使わなかった時との比べ（画面に出す）
@@ -433,6 +476,7 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [] } 
     gainSocial: Math.exp((curLL - best.ll) / nT),
     gainRegion: Math.exp((best.ll - llNoRegion) / nT),
     gainPoi: Math.exp((best.ll - llNoPoi) / nT), spots: SXY.length,
+    gainLife: Math.exp((best.ll - llNoLife) / nT), drops: DXY.length,
     social,
   };
 }

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { profFactor, parseHours, parseDays, manualProf, logProf, profText } from '../js/profile.js';
 import { csvToPlaces, placesToCsv, mergePlaces } from '../js/places.js';
 import { DemandEngine } from '../js/demand.js';
+DemandEngine.useStreets = false; // よく手上げがある通り（神戸）は下の専用のテストで確かめる
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.error('NG:', m); } else console.log('OK:', m); };

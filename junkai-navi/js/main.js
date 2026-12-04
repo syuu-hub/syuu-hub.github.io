@@ -1,15 +1,17 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=56';
-import { ValhallaClient } from './valhalla.js?v=56';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=56';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=56';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=56';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=56';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=56';
-import { profText, manualProf } from './profile.js?v=56';
-import { fitModel, pickupRate } from './model.js?v=56';
-import { isDark, sunTimes, mapColors } from './theme.js?v=56';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=56';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=56';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=58';
+import { ValhallaClient } from './valhalla.js?v=58';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=58';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=58';
+import { streetsGeoJSON } from './streets.js?v=58';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=58';
+import { dropCategory, LIFE_JA } from './life.js?v=58';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=58';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=58';
+import { profText, manualProf } from './profile.js?v=58';
+import { fitModel, pickupRate } from './model.js?v=58';
+import { isDark, sunTimes, mapColors } from './theme.js?v=58';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=58';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=58';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -83,6 +85,8 @@ function syncDemand() {
   demand.csvRides = manual ? [] : cfg.csvRides.filter(rideFilter(cfg.csvKinds));
   // 営業ログの需要に混ぜる街の地点（駅・ホテル・病院・繁華街・商業施設と登録地点）
   demand.poiSpots = manual ? [] : poiList();
+  // お客様の1日：降ろした場所（乗り場から乗せたお客様も含む。どこへ行ったかは、どの乗り方でも同じ）
+  demand.dropRides = manual ? [] : dropList();
   demand.model = manual ? null : rideModel(demand.csvRides);
   // 需要が中くらいのエリアで乗車が見つかるまでの時間：空車の時間 ÷ 乗車数（営業ログから。無ければ30分）
   const rate = manual ? null : pickupRate(demand.csvRides, cfg.csvEmptyMin);
@@ -96,6 +100,9 @@ function syncDemand() {
   syncHail();
 }
 let odptDisruption = false;
+// 駅・空港で降ろしたお客様は電車・飛行機に乗るので、お客様の1日には入れない（駅で次のお客様が待つのは乗り場の需要）
+const dropList = () => cfg.csvRides.filter((r) => r.dlat != null && r.dcat !== 'station').map((r) => ({ lng: r.dlng, lat: r.dlat, t: r.te || r.t, cat: r.dcat || 'other', name: r.dname }));
+const inJapanPos = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && lat > 20 && lat < 46 && lng > 122 && lng < 154;
 const poiList = () => cfg.spots.concat(cfg.events.filter((e) => e.kind === 'custom' && e.lat != null).map((e) => ({ ...e, cat: 'custom' })));
 // 手上げの需要（ルート上の色付け用）：巡回の行き先は「使う乗車の種類」の設定どおり（アプリ配車なども含められる）のまま、
 // 手上げの需要は、その設定に関わらず営業ログの流しの乗車すべて（任意で設定の時は駅・ホテル・登録地点など）から見る
@@ -178,7 +185,8 @@ function rideModel(rides) {
   if (!rides.length) return null;
   // m2：地区の時刻の傾向を入れた版（以前に選んだ設定は選び直す）
   // m3：街の成り立ちを混ぜる版（街の地点が変わった時も選び直す）
-  const key = `m3|${JSON.stringify(cfg.csvKinds)}|${rides.length}|${rides[0].t}|${rides[rides.length - 1].t}|${poiList().length}`;
+  // m4：お客様の1日（降ろした場所）も混ぜる版
+  const key = `m4|${JSON.stringify(cfg.csvKinds)}|${rides.length}|${rides[0].t}|${rides[rides.length - 1].t}|${poiList().length}|${dropList().length}`;
   if (cfg.csvModel && cfg.csvModel.key === key) return cfg.csvModel;
   // 選び直しは裏で（画面を止めない）。終わるまでは前の設定（無ければ初期の設定）で案内を続ける
   if (fitState.key !== key) startFit(rides, key);
@@ -191,6 +199,7 @@ function startFit(rides, key) {
   const id = ++fitState.id;
   const plain = rides.map((r) => ({ lng: r.lng, lat: r.lat, t: r.t, fare: r.fare }));
   const spots = poiList().map((p) => ({ lng: p.lng, lat: p.lat, cat: p.cat, name: p.name, rides: p.rides, prof: p.prof }));
+  const drops = dropList();
   const done = (model) => {
     if (id !== fitState.id) return; // もっと新しい選び直しが始まっている
     fitState.key = null;
@@ -200,15 +209,15 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=56', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=58', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
-    fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots)), 50); };
-    fitState.worker.postMessage({ id, rides: plain, spots });
+    fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
+    fitState.worker.postMessage({ id, rides: plain, spots, drops });
   } catch {
-    setTimeout(() => done(safeFit(plain, spots)), 50);
+    setTimeout(() => done(safeFit(plain, spots, drops)), 50);
   }
 }
-const safeFit = (rides, spots) => { try { return fitModel(rides, undefined, { spots }); } catch { return null; } };
+const safeFit = (rides, spots, drops) => { try { return fitModel(rides, undefined, { spots, drops }); } catch { return null; } };
 
 // ===== Android アプリ（Capacitor）の中か =====
 // WebView では読み上げ・画面点灯維持・リンクでの保存が使えないので、本体側のプラグイン（NaviDevice 等）で行う
@@ -337,6 +346,10 @@ map.on('load', () => {
   // ルート上の手上げの需要：ルートの線そのものを橙に塗る（渋滞の色分けと同じ見せ方。青い縁取りは残るので、ルートだとわかる）
   // 手上げが多め（流しの乗車が近くに1.5件分以上）は橙、とても多い（3件分以上）は朱色。色はどの色覚でも見分けやすい色（カラーユニバーサルデザイン）
   const hailVis = cfg.hailOn === false ? 'none' : 'visible';
+  // よく手上げがある通り（乗務員の経験。js/streets.js）：細い朱色の破線。位置が合っているか地図で確かめられるように
+  map.addSource('hailstreets', { type: 'geojson', data: streetsGeoJSON() });
+  map.addLayer({ id: 'hail-streets', type: 'line', source: 'hailstreets', layout: { ...lineLayout, visibility: hailVis },
+    paint: { 'line-color': '#d55e00', 'line-width': lw(1.5, 4), 'line-opacity': 0.8, 'line-dasharray': [2, 1.5] } }, 'route-later-casing');
   map.addSource('hailroute', { type: 'geojson', data: empty });
   map.addLayer({ id: 'hail-band', type: 'line', source: 'hailroute', filter: ['==', ['geometry-type'], 'LineString'], layout: { ...lineLayout, visibility: hailVis },
     paint: { 'line-color': ['match', ['get', 'level'], 2, '#d55e00', '#e69f00'], 'line-width': lw(4.5, 16) } });
@@ -553,12 +566,15 @@ async function requestWakeLock() {
 }
 document.addEventListener('visibilitychange', () => { if (running && document.visibilityState === 'visible') { requestWakeLock(); render.cam = null; render(); } });
 
+const SPOTS_VER = 2;
 async function ensureSpots(center) {
-  if (cfg.spots.length && cfg.spotsCenter && haversine(cfg.spotsCenter, center) < cfg.radiusKm * 500) return;
+  // SPOTS_VER：取る地点の種類が増えた時（観光地を追加）は取り直す
+  if (cfg.spots.length && cfg.spotsCenter && cfg.spotsVer === SPOTS_VER && haversine(cfg.spotsCenter, center) < cfg.radiusKm * 500) return;
   toast('周辺の需要スポットを取得しています…', 8000);
   try {
     cfg.spots = await fetchSpots(center, cfg.radiusKm * 1000 + 1500);
     cfg.spotsCenter = center;
+    cfg.spotsVer = SPOTS_VER;
     save();
     toast(`需要スポットを ${cfg.spots.length} 件取得しました`);
   } catch (e) {
@@ -1113,6 +1129,13 @@ function whyLines(e) {
     const cats = Object.entries(w.cats).filter(([k]) => k !== 'custom').map(([k, c]) => `${CAT_JA[k]} ${c}`);
     if (cats.length) out.push(`${cats.join('・')}（${new Date(demandTime()).getHours()}時台の傾向・天気${weatherJa() ? '：' + weatherJa() : ''}）`);
   }
+  if (w.life && w.life.cat) {
+    const hm = (t) => `${Math.floor(t / 60)}時`;
+    const lc = w.life.cat;
+    const why = lc === 'hotel' ? '泊まったお客様の、翌朝のチェックアウトや夕方の外出' : lc === 'station' ? '降ろした時に、次のお客様が待っていることが多い' : `${LIFE_JA[lc] || '施設'}の用事が終わって帰るお客様（降ろしてすぐ次のお客様が乗ることも）`;
+    out.push(`お客様の1日：${w.life.name ? `${w.life.name}など、` : ''}このあたりで降ろしたお客様 ${w.life.n}件（${w.life.tod != null ? `${hm(w.life.tod)}ごろに降ろした${LIFE_JA[lc] || '施設'}` : LIFE_JA[lc] || '施設'}）→ ${why}`);
+  }
+  if (w.streets && w.streets.size) out.push(`よく手上げがある通り：${[...w.streets].join('・')}（乗務員の経験。${new Date(demandTime()).getHours()}時台の傾向）`);
   if (w.places && w.places.size) out.push(`登録地点：${[...w.places].slice(0, 3).join('・')}${w.places.size > 3 ? ` ほか${w.places.size - 3}` : ''}`);
   if (w.rides && w.rides.cal > 1.01) out.push(`${demand.social && demand.social.cal}：夜に乗せることが多いエリア（夜の乗車 ${Math.round(w.rides.night * 100)}%）なので ×${w.rides.cal.toFixed(2)}`);
   if (w.rides && demand.social && demand.social.pre) out.push('休みの前の夜：金曜・祝前日の夜に乗せた乗車を重く見ています');
@@ -1132,7 +1155,7 @@ function candItem(e, i, best, maxScore, ctx) {
   const src = (a.why && a.why.src) || {};
   const tot = Object.values(src).reduce((x, y) => x + y, 0) || 1;
   const pct = Math.max(4, Math.round((a.score / (maxScore || 1)) * 100));
-  const segs = ['ride', 'event', 'spot', 'other'].filter((k) => src[k]).map((k) => `<span class="cd-seg ${k}" style="width:${(pct * src[k]) / tot}%"></span>`).join('') || `<span class="cd-seg ride" style="width:${pct}%"></span>`;
+  const segs = ['ride', 'street', 'life', 'event', 'spot', 'other'].filter((k) => src[k] > 0).map((k) => `<span class="cd-seg ${k}" style="width:${(pct * src[k]) / tot}%"></span>`).join('') || `<span class="cd-seg ride" style="width:${pct}%"></span>`;
   const lines = whyLines(e).map((t) => `<li>${escH(t)}</li>`);
   if (ctx.pick === 'demand' && e.searchMin) lines.push(`<li>${escH(`乗せられる確率（ポアソン過程）：このエリアを15分回って 約${Math.round(pickupWithin(e.searchMin, 15) * 100)}%・30分で 約${Math.round(pickupWithin(e.searchMin, 30) * 100)}%`)}</li>`);
   lines.push(`<li class="muted">${escH(`${dirJa(e.diff)} ${e.dist >= 1000 ? (e.dist / 1000).toFixed(1) + 'km' : Math.round(e.dist / 10) * 10 + 'm'}（直線）`)}${
@@ -1146,7 +1169,24 @@ function candItem(e, i, best, maxScore, ctx) {
     <button class="btn text cd-map" data-lng="${a.center[0]}" data-lat="${a.center[1]}">地図で見る</button>
   </div>`;
 }
+// 時間帯ごとのおすすめ（今日）：同じデータの需要エンジンを、時間帯ごとの時刻で計算し直して、需要の多い順に上位3か所
+const PLAN_BANDS = [[7, 9], [9, 11], [11, 13], [13, 15], [15, 17], [17, 19], [19, 21], [21, 23], [23, 25]];
+function renderPlan() {
+  const e = new DemandEngine();
+  for (const k of ['spots', 'csvRides', 'model', 'poiSpots', 'dropRides', 'eventRides', 'eventFeed', 'eventWin', 'weather', 'railDisruption', 'searchMin']) e[k] = demand[k];
+  const now = new Date(), hNow = now.getHours();
+  const rows = PLAN_BANDS.map(([a, b]) => {
+    const t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), a, 60 * (b - a) / 2);
+    e.areas = new Map(); e.update(t, 1);
+    const top = [...e.areas.values()].sort((x, y) => y.score - x.score).slice(0, 3);
+    const mark = (x) => { const s = (x.why && x.why.src) || {}; const k = Object.entries(s).sort((p, q) => q[1] - p[1])[0]; return k ? { ride: '乗', life: '1日', spot: '街', event: '催' }[k[0]] || '' : ''; };
+    const cur = hNow >= a && hNow < b;
+    return `<span class="t${cur ? ' now' : ''}">${a}〜${b % 24}時${cur ? '（今）' : ''}</span><span class="a">${top.length ? top.map((x) => `${escH((x.name || '需要エリア').slice(0, 14))}<small>（${mark(x)}）</small>`).join('・') : '—'}</span>`;
+  });
+  $('cd-plan').innerHTML = rows.join('') + '<span class="t"></span><span class="a"><small>（乗）乗車実績 （1日）お客様の1日 （街）駅・ホテルなど （催）イベント前：その時間帯の需要の一番の元</small></span>';
+}
 function renderCands() {
+  renderPlan();
   if (!running) { syncDemand(); demand.update(demandTime()); }
   const from = (lastFix && lastFix.point) || cfg.lastCenter || DEFAULT_CENTER;
   const ns = settingsForNav();
@@ -1332,8 +1372,9 @@ function modelText() {
   if (!m || !m.fitted) return `${r}乗車の日数が少ないので、需要の見方は初期の設定です（4日分・12件以上で、営業ログに合わせて選びます）`;
   const t = m.gainTime >= 1.05 ? `時刻・曜日の傾向を使うと、実際に乗せた場所に付く確率が ${m.gainTime.toFixed(2)} 倍` : '時刻・曜日の傾向ははっきりせず、場所の傾向を中心に見ます';
   const poiT = m.spots ? `街の成り立ち（駅・ホテルなど ${m.spots}か所）を${Math.round((m.params.lam || 0) * 100)}%混ぜる${m.gainPoi > 1.005 ? `（当たる確率 ${m.gainPoi.toFixed(2)}倍）` : m.params.lam ? '' : '（営業ログでは当たりやすくならないので使わない）'}。` : '街の地点（駅・ホテルなど）を取得すると、乗車の需要に混ぜるかを確かめます。';
+  const lifeT = m.drops ? `お客様の1日（降ろした場所 ${m.drops}件）を${Math.round((m.params.mu || 0) * 100)}%混ぜる${m.gainLife > 1.005 ? `（当たる確率 ${m.gainLife.toFixed(2)}倍）` : m.params.mu ? '' : '（営業ログでは当たりやすくならないので使わない）'}。` : '';
   const regT = m.gainRegion > 1.005 ? `地区の時刻の傾向を使う（当たる確率 ${m.gainRegion.toFixed(2)}倍）。` : '';
-  return `${r}営業ログ ${m.days} 日分で検証：${t}。乗車のまわり ${m.params.hs}m・時刻の前後 ${m.params.st}分で見ます。${regT}${poiT}${socialText(m)}`;
+  return `${r}営業ログ ${m.days} 日分で検証：${t}。乗車のまわり ${m.params.hs}m・時刻の前後 ${m.params.st}分で見ます。${regT}${lifeT}${poiT}${socialText(m)}`;
 }
 // 暮らしのリズムの要素（曜日の周期・休みの前の夜・社会の暦）を営業ログで確かめた結果
 const SOCIAL_JA = { dowPen: '同じ曜日の乗車を重く見る（1週間の周期）', pre: '休みの前の夜（金曜・祝前日の夜）を別の日として見る', cal: '給料日のあと・忘年会・新年会の夜に、夜に乗せることが多いエリアを高く見る' };
@@ -1385,8 +1426,23 @@ $('csv-file').addEventListener('change', async () => {
       skipped += before - rides.length;
       if (!rides.length) throw new Error(`乗車した場所の位置を調べられませんでした（${missed.length}か所）。通信を確認してください`);
     }
+    // 降ろした場所（施設名のあるもの）の位置も調べる：お客様の1日（降ろした場所の次の需要）に使う。住所だけの降車（自宅など）は使わない
+    const dgroups = new Map();
+    for (const r of rides) if (r.dropFac && dropCategory(r.dropFac) && (r.dlat == null || !inJapanPos(r.dlat, r.dlng))) {
+      const k = r.dropFac;
+      if (!dgroups.has(k)) dgroups.set(k, { q: queryCandidates(r.dropFac, r.dropAddr), rides: [] });
+      dgroups.get(k).rides.push(r);
+    }
+    if (dgroups.size) {
+      await resolveMany([...dgroups.values()], '降ろした場所の位置を調べています');
+      for (const g of dgroups.values()) if (g.lat != null) g.rides.forEach((r) => { r.dlat = g.lat; r.dlng = g.lng; });
+    }
     const d = (t) => new Date(t).toLocaleDateString('ja-JP');
-    cfg.csvRides = rides.map((r) => ({ lng: +r.lng.toFixed(6), lat: +r.lat.toFixed(6), t: r.t, name: r.name, fare: r.fare, kind: r.kind, app: r.app, venue: venueKey(r.dropFac, r.dropAddr) || undefined }));
+    cfg.csvRides = rides.map((r) => {
+      const o = { lng: +r.lng.toFixed(6), lat: +r.lat.toFixed(6), t: r.t, name: r.name, fare: r.fare, kind: r.kind, app: r.app, venue: venueKey(r.dropFac, r.dropAddr) || undefined };
+      if (r.dropFac && r.dlat != null && inJapanPos(r.dlat, r.dlng)) Object.assign(o, { dlat: +r.dlat.toFixed(6), dlng: +r.dlng.toFixed(6), dname: r.dropFac, dcat: dropCategory(r.dropFac), te: r.te });
+      return o;
+    });
     cfg.csvInfo = { file: f.name, from: d(rides[0].t), to: d(rides[rides.length - 1].t), skipped };
     cfg.csvEmptyMin = parsed.emptyMin || 0;
     cfg.csvModel = null; // 読み込み直したら設定を選び直す
@@ -1505,7 +1561,7 @@ $('btn-ride').onclick = toggleRide;
 // 手上げのエリアの表示・非表示（初期は表示）
 const setHail = (on) => {
   cfg.hailOn = on;
-  for (const id of ['hail-band', 'hail-hand']) if (map.getLayer && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  for (const id of ['hail-band', 'hail-hand', 'hail-streets']) if (map.getLayer && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   $('btn-hail').classList.toggle('on', on);
   drawHail.key = null; drawHail();
 };
