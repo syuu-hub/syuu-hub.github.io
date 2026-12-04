@@ -1,6 +1,7 @@
 // node test/csv.test.mjs — タクシーアナライザ営業ログCSVの取り込みと需要計算
 import { decodeCsv, importAnalyzerCsv, isStreetRide } from '../js/csv.js';
 import { DemandEngine } from '../js/demand.js';
+DemandEngine.useStreets = false; // よく手上げがある通り（神戸）は下の専用のテストで確かめる
 
 const head = ['日時', '営業日', '種別', 'ステータス', '備考', '運賃合計', '運賃', '迎車料金', 'アプリ手数料', '取扱手数料', '遠距離割', '障害者割', '高速代', '迎車なし', '決済方法', 'チケットの種類', '乗車種別', '配車アプリ', '乗車時刻', '乗車施設', '乗車住所', '乗車住所の入力', '乗車緯度', '乗車経度', '降車施設', '降車住所', '降車住所の入力', '降車緯度', '降車経度'];
 const cell = (v) => { if (v == null) return ''; v = String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };

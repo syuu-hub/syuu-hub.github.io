@@ -1,0 +1,64 @@
+// よく手上げがある通り（乗務員の経験。営業ログにまだ表れていない所も含む、前もっての知識＝事前分布）
+//
+// 営業ログは自分が乗せた乗車だけなので、通ったことの少ない通りの手上げは見えない（観測の偏り）。
+// 経験で「よく手が挙がる」とわかっている通りは、需要の見込みに足し、ルート上の手上げの色付けにも入れる。
+// 座標は地図から読んだおおよその位置（地図に細い線で出すので、ずれていれば直す）
+//
+// prof：時間帯の傾向（0〜23時、0〜1）。off：休日の倍率（[時の範囲, 倍率]）
+const DAY = [0.5, 0.4, 0.2, 0.1, 0.1, 0.1, 0.2, 0.4, 0.6, 0.7, 0.7, 0.7, 0.8, 0.8, 0.8, 0.8, 0.9, 0.9, 1.0, 1.0, 0.9, 0.8, 0.8, 0.7];
+const NIGHT = [1.0, 0.9, 0.6, 0.3, 0.2, 0.1, 0.1, 0.2, 0.3, 0.3, 0.4, 0.4, 0.5, 0.5, 0.5, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.0, 1.0, 1.0];
+export const HAIL_STREETS = [
+  { id: 'ikuta', name: '生田新道（ドン・キホーテ前→北野坂）', prof: NIGHT, path: [[135.1940, 34.6952], [135.1924, 34.6954], [135.1907, 34.6956]] },
+  { id: 'flower', name: 'フラワーロード（神戸阪急→税関前・上下）', prof: DAY, path: [[135.1960, 34.6940], [135.1962, 34.6922], [135.1960, 34.6898], [135.1963, 34.6880], [135.1975, 34.6858]] },
+  { id: 'chuo', name: '三宮中央通り（国際会館→大丸前）', prof: DAY, path: [[135.1958, 34.6919], [135.1915, 34.6911], [135.1880, 34.6903]] },
+  { id: 'sakae', name: '栄町通', prof: DAY, path: [[135.1880, 34.6886], [135.1840, 34.6878], [135.1795, 34.6870]] },
+];
+export const STREET_M = 45; // 通りから45m以内（車線・歩道の幅と、位置のずれ）を「その通り」とみなす
+
+const M_LAT = 110540;
+const mLng = (lat) => 111320 * Math.cos((lat * Math.PI) / 180);
+// 点 p から折れ線 path までの距離（m）
+export function distToPath(p, path) {
+  const kx = mLng(p[1]);
+  let best = Infinity;
+  for (let i = 0; i + 1 < path.length; i++) {
+    const ax = (path[i][0] - p[0]) * kx, ay = (path[i][1] - p[1]) * M_LAT;
+    const bx = (path[i + 1][0] - p[0]) * kx, by = (path[i + 1][1] - p[1]) * M_LAT;
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    const t = L > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+// その時刻の通りの手上げの強さ（0〜1）
+export function streetTime(s, date, off = false) {
+  const h = date.getHours();
+  let f = s.prof[h];
+  if (off && s.prof === DAY && h >= 10 && h <= 19) f = Math.min(1, f * 1.15); // 休日の昼は観光・買い物の人で少し多く
+  if (off && s.prof === DAY && (h === 7 || h === 8)) f *= 0.6; // 休日は朝の通勤が無い
+  return f;
+}
+// 地点 p の、よく手上げがある通りの強さ：{ f：0〜1（通りからの距離で弱まる）, s：通り }。近くに無ければ null
+export function streetAt(p, date, off = false) {
+  let best = null;
+  for (const s of HAIL_STREETS) {
+    const d = distToPath(p, s.path);
+    if (d > 2 * STREET_M) continue;
+    const f = streetTime(s, date, off) * Math.exp(-(d * d) / (2 * STREET_M * STREET_M));
+    if (!best || f > best.f) best = { f, s, d };
+  }
+  return best;
+}
+// 通りに沿って間隔 stepM ごとの点（需要の見込みに足す点）
+export function streetPoints(s, stepM = 80) {
+  const out = [];
+  for (let i = 0; i + 1 < s.path.length; i++) {
+    const [a, b] = [s.path[i], s.path[i + 1]];
+    const L = Math.hypot((b[0] - a[0]) * mLng(a[1]), (b[1] - a[1]) * M_LAT);
+    const n = Math.max(1, Math.round(L / stepM));
+    for (let k = 0; k < n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+  }
+  out.push(s.path[s.path.length - 1]);
+  return out;
+}
+export const streetsGeoJSON = () => ({ type: 'FeatureCollection', features: HAIL_STREETS.map((s) => ({ type: 'Feature', properties: { name: s.name }, geometry: { type: 'LineString', coordinates: s.path } })) });

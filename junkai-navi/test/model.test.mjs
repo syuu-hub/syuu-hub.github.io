@@ -129,7 +129,7 @@ for (const seed of [3, 11, 29]) {
   const xs = P.map((p) => p.x), ys = P.map((p) => p.y);
   const area = (Math.max(...xs) - Math.min(...xs) + 2000) * (Math.max(...ys) - Math.min(...ys) + 2000);
   const DXY = dropsToXY(A.drops, [A.rides[0].lng, A.rides[0].lat]);
-  const life = P.map((q) => lifeDensity(DXY, q.x, q.y, q.tod, q.day));
+  const life = P.map((q) => lifeDensity(DXY, q.x, q.y, q.tod, q.day, undefined, q.off));
   const llExact = cvScoresExact(P, folds, area, ma.params.hs, [ma.params], null, life)[0] / P.length;
   ok(Math.abs(llExact - ma.score) < 1e-9, `お客様の1日を混ぜても、速い交差検証の点数がそのままの計算と一致（${ma.score.toFixed(6)}）`);
 }

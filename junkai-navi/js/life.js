@@ -3,7 +3,7 @@
 // 営業ログで、流し・アプリ配車で施設から乗せた49件のうち29件（59%）は、以前にお客様を降ろした場所だった（2026年10〜12月）。
 // 降ろしてすぐ（次のお客様が待っている）、決まった滞在のあと（買い物・会場・通院など）、ホテルは翌朝のチェックアウトに、
 // 同じ場所から次のお客様が乗る。場所の種類ごとの「着いた時刻」と「乗った時刻」の分布（営業ログ）から、滞在時間を次のように置く
-//   ホテル：着いた時刻 14〜17時 → 乗る時刻 8〜10時（翌朝）・17時ごろ（夕食の外出）
+//   ホテル：着いた時刻 14〜17時 → 乗る時刻 翌朝（平日は出張・通勤の早いチェックアウト 8時半ごろ、休日は観光のゆっくりしたチェックアウト 10時ごろ）・17時ごろ（夕食の外出）
 //   商業施設：着いて 1〜3時間後、会場：3〜5時間後（イベントの長さ）、観光地：2〜3時間後、病院：1〜2時間後
 // 降ろした場所で「すぐ次のお客様が乗る」分も入れる（ホテル・百貨店の玄関、駅など）
 // この見込みは、需要の混合モデルの1つ（重みは交差検証で選ぶ。0 なら使わない）
@@ -22,8 +22,9 @@ export function dropCategory(name) {
 }
 export const LIFE_JA = { station: '駅', hotel: 'ホテル', hospital: '病院', shop: '商業施設', venue: '会場', sight: '観光地', other: '施設' };
 
-// 滞在のしかた：[平均の分（null＝翌朝 NEXT_MORNING）, 幅の分, 重み]。重みの合計は1
-const NEXT_MORNING = 9 * 60 + 30;
+// 滞在のしかた：[平均の分（null＝翌朝のチェックアウト）, 幅の分, 重み]。重みの合計は1
+// 翌朝のチェックアウト：乗る日が平日なら 8時半ごろ（出張・通勤・通院の朝）、休日なら 10時ごろ（観光の朝）。乗務員の経験から
+export const NEXT_MORNING = { on: 8 * 60 + 30, off: 10 * 60 };
 export const DWELL = {
   hotel: [[0, 20, 0.2], [null, 70, 0.55], [180, 60, 0.25]],
   shop: [[0, 20, 0.3], [120, 50, 0.7]],
@@ -36,11 +37,13 @@ export const DWELL = {
 const cdist = (a, b) => { const d = Math.abs(a - b) % 1440; return Math.min(d, 1440 - d); };
 
 // 降ろした時刻（0時からの分）・場所の種類 → 今の時刻 nowTod に、そこで次のお客様が乗る見込み（重み。1日で合計1になるように）
-export function returnWeight(dropTod, cat, nowTod) {
+// off：今日（乗る日）が休日か（翌朝のチェックアウトの時刻が変わる）
+export function returnWeight(dropTod, cat, nowTod, off = false) {
   const parts = DWELL[cat] || DWELL.other;
+  const morning = off ? NEXT_MORNING.off : NEXT_MORNING.on;
   let v = 0;
   for (const [mu, sd, w] of parts) {
-    const target = mu == null ? NEXT_MORNING : (dropTod + mu) % 1440;
+    const target = mu == null ? morning : (dropTod + mu) % 1440;
     const d = cdist(nowTod, target);
     v += (w * Math.exp(-(d * d) / (2 * sd * sd))) / (sd * Math.sqrt(2 * Math.PI));
   }
@@ -57,7 +60,7 @@ export function simulateReturns(drops, n = 2000, rnd = Math.random) {
     for (let k = 0; k < n; k++) {
       let x = rnd(), part = parts[parts.length - 1];
       for (const p of parts) { if (x < p[2]) { part = p; break; } x -= p[2]; }
-      const base = part[0] == null ? NEXT_MORNING : d.tod + part[0];
+      const base = part[0] == null ? (d.off ? NEXT_MORNING.off : NEXT_MORNING.on) : d.tod + part[0];
       const t = (((base + gauss() * part[1]) % 1440) + 1440) % 1440;
       bins[Math.floor(t / 30)] += 1 / n;
     }

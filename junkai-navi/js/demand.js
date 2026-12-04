@@ -1,12 +1,13 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=57';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=57';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=58';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=58';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=57';
-import { activeVenues, VENUES } from './events.js?v=57';
-import { returnWeight, LIFE_JA } from './life.js?v=57';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=57';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=58';
+import { activeVenues, VENUES } from './events.js?v=58';
+import { returnWeight, LIFE_JA } from './life.js?v=58';
+import { HAIL_STREETS, streetAt, streetTime, streetPoints } from './streets.js?v=58';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=58';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -64,6 +65,7 @@ export function routeHailSegments(route, ratioAt, from = 0, step = 40, l2 = 2) {
 // （通り抜ける時間は移動の中に入っているので、別には足さない）
 // エリアが1つの時は f ÷（移動 ＋ 探す時間）になり、expectedRevenueRate と同じ
 export const BG_SHARE = 0.2;
+export const STREET_W = 0.6, STREET_GAIN = 1.5; // よく手上げがある通り：80mごとにほかの需要の中央値の0.6倍を足す。通りを走る間の乗車の起きやすさは最大2.5倍
 export const HOT_RIDES = 1.5, HOT2 = 3, HOT_HS = 120; // ルートに色を付ける：流しの乗車が近く（約120m。市街地の1ブロックほど）に1.5件分以上（濃くするのは3件分以上）
 export const PASS_MIN = 1.5; // 1つのエリア（約450m）を通り抜ける時間（分）。市街地 20km/h で約1.4分
 export const passProb = (searchMin, passMin = PASS_MIN) => 1 - Math.exp(-passMin / Math.max(0.1, searchMin));
@@ -97,6 +99,7 @@ const cellCenter = (key) => {
 export const nearestUtility = (effM, share) => (0.85 + 0.15 * share) / (effM + 200);
 
 export class DemandEngine {
+  static useStreets = true; // テストでは、地点の並びだけで確かめるために切る
   constructor() {
     this.spots = []; // {id,name,lng,lat,cat}
     this.csvRides = []; // タクシーアナライザの乗車実績 {lng,lat,t,name,fare}
@@ -112,6 +115,7 @@ export class DemandEngine {
     this.social = null; // 今の暮らしのリズム（休みの前の夜・社会の暦） // 需要が中くらいのエリアで、乗車が見つかるまでの平均の時間（分）。営業ログの空車の時間から
     this.weather = 'clear'; // clear | rain | heavy
     this.railDisruption = false;
+    this.hailStreets = DemandEngine.useStreets; // よく手上げがある通り（乗務員の経験。js/streets.js）を需要に入れる
     this.areas = new Map(); // key -> {key, center, name, score, raw}
     this.visited = new Map(); // key -> { t: 回った時刻, c: 中心 }
   }
@@ -119,6 +123,7 @@ export class DemandEngine {
   // 需要エリアを再計算（EMA で平滑化して急変を防ぐ）
   update(now = new Date(), alpha = 0.35) {
     const raw = new Map();
+    this._now = now; this._off = isOffDay(now);
     // 今の暮らしのリズム（候補のエリアの画面で見せる。乗車実績がある時は下で、営業ログで確かめた設定に合わせて上書き）
     const sc = socialCalendar(now);
     this.social = { pre: isPreOffNight(now), cal: sc ? sc.label : null, dow: false };
@@ -195,7 +200,7 @@ export class DemandEngine {
       const DXY = mu ? this.dropCache(origin) : null;
       let Ltot = 0;
       const nowTod = now.getHours() * 60 + now.getMinutes();
-      const vD = DXY ? DXY.map((d) => { const v = returnWeight(d.tod, d.cat, nowTod); Ltot += v; return v; }) : null;
+      const vD = DXY ? DXY.map((d) => { const v = returnWeight(d.tod, d.cat, nowTod, this._off); Ltot += v; return v; }) : null;
       const aL = DXY && DXY.length ? (24 * Ltot) / DXY.length : 0; // お客様の1日の、その時刻の強さ
       const lifeAt = (cx, cy, info) => {
         if (!DXY || !Ltot) return 0;
@@ -272,6 +277,21 @@ export class DemandEngine {
       }
     }
 
+    // よく手上げがある通り（乗務員の経験）：通りに沿って80mごとに、ほかの需要の中央値の STREET_W 倍（その時刻の強さを掛ける）を足す。
+    // 営業ログで通ったことが少ない通りの手上げも、行き先・ルートの候補に入る（観測の偏りを経験で補う）
+    if (this.hailStreets) {
+      const vals = [...raw.values()].map((a) => a.score).sort((x, y) => x - y);
+      const med = vals.length ? vals[vals.length >> 1] : 1;
+      for (const st of HAIL_STREETS) {
+        const f = streetTime(st, now, this._off);
+        if (f < 0.15) continue;
+        for (const p of streetPoints(st)) {
+          const a = add(p, STREET_W * f * med, st.name.replace(/（.*$/, ''), 0.3, 'street');
+          (a.why.streets || (a.why.streets = new Set())).add(st.name);
+        }
+      }
+    }
+
     const next = new Map();
     const keys = new Set([...raw.keys(), ...this.areas.keys()]);
     for (const k of keys) {
@@ -329,7 +349,8 @@ export class DemandEngine {
   rateAt(p, refDens = this.refDens()) {
     const a = this.areas.get(cellKey(p));
     const dens = a ? a.dens || a.score * a.score : 0;
-    return Math.max(dens, BG_SHARE * refDens) / Math.max(1e-9, refDens) / Math.max(0.1, this.searchMin);
+    const st = this.hailStreets && this._now ? streetAt(p, this._now, this._off) : null;
+    return (Math.max(dens, BG_SHARE * refDens) / Math.max(1e-9, refDens) / Math.max(0.1, this.searchMin)) * (1 + STREET_GAIN * (st ? st.f : 0));
   }
   fareAt(p) { const a = this.areas.get(cellKey(p)); return (a && a.fare) || 1; }
 
@@ -352,9 +373,12 @@ export class DemandEngine {
   // 1以上＝「流しで何度も（1.5件分以上）乗せた所」、HOT2/HOT_RIDES 以上＝3件分以上。1件だけ離れてある所は塗らない
   hotRatioAt(p) {
     const k = this.kde;
-    if (k) return this.kdeAt(p, null, null, Math.min(k.hs, HOT_HS), k.g) / HOT_RIDES;
     // 乗車実績が無い時（任意で設定）は、エリアごとの需要で：中くらいのエリアの2倍以上
-    return (this.rateAt(p) * this.searchMin) / 2;
+    let r = k ? this.kdeAt(p, null, null, Math.min(k.hs, HOT_HS), k.g) / HOT_RIDES : (this.rateAt(p) * this.searchMin) / 2;
+    // よく手上げがある通り：その時間帯に強ければ「とても多い」、ふつうなら「多め」
+    const st = this.hailStreets && this._now ? streetAt(p, this._now, this._off) : null;
+    if (st && st.f >= 0.25) r = Math.max(r, st.f >= 0.6 ? this.hotLevel2() : 1);
+    return r;
   }
   hotLevel2() { return this.kde ? HOT2 / HOT_RIDES : 2; }
 

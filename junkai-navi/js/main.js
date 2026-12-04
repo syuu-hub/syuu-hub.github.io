@@ -1,16 +1,17 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=57';
-import { ValhallaClient } from './valhalla.js?v=57';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=57';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=57';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=57';
-import { dropCategory, LIFE_JA } from './life.js?v=57';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=57';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=57';
-import { profText, manualProf } from './profile.js?v=57';
-import { fitModel, pickupRate } from './model.js?v=57';
-import { isDark, sunTimes, mapColors } from './theme.js?v=57';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=57';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=57';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=58';
+import { ValhallaClient } from './valhalla.js?v=58';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=58';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=58';
+import { streetsGeoJSON } from './streets.js?v=58';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=58';
+import { dropCategory, LIFE_JA } from './life.js?v=58';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=58';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=58';
+import { profText, manualProf } from './profile.js?v=58';
+import { fitModel, pickupRate } from './model.js?v=58';
+import { isDark, sunTimes, mapColors } from './theme.js?v=58';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=58';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=58';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -208,7 +209,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=57', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=58', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -345,6 +346,10 @@ map.on('load', () => {
   // ルート上の手上げの需要：ルートの線そのものを橙に塗る（渋滞の色分けと同じ見せ方。青い縁取りは残るので、ルートだとわかる）
   // 手上げが多め（流しの乗車が近くに1.5件分以上）は橙、とても多い（3件分以上）は朱色。色はどの色覚でも見分けやすい色（カラーユニバーサルデザイン）
   const hailVis = cfg.hailOn === false ? 'none' : 'visible';
+  // よく手上げがある通り（乗務員の経験。js/streets.js）：細い朱色の破線。位置が合っているか地図で確かめられるように
+  map.addSource('hailstreets', { type: 'geojson', data: streetsGeoJSON() });
+  map.addLayer({ id: 'hail-streets', type: 'line', source: 'hailstreets', layout: { ...lineLayout, visibility: hailVis },
+    paint: { 'line-color': '#d55e00', 'line-width': lw(1.5, 4), 'line-opacity': 0.8, 'line-dasharray': [2, 1.5] } }, 'route-later-casing');
   map.addSource('hailroute', { type: 'geojson', data: empty });
   map.addLayer({ id: 'hail-band', type: 'line', source: 'hailroute', filter: ['==', ['geometry-type'], 'LineString'], layout: { ...lineLayout, visibility: hailVis },
     paint: { 'line-color': ['match', ['get', 'level'], 2, '#d55e00', '#e69f00'], 'line-width': lw(4.5, 16) } });
@@ -561,12 +566,15 @@ async function requestWakeLock() {
 }
 document.addEventListener('visibilitychange', () => { if (running && document.visibilityState === 'visible') { requestWakeLock(); render.cam = null; render(); } });
 
+const SPOTS_VER = 2;
 async function ensureSpots(center) {
-  if (cfg.spots.length && cfg.spotsCenter && haversine(cfg.spotsCenter, center) < cfg.radiusKm * 500) return;
+  // SPOTS_VER：取る地点の種類が増えた時（観光地を追加）は取り直す
+  if (cfg.spots.length && cfg.spotsCenter && cfg.spotsVer === SPOTS_VER && haversine(cfg.spotsCenter, center) < cfg.radiusKm * 500) return;
   toast('周辺の需要スポットを取得しています…', 8000);
   try {
     cfg.spots = await fetchSpots(center, cfg.radiusKm * 1000 + 1500);
     cfg.spotsCenter = center;
+    cfg.spotsVer = SPOTS_VER;
     save();
     toast(`需要スポットを ${cfg.spots.length} 件取得しました`);
   } catch (e) {
@@ -1127,6 +1135,7 @@ function whyLines(e) {
     const why = lc === 'hotel' ? '泊まったお客様の、翌朝のチェックアウトや夕方の外出' : lc === 'station' ? '降ろした時に、次のお客様が待っていることが多い' : `${LIFE_JA[lc] || '施設'}の用事が終わって帰るお客様（降ろしてすぐ次のお客様が乗ることも）`;
     out.push(`お客様の1日：${w.life.name ? `${w.life.name}など、` : ''}このあたりで降ろしたお客様 ${w.life.n}件（${w.life.tod != null ? `${hm(w.life.tod)}ごろに降ろした${LIFE_JA[lc] || '施設'}` : LIFE_JA[lc] || '施設'}）→ ${why}`);
   }
+  if (w.streets && w.streets.size) out.push(`よく手上げがある通り：${[...w.streets].join('・')}（乗務員の経験。${new Date(demandTime()).getHours()}時台の傾向）`);
   if (w.places && w.places.size) out.push(`登録地点：${[...w.places].slice(0, 3).join('・')}${w.places.size > 3 ? ` ほか${w.places.size - 3}` : ''}`);
   if (w.rides && w.rides.cal > 1.01) out.push(`${demand.social && demand.social.cal}：夜に乗せることが多いエリア（夜の乗車 ${Math.round(w.rides.night * 100)}%）なので ×${w.rides.cal.toFixed(2)}`);
   if (w.rides && demand.social && demand.social.pre) out.push('休みの前の夜：金曜・祝前日の夜に乗せた乗車を重く見ています');
@@ -1146,7 +1155,7 @@ function candItem(e, i, best, maxScore, ctx) {
   const src = (a.why && a.why.src) || {};
   const tot = Object.values(src).reduce((x, y) => x + y, 0) || 1;
   const pct = Math.max(4, Math.round((a.score / (maxScore || 1)) * 100));
-  const segs = ['ride', 'life', 'event', 'spot', 'other'].filter((k) => src[k] > 0).map((k) => `<span class="cd-seg ${k}" style="width:${(pct * src[k]) / tot}%"></span>`).join('') || `<span class="cd-seg ride" style="width:${pct}%"></span>`;
+  const segs = ['ride', 'street', 'life', 'event', 'spot', 'other'].filter((k) => src[k] > 0).map((k) => `<span class="cd-seg ${k}" style="width:${(pct * src[k]) / tot}%"></span>`).join('') || `<span class="cd-seg ride" style="width:${pct}%"></span>`;
   const lines = whyLines(e).map((t) => `<li>${escH(t)}</li>`);
   if (ctx.pick === 'demand' && e.searchMin) lines.push(`<li>${escH(`乗せられる確率（ポアソン過程）：このエリアを15分回って 約${Math.round(pickupWithin(e.searchMin, 15) * 100)}%・30分で 約${Math.round(pickupWithin(e.searchMin, 30) * 100)}%`)}</li>`);
   lines.push(`<li class="muted">${escH(`${dirJa(e.diff)} ${e.dist >= 1000 ? (e.dist / 1000).toFixed(1) + 'km' : Math.round(e.dist / 10) * 10 + 'm'}（直線）`)}${
@@ -1552,7 +1561,7 @@ $('btn-ride').onclick = toggleRide;
 // 手上げのエリアの表示・非表示（初期は表示）
 const setHail = (on) => {
   cfg.hailOn = on;
-  for (const id of ['hail-band', 'hail-hand']) if (map.getLayer && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  for (const id of ['hail-band', 'hail-hand', 'hail-streets']) if (map.getLayer && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   $('btn-hail').classList.toggle('on', on);
   drawHail.key = null; drawHail();
 };

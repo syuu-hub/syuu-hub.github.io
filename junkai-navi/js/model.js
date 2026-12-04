@@ -10,9 +10,9 @@
 // ■ 設定（hs, st, K, dayPen）は決め打ちせず、営業ログで「1日ずつ抜いて、その日の乗車場所を他の日から当てる」
 //   交差検証をして、対数予測スコア（正しい確率予報ほど高くなる、厳密に適正なスコア。Gneiting & Raftery 2007）が
 //   一番高い組み合わせを選ぶ
-import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=57';
-import { poiWeight } from './poi.js?v=57';
-import { returnWeight } from './life.js?v=57';
+import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=58';
+import { poiWeight } from './poi.js?v=58';
+import { returnWeight } from './life.js?v=58';
 
 // 人の暮らしのリズムの要素（営業ログで確かめる。確かめられない時はこの初期値＝理論からの値）
 //   dowPen：同じ曜日でない乗車を弱める（人の動きは1週間の周期でくり返す。González ほか 2008、Song ほか 2010）
@@ -133,13 +133,13 @@ export const mixDensity = (ride, aR, poi, lam, life = null, mu = 0) => {
 // お客様の1日からの見込みの密度：降ろした場所 d ごとに、今の時刻にそこで次のお客様が乗る見込み × 場所のカーネル（幅 POI_HS）
 // dropsXY：[{ x, y, tod, cat, day }]。skipDay の日の降車は使わない（交差検証で、当てる日の降車を使わないため）
 // 戻り値：{ p：場所の確率の密度, a：その時刻のお客様の1日の強さ（1日の平均を1とした比。returnWeight は1日で合計1なので、平均は件数÷24）}
-export function lifeDensity(dropsXY, x, y, tod, skipDay = null, hp = POI_HS) {
+export function lifeDensity(dropsXY, x, y, tod, skipDay = null, hp = POI_HS, off = false) {
   let tot = 0, v = 0, n = 0;
   const lim = (4 * hp) ** 2;
   for (const d of dropsXY) {
     if (skipDay != null && d.day === skipDay) continue;
     n++;
-    const w = returnWeight(d.tod, d.cat, tod);
+    const w = returnWeight(d.tod, d.cat, tod, off);
     tot += w;
     const dx = x - d.x, dy = y - d.y, d2 = dx * dx + dy * dy;
     if (d2 < lim) v += w * Math.exp(-d2 / (2 * hp * hp));
@@ -244,7 +244,7 @@ export function fitModelExact(rides, grid = GRID, { spots = [], drops = [] } = {
   const SXY = spots.length && rides.length ? spotsToXY(spots, [rides[0].lng, rides[0].lat]) : [];
   const poi = SXY.length ? P.map((q) => poiDensity(SXY, q.x, q.y, new Date(q.t))) : null;
   const DXY = drops.length && rides.length ? dropsToXY(drops, [rides[0].lng, rides[0].lat]) : [];
-  const life = DXY.length ? P.map((q) => lifeDensity(DXY, q.x, q.y, q.tod, q.day)) : null;
+  const life = DXY.length ? P.map((q) => lifeDensity(DXY, q.x, q.y, q.tod, q.day, POI_HS, q.off)) : null;
   const days = [...new Set(P.map((p) => p.day))];
   if (P.length < 12 || days.length < 4) return { params: { ...DEFAULT_PARAMS }, fitted: false, n: P.length, days: days.length };
   // 一様分布の面積：乗車のある範囲（＋1km）
@@ -326,7 +326,7 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [], d
   // 当てる乗車ごとの、街の成り立ちからの見込み（その時刻の）。設定によらないので1回だけ
   const poi = SXY.length ? new Map(tests.map((q) => [q, poiDensity(SXY, P[q].x, P[q].y, new Date(P[q].t))])) : null;
   // お客様の1日からの見込み（当てる日の降車は使わない）
-  const life = DXY.length ? new Map(tests.map((q) => [q, lifeDensity(DXY, P[q].x, P[q].y, P[q].tod, P[q].day)])) : null;
+  const life = DXY.length ? new Map(tests.map((q) => [q, lifeDensity(DXY, P[q].x, P[q].y, P[q].tod, P[q].day, POI_HS, P[q].off)])) : null;
 
   // 場所の幅 hs ごとの下ごしらえ（覚えておく）
   // 地区の時刻の傾向：全体で1回数え、抜いた日の乗車の分は、当てる時に引き算する

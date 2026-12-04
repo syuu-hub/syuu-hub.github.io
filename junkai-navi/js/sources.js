@@ -29,6 +29,7 @@ nwr["tourism"="hotel"]${a};
 nwr["amenity"="hospital"]${a};
 node["amenity"~"^(bar|pub|nightclub|karaoke_box)$"]${a};
 nwr["shop"~"^(mall|department_store)$"]${a};
+nwr["tourism"~"^(attraction|museum|viewpoint|zoo|aquarium|theme_park)$"]["name"]${a};
 );out center tags;`;
   // 公開サーバーが混雑・不通のときは別のサーバーを試す
   let json = null, lastErr = '';
@@ -57,6 +58,7 @@ nwr["shop"~"^(mall|department_store)$"]${a};
     else if (t.amenity === 'hospital') cat = 'hospital';
     else if (/^(bar|pub|nightclub|karaoke_box)$/.test(t.amenity || '')) cat = 'nightlife';
     else if (/^(mall|department_store)$/.test(t.shop || '')) cat = 'shopping';
+    else if (/^(attraction|museum|viewpoint|zoo|aquarium|theme_park)$/.test(t.tourism || '')) cat = 'sight';
     if (!cat) continue;
     const name = t['name:ja'] || t.name || null;
     spots.push({
