@@ -1,6 +1,7 @@
 // TZ=Asia/Tokyo node test/demand.test.mjs — 現在地の印をルートに合わせる・祝日・乗車実績の重み付け
 import { EndlessNavigator } from '../js/navcore.js';
 import { DemandEngine, expectedRevenueRate, tourRate, passProb, pickupWithin, routeHailSegments } from '../js/demand.js';
+import { dropCategory, returnWeight, simulateReturns } from '../js/life.js';
 import { venueKey, eventWindow, activeVenues, learnWindow, DEFAULT_WIN } from '../js/events.js';
 import { readFileSync, existsSync } from 'node:fs';
 import { importAnalyzerCsv, decodeCsv } from '../js/csv.js';
@@ -336,6 +337,39 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   ok(rush.st && rush.st.why.src.spot > 0 && rush.st.why.cats.station === 1, `乗車の無い駅も、朝のラッシュには候補に（${rush.st && rush.st.score.toFixed(2)}）`);
   ok(!none.st && !none.bar, '混ぜる割合が0なら、乗車の無い駅・繁華街は候補にしない');
   ok(rush.st.score > (rush.bar ? rush.bar.score : 0) && late.bar && late.bar.score > (late.st ? late.st.score : 0), `朝は駅、深夜は繁華街を高く（朝 駅${rush.st.score.toFixed(2)}・繁華街${rush.bar ? rush.bar.score.toFixed(2) : 0}／深夜 駅${late.st ? late.st.score.toFixed(2) : 0}・繁華街${late.bar.score.toFixed(2)}）`);
+}
+
+// ===== お客様の1日（降ろした場所の次の需要） =====
+{
+  ok(dropCategory('ホテルオークラ神戸') === 'hotel' && dropCategory('大丸神戸店') === 'shop' && dropCategory('GLION ARENA KOBE') === 'venue' && dropCategory('神戸赤十字病院') === 'hospital' && dropCategory('三ノ宮駅') === 'station' && dropCategory('生田神社') === 'sight', '降ろした施設の種類（ホテル・商業施設・会場・病院・駅・観光地）');
+  // 1日で合計1（1人のお客様が1回乗る）
+  for (const cat of ['hotel', 'shop', 'venue', 'hospital']) {
+    let sum = 0; for (let t = 0; t < 1440; t++) sum += returnWeight(15 * 60, cat, t) / 60;
+    ok(Math.abs(sum - 1) < 0.01, `${cat}：1日の合計 ${sum.toFixed(3)}（1人が1回乗る）`);
+  }
+  // 式と、くじで再現したお客様（モンテカルロ）が合う
+  let x = 3; const rnd = () => (x = (x * 48271) % 2147483647) / 2147483647;
+  const drops = [{ tod: 15 * 60, cat: 'hotel' }, { tod: 13 * 60, cat: 'shop' }, { tod: 12 * 60, cat: 'venue' }];
+  const sim = simulateReturns(drops, 4000, rnd);
+  let maxDiff = 0;
+  for (let b = 0; b < 48; b++) { let th = 0; for (const d of drops) for (let m = 0; m < 30; m++) th += returnWeight(d.tod, d.cat, b * 30 + m) / 60; maxDiff = Math.max(maxDiff, Math.abs(th - sim[b])); }
+  ok(maxDiff < 0.03, `式と、くじで再現したお客様の1日の分布が合う（30分ごとの差 最大 ${maxDiff.toFixed(3)}人）`);
+  // ホテル：15時に降ろしたお客様は、翌朝9〜10時に乗る見込みが高い（夜中は低い）
+  ok(returnWeight(15 * 60, 'hotel', 9 * 60 + 30) > 5 * returnWeight(15 * 60, 'hotel', 2 * 60), 'ホテルで15時に降ろしたお客様は、翌朝9〜10時に乗る見込みが高い');
+  ok(returnWeight(13 * 60, 'shop', 15 * 60) > 3 * returnWeight(13 * 60, 'shop', 19 * 60), '商業施設で13時に降ろしたお客様は、2時間後に乗る見込みが高い');
+
+  // 需要エンジン：乗車の無いホテルも、午後に何度も降ろしていれば、朝の候補に
+  const dm = new DemandEngine();
+  const o = [135.19, 34.69], hotel = destination(o, 0, 1200);
+  for (let k = 0; k < 10; k++) { const p = destination(o, k * 36, 100); dm.csvRides.push({ lng: p[0], lat: p[1], t: T('2026-11-10T13:00:00+09:00') + k * 864e5, name: '昼の街', kind: '流し' }); }
+  for (let k = 0; k < 8; k++) dm.dropRides.push({ lng: hotel[0], lat: hotel[1], t: T('2026-11-10T15:30:00+09:00') + k * 864e5, cat: 'hotel', name: 'ホテルA' });
+  const at = (when, mu, name = 'ホテルA') => { dm.model = { params: { hs: 200, st: 60, K: 8, dayPen: 0.5, K2: 0, lam: 0, mu } }; dm.areas = new Map(); dm.update(new Date(when), 1); return [...dm.areas.values()].find((a) => a.name === name); };
+  const morning = at('2026-11-25T09:30:00+09:00', 0.3), off = at('2026-11-25T09:30:00+09:00', 0);
+  ok(morning && morning.why.src.life > 0 && morning.why.life.cat === 'hotel', `乗車の無いホテルも、午後に何度も降ろしていれば朝の候補に（${morning && morning.score.toFixed(2)}）`);
+  ok(!off, '混ぜる割合が0なら候補にしない');
+  // 朝はホテルが昼の街より上、昼（昼の街で乗せた時刻）は昼の街が上
+  const r = (t) => at(t, 0.3).score / at(t, 0.3, '昼の街').score;
+  ok(r('2026-11-25T09:30:00+09:00') > 1 && r('2026-11-25T13:30:00+09:00') < r('2026-11-25T09:30:00+09:00'), `朝はホテル、昼は昼の街（ホテル÷昼の街：朝 ${r('2026-11-25T09:30:00+09:00').toFixed(2)}・昼 ${r('2026-11-25T13:30:00+09:00').toFixed(2)}）`);
 }
 
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS');
