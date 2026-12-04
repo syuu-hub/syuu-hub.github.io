@@ -1,6 +1,7 @@
 // node test/places.test.mjs — 登録地点：住所の検索・CSVの書き出しと読み込み
 import { geocode, geocodeAny, queryCandidates, placesToCsv, csvToPlaces, mergePlaces } from '../js/places.js';
 import { readFileSync } from 'node:fs';
+import { parseOverpass, fetchSpots } from '../js/sources.js';
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.error('NG:', m); } else console.log('OK:', m); };
@@ -102,6 +103,26 @@ ok(kl.analyzer.used === 2 && !kl.items.some((x) => x.name === '新神戸駅'), `
 const before = [{ id: 'm', name: '手で登録', addr: 'x', kind: 'custom', lat: 1, lng: 1 }, { id: 'l', name: '新神戸駅', addr: '兵庫県神戸市中央区加納町一丁目', kind: 'custom', rides: 3, lat: 1, lng: 1 }];
 const mr = mergePlaces(before, kl.items.map((x) => ({ ...x, lat: 1, lng: 1 })), () => 'n', { replaceLog: true });
 ok(mr.removed === 1 && mr.list.some((x) => x.id === 'm') && !mr.list.some((x) => x.name === '新神戸駅') && mr.added === 2, `対象外の地点を削除 ${mr.removed}件・手で登録した地点は残る`);
+
+// ===== 地図データ（Overpass）の応答：混雑・時間切れの XML・HTML のエラーページでも止まらない =====
+{
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<osm version="0.6"><remark> runtime error: Query timed out in "query" at line 3 after 41 seconds. </remark></osm>';
+  const html = '<!DOCTYPE html><html><body><p><strong style="color:#FF0000">Error</strong>: runtime error: open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::rate_limited. Please check /api/status for the quota of your IP address. </p></body></html>';
+  ok(parseOverpass(xml).err === '時間切れ', `XML のエラー（時間切れ）→ ${parseOverpass(xml).err}`);
+  ok(parseOverpass(html).err === '混雑', `HTML のエラー（回数の制限）→ ${parseOverpass(html).err}`);
+  ok(parseOverpass('{"elements":[{"type":"node","id":1,"lat":34.69,"lon":135.19,"tags":{"railway":"station","name":"三宮"}}]}').json, 'JSON は読む');
+  // 1回目（観光地を含む）は時間切れ、2回目（軽い問い合わせ）は取れる → 地点を返し、観光地はあとで
+  const orig = globalThis.fetch;
+  const bodies = [];
+  globalThis.fetch = async (url, opt) => { bodies.push(decodeURIComponent(opt.body)); const full = /tourism"~/.test(decodeURIComponent(opt.body)); return { ok: true, status: 200, text: async () => (full ? xml : '{"elements":[{"type":"node","id":1,"lat":34.69,"lon":135.19,"tags":{"railway":"station","name":"三宮"}}]}') }; };
+  const spots = await fetchSpots([135.19, 34.69], 3000);
+  ok(spots.length === 1 && spots[0].name === '三宮駅' && spots.full === false, `混雑でも軽い問い合わせで取れる（${bodies.length}回目で取得・観光地はあとで）`);
+  globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => xml });
+  let msg = '';
+  try { await fetchSpots([135.19, 34.69], 3000); } catch (e) { msg = e.message; }
+  ok(/時間切れ/.test(msg) && !/Unexpected token/.test(msg), `全部だめなら、わかる言葉で知らせる（${msg}）`);
+  globalThis.fetch = orig;
+}
 
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS');
 process.exit(fails ? 1 : 0);
