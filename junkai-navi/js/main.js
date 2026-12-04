@@ -1,17 +1,17 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=58';
-import { ValhallaClient } from './valhalla.js?v=58';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=58';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=58';
-import { streetsGeoJSON } from './streets.js?v=58';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=58';
-import { dropCategory, LIFE_JA } from './life.js?v=58';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=58';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=58';
-import { profText, manualProf } from './profile.js?v=58';
-import { fitModel, pickupRate } from './model.js?v=58';
-import { isDark, sunTimes, mapColors } from './theme.js?v=58';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=58';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=58';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=59';
+import { ValhallaClient } from './valhalla.js?v=59';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=59';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=59';
+import { streetsGeoJSON } from './streets.js?v=59';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=59';
+import { dropCategory, LIFE_JA } from './life.js?v=59';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=59';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=59';
+import { profText, manualProf } from './profile.js?v=59';
+import { fitModel, pickupRate } from './model.js?v=59';
+import { isDark, sunTimes, mapColors } from './theme.js?v=59';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=59';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=59';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -209,7 +209,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=58', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=59', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -568,17 +568,25 @@ document.addEventListener('visibilitychange', () => { if (running && document.vi
 
 const SPOTS_VER = 2;
 async function ensureSpots(center) {
-  // SPOTS_VER：取る地点の種類が増えた時（観光地を追加）は取り直す
-  if (cfg.spots.length && cfg.spotsCenter && cfg.spotsVer === SPOTS_VER && haversine(cfg.spotsCenter, center) < cfg.radiusKm * 500) return;
-  toast('周辺の需要スポットを取得しています…', 8000);
+  const near = cfg.spots.length && cfg.spotsCenter && haversine(cfg.spotsCenter, center) < cfg.radiusKm * 500;
+  if (near && cfg.spotsVer === SPOTS_VER) return;
+  // 取り直し（種類が増えた・観光地が取れなかった）は、前の地点があれば急がない：失敗したら30分は試さない
+  if (near && cfg.spotsTried && Date.now() - cfg.spotsTried < 30 * 60e3) return;
+  if (!near) toast('周辺の需要スポットを取得しています…', 8000);
   try {
-    cfg.spots = await fetchSpots(center, cfg.radiusKm * 1000 + 1500);
+    const spots = await fetchSpots(center, cfg.radiusKm * 1000 + 1500);
+    cfg.spots = spots.slice();
     cfg.spotsCenter = center;
-    cfg.spotsVer = SPOTS_VER;
+    // 混雑で観光地を外した軽い問い合わせになった時は、あとで（30分後）取り直す
+    cfg.spotsVer = spots.full ? SPOTS_VER : 1;
+    cfg.spotsTried = spots.full ? null : Date.now();
     save();
-    toast(`需要スポットを ${cfg.spots.length} 件取得しました`);
+    if (!near) toast(`需要スポットを ${cfg.spots.length} 件取得しました${spots.full ? '' : '（地図データのサーバーが混雑しているため、観光地はあとで取得します）'}`);
   } catch (e) {
-    toast(e.message + '。地図の長押しで地点を追加できます', 6000);
+    cfg.spotsTried = Date.now();
+    save();
+    // 前に取った地点があれば、それを使い続ける（取り直しの失敗は、運転のじゃまにならないよう知らせない）
+    if (!near) toast(e.message + (cfg.spots.length ? '。前に取得した地点を使います' : '。地図の長押しで地点を追加できます'), 6000);
   }
 }
 

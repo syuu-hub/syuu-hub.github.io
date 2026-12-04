@@ -1,5 +1,5 @@
 // 外部の無料データソース
-// ・Overpass API（OpenStreetMap）：駅・ホテル・病院・繁華街・商業施設
+// ・Overpass API（OpenStreetMap）：駅・ホテル・病院・繁華街・商業施設・観光地
 // ・Open-Meteo：現在の降水（※商用利用は有料プランが必要）
 // ・ODPT（公共交通オープンデータ）：運行情報（任意・要無料登録キー）
 
@@ -18,21 +18,36 @@ export const OVERPASS = [
   'https://overpass.private.coffee/api/interpreter',
 ];
 
-export async function fetchSpots(center, radiusM = 6000) {
-  const r = Math.min(10000, Math.round(radiusM));
-  const [lng, lat] = center;
-  const a = `(around:${r},${lat},${lng})`;
-  const q = `[out:json][timeout:40];(
-node["railway"="station"]${a};
-node["railway"="halt"]["name"]${a};
-nwr["tourism"="hotel"]${a};
-nwr["amenity"="hospital"]${a};
-node["amenity"~"^(bar|pub|nightclub|karaoke_box)$"]${a};
-nwr["shop"~"^(mall|department_store)$"]${a};
-nwr["tourism"~"^(attraction|museum|viewpoint|zoo|aquarium|theme_park)$"]["name"]${a};
-);out center tags;`;
-  // 公開サーバーが混雑・不通のときは別のサーバーを試す
-  let json = null, lastErr = '';
+// Overpass の応答を読む。混雑・時間切れの時は JSON ではなく XML・HTML のエラーページ（200 のことも）が返るので、
+// JSON として読めなければ失敗として扱い、エラーページの中の説明（remark）を短く拾う
+export function parseOverpass(text) {
+  const t = String(text || '').trim();
+  if (t.startsWith('{')) {
+    try {
+      const j = JSON.parse(t);
+      if (!j.elements) return { err: 'データがありません' };
+      if (!j.elements.length && j.remark) return { err: String(j.remark).slice(0, 80) };
+      return { json: j };
+    } catch { /* 下へ */ }
+  }
+  const m = /<remark>([\s\S]*?)<\/remark>|<p><strong[^>]*>Error<\/strong>:([\s\S]*?)<\/p>/i.exec(t);
+  const why = m ? (m[1] || m[2]).replace(/<[^>]+>/g, '').trim() : '';
+  return { err: /timed? ?out|timeout/i.test(why) ? '時間切れ' : /too many|rate|load|busy/i.test(why) ? '混雑' : why ? why.slice(0, 60) : 'サーバーが混雑しています' };
+}
+
+// 取る地点の種類。full が取れない時（混雑・時間切れ）は、件数の多い観光地を外した軽い問い合わせで取り直す
+const SPOT_LINES = (a, full) => [
+  `node["railway"="station"]${a};`,
+  `node["railway"="halt"]["name"]${a};`,
+  `nwr["tourism"="hotel"]${a};`,
+  `nwr["amenity"="hospital"]${a};`,
+  `node["amenity"~"^(bar|pub|nightclub|karaoke_box)$"]${a};`,
+  `nwr["shop"~"^(mall|department_store)$"]${a};`,
+  ...(full ? [`nwr["tourism"~"^(attraction|museum|zoo|aquarium|theme_park)$"]["name"]${a};`] : []),
+].join('\n');
+
+async function overpass(q) {
+  let lastErr = '';
   for (const ep of OVERPASS) {
     try {
       const res = await fetchT(ep, {
@@ -40,12 +55,25 @@ nwr["tourism"~"^(attraction|museum|viewpoint|zoo|aquarium|theme_park)$"]["name"]
         body: 'data=' + encodeURIComponent(q),
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       }, 25000);
-      if (!res.ok) { lastErr = String(res.status); continue; }
-      json = await res.json();
-      break;
+      if (!res.ok) { lastErr = res.status === 429 ? '混雑' : res.status === 504 ? '時間切れ' : String(res.status); continue; }
+      const r = parseOverpass(await res.text());
+      if (r.json) return { json: r.json };
+      lastErr = r.err;
     } catch (e) { lastErr = e.message; }
   }
-  if (!json) throw new Error(`需要スポットの取得に失敗しました (${lastErr})`);
+  return { err: lastErr };
+}
+
+export async function fetchSpots(center, radiusM = 6000) {
+  const r = Math.min(10000, Math.round(radiusM));
+  const [lng, lat] = center;
+  const a = `(around:${r},${lat},${lng})`;
+  // 公開サーバーが混雑・不通のときは別のサーバーを試し、それでもだめなら軽い問い合わせで
+  let got = await overpass(`[out:json][timeout:40];(\n${SPOT_LINES(a, true)}\n);out center tags;`);
+  let full = true;
+  if (!got.json) { full = false; got = await overpass(`[out:json][timeout:30];(\n${SPOT_LINES(a, false)}\n);out center tags;`); }
+  if (!got.json) throw new Error(`需要スポットの取得に失敗しました（地図データのサーバーが${got.err || '応答しません'}）`);
+  const json = got.json;
   const spots = [];
   for (const el of json.elements || []) {
     const t = el.tags || {};
@@ -69,6 +97,7 @@ nwr["tourism"~"^(attraction|museum|viewpoint|zoo|aquarium|theme_park)$"]["name"]
       cat,
     });
   }
+  spots.full = full;
   return spots;
 }
 
