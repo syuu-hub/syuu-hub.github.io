@@ -392,7 +392,8 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   ok(distToPath([135.1961, 34.6910], fl.path) < 20 && distToPath([135.2000, 34.6910], fl.path) > 300, 'フラワーロードまでの距離（通りの上は近く、東へ400m先は遠い）');
   const night = new Date('2026-12-04T23:00:00+09:00'), noon = new Date('2026-12-02T13:00:00+09:00');
   const onIk = [135.1925, 34.6954];
-  ok(streetAt(onIk, night).f > streetAt(onIk, noon).f, '生田新道：夜（繁華街の帰り）が昼より強い');
+  const rel = (d) => (d.getHours() === 13 ? 0 : 1); // 営業ログの手上げの時間の傾向（13時は手上げが無い）
+  ok(streetAt(onIk, noon, false, rel).f < 0.5 * streetAt(onIk, night, false, rel).f && streetAt(onIk, noon, false, rel).f > 0, '通りの時間の傾向は、営業ログの手上げの時間の傾向に合わせる（無い時間も0にはしない）');
   ok(streetAt([135.2100, 34.6800], noon) === null, '通りから離れた所は対象外');
   DemandEngine.useStreets = true;
   const dm = new DemandEngine();
@@ -406,6 +407,30 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   DemandEngine.useStreets = false;
   const d0 = new DemandEngine(); d0.spots.push({ id: 's', name: '遠くの駅', lng: 135.2100, lat: 34.6800, cat: 'station' }); d0.update(noon, 1);
   ok(d0.hotRatioAt(onFl) < 1, '切れば通りの見込みは入らない');
+}
+
+// ===== 時間帯ごとの乗車の起きやすさ（空車で走った時間あたり。ガンマ・ポアソンの経験ベイズ） =====
+{
+  const { emptyHours } = await import('../js/csv.js');
+  const { pickupRateByTime } = await import('../js/model.js');
+  const T = (s) => new Date(`2026-12-02T${s}:00+09:00`).getTime(); // 水曜
+  const eh = emptyHours([{ t: T('10:30'), status: '空車' }, { t: T('12:30'), status: '実車' }, { t: T('17:00'), status: '空車' }, { t: T('17:30'), status: '待機' }]);
+  ok(eh.on[10] === 30 && eh.on[11] === 60 && eh.on[12] === 30 && eh.on[17] === 30 && eh.off.every((v) => !v), `空車の時間を時間帯ごとに分ける（10時 ${eh.on[10]}分・11時 ${eh.on[11]}分・12時 ${eh.on[12]}分・17時 ${eh.on[17]}分。待機は入れない）`);
+  // 昼：4時間走って1件、夕方：2時間走って9件
+  const hours = { on: new Array(24).fill(0), off: new Array(24).fill(0) };
+  for (const h of [11, 12, 13]) hours.on[h] = 80;
+  for (const h of [17, 18, 19]) hours.on[h] = 40;
+  const rides = [{ t: T('12:10'), kind: '流し' }, ...Array.from({ length: 9 }, (_, i) => ({ t: T(`18:0${i}`), kind: '流し' })), ...Array.from({ length: 5 }, () => ({ t: T('12:20'), kind: '乗り場' }))];
+  const f = pickupRateByTime(rides, hours);
+  const noon = f(new Date(T('12:30'))), eve = f(new Date(T('18:30')));
+  ok(eve > 3 * noon, `夕方（1時間に${eve.toFixed(1)}件）は昼（${noon.toFixed(1)}件）より乗せやすい（乗り場の乗車は数えない）`);
+  ok(noon > 1 / 4 && eve < 4.5, '件数が少ない時間帯は、全体の平均に寄せる（決めつけない）');
+  const dm = new DemandEngine();
+  dm.searchByTime = f;
+  dm.spots.push({ id: 's', name: '駅', lng: 135.19, lat: 34.69, cat: 'station' });
+  dm.update(new Date(T('12:30')), 1); const sNoon = dm.searchMin;
+  dm.update(new Date(T('18:30')), 1);
+  ok(sNoon > 2 * dm.searchMin, `乗車までの時間は時間帯で変わる（昼 ${sNoon.toFixed(0)}分・夕方 ${dm.searchMin.toFixed(0)}分）`);
 }
 
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS');

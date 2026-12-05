@@ -1,7 +1,7 @@
 // 街の成り立ち（駅・ホテル・病院・繁華街・商業施設・登録地点）からの需要の見込み
 // 人の行動の決まった流れ（通勤・宿泊・通院・飲食・買い物）ごとの、時間帯の傾向・曜日・天気・鉄道の乱れ
-import { profFactor } from './profile.js?v=59';
-import { isOffDay, isNight, serviceDay, socialCalendar } from './calendar.js?v=59';
+import { profFactor } from './profile.js?v=60';
+import { isOffDay, isNight, serviceDay, socialCalendar } from './calendar.js?v=60';
 
 // 時間帯プロファイル（0〜23時、0〜1）
 export const P = {

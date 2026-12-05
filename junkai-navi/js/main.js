@@ -1,17 +1,18 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=59';
-import { ValhallaClient } from './valhalla.js?v=59';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=59';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=59';
-import { streetsGeoJSON } from './streets.js?v=59';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=59';
-import { dropCategory, LIFE_JA } from './life.js?v=59';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=59';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=59';
-import { profText, manualProf } from './profile.js?v=59';
-import { fitModel, pickupRate } from './model.js?v=59';
-import { isDark, sunTimes, mapColors } from './theme.js?v=59';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=59';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=59';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=60';
+import { ValhallaClient } from './valhalla.js?v=60';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=60';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=60';
+import { streetsGeoJSON } from './streets.js?v=60';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=60';
+import { dropCategory, LIFE_JA } from './life.js?v=60';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=60';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=60';
+import { profText, manualProf } from './profile.js?v=60';
+import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=60';
+import { isOffDay } from './calendar.js?v=60';
+import { isDark, sunTimes, mapColors } from './theme.js?v=60';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=60';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=60';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -46,6 +47,7 @@ const cfg = Object.assign(
     csvKinds: { ...DEFAULT_KINDS }, // 使う乗車の種類（初期は流しとアプリ配車・無線・予約。乗り場は除く）
     csvInfo: null,
     csvEmptyMin: 0, // 営業ログの、空車で走っていた時間の合計（分）
+    csvEmptyHours: null, // 時間帯ごと（平日・休日の0〜23時）の、空車で走っていた時間（分）
     csvModel: null,
     eventsOn: true, // イベントの前の需要を使うか（設定でオン・オフ）
     eventFeed: null, // イベント情報（taxi-analyzer/events.json。今日から3日分だけ保存）
@@ -91,6 +93,8 @@ function syncDemand() {
   // 需要が中くらいのエリアで乗車が見つかるまでの時間：空車の時間 ÷ 乗車数（営業ログから。無ければ30分）
   const rate = manual ? null : pickupRate(demand.csvRides, cfg.csvEmptyMin);
   demand.searchMin = rate ? Math.min(300, Math.max(3, 60 / rate)) : 30;
+  // 時間帯ごと（空車で走った時間あたりの乗車。平日の昼は夕方の4分の1ほど）。取り込み直す前のデータ（時間帯の記録なし）は全体の平均のまま
+  demand.searchByTime = manual ? null : pickupRateByTime(demand.csvRides, cfg.csvEmptyHours);
   // イベントの前の需要：営業ログで降車地がイベント会場だった乗車（乗り場からの乗車は除く。使う乗車の種類の設定とは別）
   demand.eventRides = cfg.eventsOn ? venueRides() : [];
   demand.eventFeed = cfg.eventsOn ? (cfg.eventFeed && cfg.eventFeed.events) || [] : [];
@@ -116,6 +120,11 @@ function syncHail() {
   hailDemand.weather = demand.weather; hailDemand.railDisruption = demand.railDisruption;
   const rate = manual ? null : pickupRate(hailDemand.csvRides, cfg.csvEmptyMin);
   hailDemand.searchMin = rate ? Math.min(300, Math.max(3, 60 / rate)) : demand.searchMin;
+  hailDemand.searchByTime = manual ? null : pickupRateByTime(hailDemand.csvRides, cfg.csvEmptyHours);
+  // よく手上げがある通りの時間の傾向：流しの乗車 ÷ 空車で走った時間（平日・休日それぞれ、一番高い時を1）
+  const hr = hailDemand.searchByTime;
+  const rel = hr ? (d) => { const t = hr.tab[isOffDay(d) ? 'off' : 'on']; return hr(d) / Math.max(...t); } : null;
+  demand.hailRel = hailDemand.hailRel = rel;
 }
 // 営業ログで降車地がイベント会場だった乗車（乗り場からの乗車は除く）
 const venueRides = () => cfg.csvRides.filter((r) => r.venue && r.lat != null && rideType(r) !== 'stand');
@@ -209,7 +218,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=59', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=60', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -1181,13 +1190,13 @@ function candItem(e, i, best, maxScore, ctx) {
 const PLAN_BANDS = [[7, 9], [9, 11], [11, 13], [13, 15], [15, 17], [17, 19], [19, 21], [21, 23], [23, 25]];
 function renderPlan() {
   const e = new DemandEngine();
-  for (const k of ['spots', 'csvRides', 'model', 'poiSpots', 'dropRides', 'eventRides', 'eventFeed', 'eventWin', 'weather', 'railDisruption', 'searchMin']) e[k] = demand[k];
+  for (const k of ['spots', 'csvRides', 'model', 'poiSpots', 'dropRides', 'eventRides', 'eventFeed', 'eventWin', 'weather', 'railDisruption', 'searchMin', 'searchByTime', 'hailRel']) e[k] = demand[k];
   const now = new Date(), hNow = now.getHours();
   const rows = PLAN_BANDS.map(([a, b]) => {
     const t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), a, 60 * (b - a) / 2);
     e.areas = new Map(); e.update(t, 1);
     const top = [...e.areas.values()].sort((x, y) => y.score - x.score).slice(0, 3);
-    const mark = (x) => { const s = (x.why && x.why.src) || {}; const k = Object.entries(s).sort((p, q) => q[1] - p[1])[0]; return k ? { ride: '乗', life: '1日', spot: '街', event: '催' }[k[0]] || '' : ''; };
+    const mark = (x) => { const s = (x.why && x.why.src) || {}; const k = Object.entries(s).sort((p, q) => q[1] - p[1])[0]; return k ? { ride: '乗', street: '通', life: '1日', spot: '街', event: '催' }[k[0]] || '' : ''; };
     const cur = hNow >= a && hNow < b;
     return `<span class="t${cur ? ' now' : ''}">${a}〜${b % 24}時${cur ? '（今）' : ''}</span><span class="a">${top.length ? top.map((x) => `${escH((x.name || '需要エリア').slice(0, 14))}<small>（${mark(x)}）</small>`).join('・') : '—'}</span>`;
   });
@@ -1453,6 +1462,7 @@ $('csv-file').addEventListener('change', async () => {
     });
     cfg.csvInfo = { file: f.name, from: d(rides[0].t), to: d(rides[rides.length - 1].t), skipped };
     cfg.csvEmptyMin = parsed.emptyMin || 0;
+    cfg.csvEmptyHours = parsed.emptyHours || null; // 時間帯ごとの空車で走った時間（乗車の起きやすさを時間帯ごとに）
     cfg.csvModel = null; // 読み込み直したら設定を選び直す
     cfg.eventLearn = null; // 会場まで乗せた乗車の時間帯も求め直す
     cfg.demandSource = 'csv';
@@ -1467,7 +1477,7 @@ $('csv-file').addEventListener('change', async () => {
 let clearCsvArmed = 0;
 $('btn-clear-csv').onclick = () => {
   if (Date.now() - clearCsvArmed > 4000) { clearCsvArmed = Date.now(); toast('もう一度押すと読み込んだCSVを消去します'); return; }
-  cfg.csvRides = []; cfg.csvInfo = null; cfg.csvModel = null; cfg.csvEmptyMin = 0; applyDemandChange(); showSourcePanels(); toast('CSVのデータを消去しました');
+  cfg.csvRides = []; cfg.csvInfo = null; cfg.csvModel = null; cfg.csvEmptyMin = 0; cfg.csvEmptyHours = null; applyDemandChange(); showSourcePanels(); toast('CSVのデータを消去しました');
 };
 
 $('btn-fetch').onclick = async () => {
@@ -1492,7 +1502,7 @@ function resetInfo() {
 }
 $('btn-reset-demand').onclick = () => {
   if (!confirmTwice('demand', 'もう一度押すと、需要データ（営業ログ・需要スポット・イベント情報など）を消します')) return;
-  Object.assign(cfg, { csvRides: [], csvInfo: null, csvEmptyMin: 0, csvModel: null, spots: [], spotsCenter: null, eventFeed: null, eventLearn: null });
+  Object.assign(cfg, { csvRides: [], csvInfo: null, csvEmptyMin: 0, csvEmptyHours: null, csvModel: null, spots: [], spotsCenter: null, eventFeed: null, eventLearn: null });
   fitState.key = null; fitState.id++; // 計算中の需要の見方は使わない
   demand.visited = new Map(); demand.areas = new Map(); hailDemand.areas = new Map();
   applyDemandChange(); showSourcePanels(); resetInfo(); drawHail.key = null; drawHail();

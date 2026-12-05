@@ -1,13 +1,13 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=59';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=59';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=60';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=60';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=59';
-import { activeVenues, VENUES } from './events.js?v=59';
-import { returnWeight, LIFE_JA } from './life.js?v=59';
-import { HAIL_STREETS, streetAt, streetTime, streetPoints } from './streets.js?v=59';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=59';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=60';
+import { activeVenues, VENUES } from './events.js?v=60';
+import { returnWeight, LIFE_JA } from './life.js?v=60';
+import { HAIL_STREETS, streetAt, streetTime, streetPoints } from './streets.js?v=60';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=60';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -115,6 +115,8 @@ export class DemandEngine {
     this.social = null; // 今の暮らしのリズム（休みの前の夜・社会の暦） // 需要が中くらいのエリアで、乗車が見つかるまでの平均の時間（分）。営業ログの空車の時間から
     this.weather = 'clear'; // clear | rain | heavy
     this.railDisruption = false;
+    this.searchByTime = null; // 時間帯ごとの乗車の起きやすさ（1時間あたり。model.js の pickupRateByTime）。あれば searchMin を時刻で変える
+    this.hailRel = null; // 時間帯ごとの手上げの起きやすさ（1日の一番高い時を1）。よく手上げがある通りの時間の傾向に使う
     this.hailStreets = DemandEngine.useStreets; // よく手上げがある通り（乗務員の経験。js/streets.js）を需要に入れる
     this.areas = new Map(); // key -> {key, center, name, score, raw}
     this.visited = new Map(); // key -> { t: 回った時刻, c: 中心 }
@@ -124,6 +126,8 @@ export class DemandEngine {
   update(now = new Date(), alpha = 0.35) {
     const raw = new Map();
     this._now = now; this._off = isOffDay(now);
+    // 乗車まで（需要が中くらいのエリア）の時間：その時間帯の、空車で走った時間あたりの乗車から
+    if (this.searchByTime) { const r = this.searchByTime(now); if (r > 0) this.searchMin = Math.min(300, Math.max(3, 60 / r)); }
     // 今の暮らしのリズム（候補のエリアの画面で見せる。乗車実績がある時は下で、営業ログで確かめた設定に合わせて上書き）
     const sc = socialCalendar(now);
     this.social = { pre: isPreOffNight(now), cal: sc ? sc.label : null, dow: false };
@@ -283,10 +287,10 @@ export class DemandEngine {
       const vals = [...raw.values()].map((a) => a.score).sort((x, y) => x - y);
       const med = vals.length ? vals[vals.length >> 1] : 1;
       for (const st of HAIL_STREETS) {
-        const f = streetTime(st, now, this._off);
+        const f = streetTime(st, now, this._off, this.hailRel);
         if (f < 0.15) continue;
         for (const p of streetPoints(st)) {
-          const a = add(p, STREET_W * f * med, st.name.replace(/（.*$/, ''), 0.3, 'street');
+          const a = add(p, STREET_W * f * (st.w || 1) * med, st.name.replace(/（.*$/, ''), 0.3, 'street');
           (a.why.streets || (a.why.streets = new Set())).add(st.name);
         }
       }
@@ -349,7 +353,7 @@ export class DemandEngine {
   rateAt(p, refDens = this.refDens()) {
     const a = this.areas.get(cellKey(p));
     const dens = a ? a.dens || a.score * a.score : 0;
-    const st = this.hailStreets && this._now ? streetAt(p, this._now, this._off) : null;
+    const st = this.hailStreets && this._now ? streetAt(p, this._now, this._off, this.hailRel) : null;
     return (Math.max(dens, BG_SHARE * refDens) / Math.max(1e-9, refDens) / Math.max(0.1, this.searchMin)) * (1 + STREET_GAIN * (st ? st.f : 0));
   }
   fareAt(p) { const a = this.areas.get(cellKey(p)); return (a && a.fare) || 1; }
@@ -376,7 +380,7 @@ export class DemandEngine {
     // 乗車実績が無い時（任意で設定）は、エリアごとの需要で：中くらいのエリアの2倍以上
     let r = k ? this.kdeAt(p, null, null, Math.min(k.hs, HOT_HS), k.g) / HOT_RIDES : (this.rateAt(p) * this.searchMin) / 2;
     // よく手上げがある通り：その時間帯に強ければ「とても多い」、ふつうなら「多め」
-    const st = this.hailStreets && this._now ? streetAt(p, this._now, this._off) : null;
+    const st = this.hailStreets && this._now ? streetAt(p, this._now, this._off, this.hailRel) : null;
     if (st && st.f >= 0.25) r = Math.max(r, st.f >= 0.6 ? this.hotLevel2() : 1);
     return r;
   }
