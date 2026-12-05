@@ -415,7 +415,7 @@ svg{display:block}
 .inf-list li + li{border-top:1px solid var(--line)}
 .inf-t{display:flex;flex-direction:column;align-items:center;width:max-content;line-height:1.2}
 .inf-t i{font-style:normal;font-size:11px;font-weight:700;color:var(--muted)}
-.inf-t .wv{width:8px;height:14px;margin:2px 0;fill:none;stroke:var(--muted);stroke-width:1.4;stroke-linecap:round}
+.inf-t .wv{display:block;font-size:14px;line-height:1;font-weight:700;color:var(--muted);transform:rotate(90deg);margin:1px 0}   /* 縦書きの〜 */
 .inf-t b{font-size:15px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
 .inf-t b.end{font-weight:800}
 .inf-t b.na{font-size:12px;color:var(--faint)}
@@ -3916,8 +3916,8 @@ function renderInfo() {
   const dayLbl = k => { const d = new Date(k + 'T00:00:00'), diff = Math.round((d - d0) / 86400e3);
     return `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）${diff === 0 ? '<em>今日</em>' : diff === 1 ? '<em>明日</em>' : ''}`; };
   const md = k => { const d = new Date(k + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}`; };
-  // 時刻：開始・縦の波線・終了を縦に並べる（終わる時刻は迎えの目安なので太く）。終日は波線と終了だけ
-  const wv = '<svg class="wv" viewBox="0 0 8 16" aria-hidden="true"><path d="M4 0q4 2 0 4t0 4t0 4t0 4"/></svg>';
+  // 時刻：開始・縦の「〜」・終了を縦に並べる（終わる時刻は迎えの目安なので太く）。終日は「〜」と終了だけ
+  const wv = '<span class="wv">〜</span>';
   const tm = e => e.ship ? `<i>入港</i><b class="end">${e.start || '—'}</b>`
     : e.start || e.end ? (e.start ? `<b>${e.start}</b>` : '') + wv + (e.end ? `<b class="end">${e.end}</b>` : '') : '<b class="na">時刻未定</b>';
   const sub = e => e.ship && e.depart ? `<span class="inf-s">出港 ${e.departDate ? md(e.departDate) + ' ' : ''}${e.depart}</span>` : '';
