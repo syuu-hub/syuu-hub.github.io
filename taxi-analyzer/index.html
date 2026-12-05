@@ -1028,6 +1028,13 @@ svg{display:block}
 .cal-cell .v.off.ake{font-size:11px}
 /* 歩合の段階 */
 .com-body{overflow-y:auto;min-height:0}
+/* はじめての設定 */
+#setupSheet .sheet-head .sub{font-size:12px;color:var(--faint)}
+.su-sec{margin-top:18px}
+.su-sec:first-child{margin-top:6px}
+.su-sec h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.04em;margin:0 0 8px}
+.su-sec .kaku-row{margin-top:12px}
+.su-sec .setting:last-child{border-bottom:0}
 .com-h{display:grid;grid-template-columns:minmax(0,1fr) 7.6em;gap:6px;font-size:12px;color:var(--faint);font-weight:700;padding-right:46px}
 .com-row{display:grid;grid-template-columns:minmax(0,1fr) auto 4.4em auto 40px;align-items:center;gap:6px;margin-top:8px}
 .com-row .text-in{height:46px;font-size:16px;padding:0 10px;text-align:right;min-width:0}
@@ -1363,6 +1370,10 @@ svg{display:block}
           <div class="setting hol-setting">
           <div class="k">曜日別の予定労働時間<small class="k-sub">押して曜日ごとに設定（0で一括の時間に戻す）</small></div>
           <div class="seg hol dow-h" id="dowHoursSeg"></div>
+        </div>
+          <div class="setting">
+          <div class="k">はじめの設定<small class="k-sub">働き方・勤務形態などをまとめて見直す</small></div>
+          <button class="btn sm" id="setupAgain">開く</button>
         </div>
           <div class="setting hol-setting">
           <div class="k">勤務形態</div>
@@ -1863,6 +1874,49 @@ svg{display:block}
       </button>
     </header>
     <div class="rp-body" id="evBody"></div>
+  </div>
+</div>
+
+<!-- ===== はじめての設定（初回起動時） ===== -->
+<div class="sheet" id="setupSheet" hidden role="dialog" aria-modal="true" aria-labelledby="suTitle">
+  <div class="sheet-inner rp-inner">
+    <header class="sheet-head">
+      <h2 id="suTitle">はじめに設定</h2>
+      <span class="spacer"></span>
+      <span class="sub">あとで「出力・設定」で変えられます</span>
+    </header>
+    <div class="rp-body su-body">
+      <section class="su-sec">
+        <h3>働き方</h3>
+        <div class="seg hol" id="suWorkType"><button data-wt="company">会社（歩合給）</button><button data-wt="kojin">個人タクシー</button></div>
+      </section>
+      <section class="su-sec">
+        <h3>勤務形態</h3>
+        <div class="seg hol" id="suWorkStyle"><button data-ws="day">日勤・夜勤</button><button data-ws="kaku">隔日勤務</button></div>
+        <label class="kaku-row" id="suKakuRow" hidden><span>次の出番の日<small>この日から1日おきに出番・明け</small></span><input class="text-in num" type="date" id="suKakuBase"></label>
+      </section>
+      <section class="su-sec">
+        <h3>勤務の時間・休み</h3>
+        <div class="setting"><div class="k">締め日<small class="k-sub">売上を締める日</small></div><button class="btn sm num" id="suClosing"></button></div>
+        <div class="setting"><div class="k">1回の予定労働時間<small class="k-sub">出庫〜入庫。未設定なら記録から推定</small></div><button class="btn sm num" id="suHours"></button></div>
+        <div class="setting"><div class="k">月の労働時間の上限</div><button class="btn sm num" id="suCap"></button></div>
+        <div class="setting hol-setting"><div class="k" id="suHolK">固定休日</div><div class="seg hol" id="suHol"></div></div>
+      </section>
+      <section class="su-sec" id="suComSec">
+        <h3>給与</h3>
+        <div class="setting"><div class="k">歩合の段階<small class="k-sub" id="suComInfo"></small></div><button class="btn sm" id="suCom">確認・編集</button></div>
+        <div class="setting"><div class="k">迎車料金<small class="k-sub">配車アプリ・無線</small></div><button class="btn sm num" id="suPickup"></button></div>
+      </section>
+      <section class="su-sec">
+        <h3>目標</h3>
+        <div class="setting"><div class="k">売上の目標<small class="k-sub" id="suGoalSub"></small></div><button class="btn sm num" id="suGoal"></button></div>
+        <div class="setting"><div class="k" id="suIncK">手取りの目標（締め期間）</div><button class="btn sm num" id="suInc"></button></div>
+      </section>
+    </div>
+    <footer class="e-foot">
+      <button class="btn" id="suLater" data-close>あとで</button>
+      <button class="btn primary" id="suDone">はじめる</button>
+    </footer>
   </div>
 </div>
 
@@ -5367,6 +5421,59 @@ function editGoal() {
 }
 
 /* ============================================================
+   はじめての設定（初回起動時）：働き方・勤務形態・締め日・休み・給与・目標
+   ============================================================ */
+function renderSetup() {
+  const st = S.settings, hl = holidayList(), est = estWork();
+  $$('#suWorkType [data-wt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.wt === (kojin() ? 'kojin' : 'company')));
+  $$('#suWorkStyle [data-ws]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ws === (st.workStyle === 'kaku' ? 'kaku' : 'day')));
+  $('#suKakuRow').hidden = st.workStyle !== 'kaku';
+  $('#suKakuBase').value = st.kakuBase || '';
+  $('#suClosing').textContent = closingLabel();
+  $('#suHours').textContent = st.dayHours ? st.dayHours + '時間' : est.hours ? `自動 ${est.hours}時間` : '自動';
+  $('#suCap').textContent = st.hoursCap ? st.hoursCap + '時間' : '上限なし';
+  $('#suHolK').textContent = st.workStyle === 'kaku' ? '固定休日（明けのほかに休む曜日）' : '固定休日';
+  $('#suHol').innerHTML = WEEKDAYS.split('').map((w, i) => `<button data-hol="${i}" aria-pressed="${hl.includes(i)}">${w}</button>`).join('');
+  $('#suComSec').hidden = kojin();
+  { const T = comTiers(), cut = cutoffLine(); $('#suComInfo').textContent = `${T.length}段階 ${Math.min(...T.map(t => t[1]))}〜${Math.max(...T.map(t => t[1]))}%` + (cut ? ` ・ 足切り ${yen(cut)}` : ''); }
+  $('#suPickup').textContent = yen(st.pickupFee);
+  $('#suGoal').textContent = goalAuto() ? '自動' : st.monthGoal ? yen(st.monthGoal) : '未設定';
+  $('#suGoalSub').textContent = goalAuto() ? '記録から毎週決め直す（金額を入れると固定）' : '月の売上の目標（0で自動に戻す）';
+  $('#suIncK').textContent = kojin() ? '所得の目標（締め期間）' : '手取りの目標（締め期間）';
+  $('#suInc').textContent = st.incomeGoal ? yen(st.incomeGoal) : '未設定';
+}
+function openSetup() { renderSetup(); $('#setupSheet .su-body').scrollTop = 0; openSheet($('#setupSheet')); }
+function closeSetup(msg) { S.settings.setupDone = true; save(); closeSheet($('#setupSheet')); renderAll(); renderData(); if (msg) toast(msg); }
+const suChanged = () => { save(); renderSetup(); };
+$('#suWorkType').addEventListener('click', e => { const b = e.target.closest('[data-wt]'); if (!b) return; haptic(); S.settings.workType = b.dataset.wt; suChanged(); });
+$('#suWorkStyle').addEventListener('click', e => {
+  const b = e.target.closest('[data-ws]'); if (!b) return;
+  haptic(); S.settings.workStyle = b.dataset.ws;
+  if (b.dataset.ws === 'kaku' && !S.settings.kakuBase) S.settings.kakuBase = isoDay(new Date());
+  suChanged();
+});
+$('#suKakuBase').addEventListener('change', e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) { S.settings.kakuBase = e.target.value; suChanged(); } });
+$('#suHol').addEventListener('click', e => {
+  const b = e.target.closest('[data-hol]'); if (!b) return;
+  haptic(); const i = +b.dataset.hol, h = holidayList();
+  S.settings.holidays = h.includes(i) ? h.filter(x => x !== i) : [...h, i].sort(); suChanged();
+});
+$('#suClosing').addEventListener('click', () => openNumpad('締め日', S.settings.closingDay, v => { S.settings.closingDay = v >= 1 && v <= 28 ? v : 0; suChanged(); }, { unit: '日', label: '末日締めは0', digits: 2 }));
+$('#suHours').addEventListener('click', () => openNumpad('1回の予定労働時間', S.settings.dayHours, v => { S.settings.dayHours = Math.min(24, v); suChanged(); }, { unit: '時間', label: '0で自動', digits: 2 }));
+$('#suCap').addEventListener('click', () => openNumpad('月の労働時間の上限', S.settings.hoursCap, v => { S.settings.hoursCap = v; suChanged(); }, { unit: '時間', label: '0で上限なし', digits: 3 }));
+$('#suCom').addEventListener('click', () => { haptic(); openComSheet(); });
+$('#suPickup').addEventListener('click', () => openNumpad('迎車料金', S.settings.pickupFee, v => { S.settings.pickupFee = v; suChanged(); }, { label: '会社共通・配車アプリと無線' }));
+$('#suGoal').addEventListener('click', () => openNumpad('月の売上の目標', goalAuto() ? 0 : S.settings.monthGoal, v => {
+  if (v > 0) Object.assign(S.settings, { goalMode: 'manual', goalUnit: 'month', monthGoal: v }); else S.settings.goalMode = 'auto';
+  suChanged();
+}, { label: '0で自動（記録から決める）' }));
+$('#suInc').addEventListener('click', () => openNumpad(kojin() ? '所得の目標' : '手取りの目標', S.settings.incomeGoal, v => { S.settings.incomeGoal = v; suChanged(); },
+  { label: kojin() ? '締め期間の売上 − 経費（0で未設定）' : '締め期間の手取り（0で未設定）' }));
+$('#suDone').addEventListener('click', () => { haptic(25); closeSetup('設定しました。出庫して営業を始めましょう'); });
+$('#suLater').addEventListener('click', () => { haptic(); closeSetup('設定は「出力・設定」でいつでも変えられます'); });
+$('#setupAgain').addEventListener('click', () => { haptic(); openSetup(); });
+
+/* ============================================================
    月報・年報（締め月ごと）
    ============================================================ */
 // 締め月 (y, m) の集計
@@ -5951,7 +6058,7 @@ $('#comSave').addEventListener('click', () => {
   if (T.some(t => !(t[1] >= 0 && t[1] <= 100))) return toast('歩合は0〜100%で入れてください');
   if (T.some((t, i) => i && t[0] === T[i - 1][0])) return toast('同じ売上の段階が2つあります');
   if (T.some((t, i) => i && t[1] > T[i - 1][1])) return toast('売上が多い段階ほど歩合を高くしてください');
-  S.settings.comTiers = T; save(); haptic(25); closeSheet($('#comSheet')); renderData(); renderAll();
+  S.settings.comTiers = T; save(); haptic(25); closeSheet($('#comSheet')); renderData(); renderAll(); if (!$('#setupSheet').hidden) renderSetup();
   toast('歩合の段階を保存しました');
 });
 $('#closingBtn').addEventListener('click', () => openNumpad('締め日', S.settings.closingDay, v => {
@@ -6461,6 +6568,10 @@ loadEvents();   // 神戸の主要会場のイベント（次の営業に出す�
 setView(S.settings.tab);
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}   // 端末の空き容量が減っても消されにくくする
 if (LOAD_ERR) toast('データを読み込めませんでした。設定の「前の状態に戻す」で戻せます');
+if (!S.settings.setupDone && !LOAD_ERR) {
+  if (S.shifts.length) { S.settings.setupDone = true; save(); }   // もう使っている人には出さない
+  else openSetup();
+}
 loadPlaces();
 setTimeout(processPlaceQueue, 3000);   // 圏外で記録した施設名の登録待ちがあれば
 startGeo();
