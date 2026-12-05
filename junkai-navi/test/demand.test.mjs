@@ -407,6 +407,15 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   DemandEngine.useStreets = false;
   const d0 = new DemandEngine(); d0.spots.push({ id: 's', name: '遠くの駅', lng: 135.2100, lat: 34.6800, cat: 'station' }); d0.update(noon, 1);
   ok(d0.hotRatioAt(onFl) < 1, '切れば通りの見込みは入らない');
+  // ルートがフラワーロードを南へ通る時だけ、その区間に帯と手のマーク。東へ500m離れたルートには出ない
+  const mkRoute = (lng) => { const coords = [[lng, 34.6945], [lng, 34.6900], [lng, 34.6865]]; const cum = cumulative(coords); return { coords, cum, length: cum[cum.length - 1] }; };
+  DemandEngine.useStreets = true;
+  const ds = new DemandEngine(); ds.spots.push({ id: 's', name: '遠くの駅', lng: 135.2100, lat: 34.6800, cat: 'station' }); ds.update(noon, 1);
+  const on = routeHailSegments(mkRoute(135.1961), (p) => ds.hotRatioAt(p), 0, 25, ds.hotLevel2());
+  const off = routeHailSegments(mkRoute(135.2015), (p) => ds.hotRatioAt(p), 0, 25, ds.hotLevel2());
+  ok(on.segs.length >= 1 && on.peaks.length >= 1 && on.segs.reduce((m, g) => m + g.to - g.from, 0) > 400, `通りを走るルート：帯 ${on.segs.reduce((m, g) => m + g.to - g.from, 0).toFixed(0)}m・手のマーク ${on.peaks.length}か所`);
+  ok(off.segs.length === 0 && off.peaks.length === 0, 'ルートが通りを通らなければ、何も出さない');
+  DemandEngine.useStreets = false;
 }
 
 // ===== 時間帯ごとの乗車の起きやすさ（空車で走った時間あたり。ガンマ・ポアソンの経験ベイズ） =====
