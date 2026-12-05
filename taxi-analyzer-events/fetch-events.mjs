@@ -54,7 +54,20 @@ const absUrl = (u, base) => { try { return u ? new URL(u.replace(/&amp;/g, '&'),
 // 詳細：空の項目は持たない
 // 料金：「※…」「【…」以降の注意書きは除く
 const priceOf = s => { const c = clean(s), p = c.replace(/\s*[※【][\s\S]*$/, ''); return cut(p || c); };
-const goodsOf = text => { const m = /[^。\s]{0,20}グッズ[^。]{0,90}/.exec(clean(text)); return m ? cut(m[0], 110) : undefined; };
+// グッズ販売の時刻：「グッズ販売 11:00〜」「物販開始時間 10:30～17:00」「グッズ先行販売：12時〜」など
+//   キーワードと時刻のあいだに「開場・開演・発売・受付…」がある時（チケットや入場の時刻）は使わない。「グッズ付きチケット」も除く
+const GT = '(\\d{1,2})(?:[:：](\\d{2})|時(?:(\\d{1,2})分)?)';
+const GOODS_RE = new RegExp(`(?:グッズ(?!付)|物販)(?<gap>[^。\\n]{0,24}?)${GT}\\s*(?:[〜～~\\-－–]|から)?\\s*(?:${GT})?`, 'g');
+const goodsTimeOf = text => {
+  for (const m of clean(text).matchAll(GOODS_RE)) {
+    if (/開場|開演|発売|受付|抽選|締|入場|終演|チケット/.test(m.groups.gap)) continue;
+    const h = +m[2]; if (h > 23) continue;   // m[1] は gap
+    const s = `${pad(h)}:${pad(+(m[3] ?? m[4] ?? 0))}`;
+    const e = m[5] != null && +m[5] <= 29 ? `${pad(+m[5] % 24)}:${pad(+(m[6] ?? m[7] ?? 0))}` : undefined;
+    return { goodsStart: s, ...(e && e > s ? { goodsEnd: e } : {}) };
+  }
+  return {};
+};
 const info = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
 const ev = (v, date, start, title, extra = {}) => ({ date, start: start || null, end: start ? addMin(start, V[v].dur || 150) : extra.end || null, venue: V[v].venue, cap: V[v].cap, title, ...extra });
 
@@ -99,7 +112,7 @@ async function kih() {
         const html = await get('https://www.kih.co.jp' + e.url);
         const row = k => (new RegExp(`<th>${k}<\\/th>\\s*<td>([\\s\\S]*?)<\\/td>`).exec(html) || [])[1] || '';
         times = timesFrom(row('日時').split(/<br\s*\/?>/i).map(clean), e.from, e.to);
-        det = info({ ...det, performer: cut(row('出演者') || row('アーティスト名'), 80), price: priceOf(row('入場料')), contact: cut(row('お問い合わせ')), goods: goodsOf(html.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ')) });
+        det = info({ ...det, performer: cut(row('出演者') || row('アーティスト名'), 80), price: priceOf(row('入場料')), contact: cut(row('お問い合わせ')), ...goodsTimeOf(html.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ')) });
       } catch (err) { console.warn('kih detail', err.message); }
     }
     if (!times.length) for (let d = e.from; d <= e.to; d = next(d)) times.push([d, null, null]);
@@ -107,6 +120,7 @@ async function kih() {
   }
   return out;
 }
+const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const next = d => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
 // 「日時」の行から [日付, 開演, 開場] を取り出す。書き方は会場・公演ごとに違う：
 //   「2026年11月19日(木) OPEN/18:00 START/19:00」「2026/11/22(日) OPEN 16:30 / START 17:30」「2026/11/29(日) 16:30」
@@ -235,7 +249,11 @@ async function glion() {
       const official = [...urlSec.matchAll(/href="(https?:\/\/[^"]+)"/g)].map(m => m[1]).find(u => !/totteikobe/.test(u))
         || (/https?:\/\/[^\s<"）)]+/.exec(clean(urlSec)) || [])[0];
       det = info({ ...det, performer: cut((/出演者\s*([\s\S]*?)\s*(?:開催日|時間)/.exec(t) || [])[1], 80),
-        contact: cut((/お問い合わせ\s*(?:お問い合わせ)?[：:]?\s*([\s\S]*?)\s*(?:お気に入り|共有|PICK UP)/.exec(t) || [])[1]), official: absUrl(official), goods: goodsOf(t) });
+        contact: cut((/お問い合わせ\s*(?:お問い合わせ)?[：:]?\s*([\s\S]*?)\s*(?:お気に入り|共有|PICK UP)/.exec(t) || [])[1]), official: absUrl(official), ...goodsTimeOf(t) });
+      // 会場のページにグッズ販売の時刻が無ければ、3週間以内の公演だけ公式サイトも見る
+      if (!det.goodsStart && det.official && day <= addDays(TODAY, 21)) {
+        try { Object.assign(det, goodsTimeOf((await get(det.official)).replace(/<(script|style)[\s\S]*?<\/\1>/g, ' '))); } catch (err) { console.warn('glion official', err.message); }
+      }
     } catch (e) { console.warn('glion detail', e.message); }
     const hit = times.find(([d]) => d === day);
     const e = ev('glion', day, hit ? hit[1] : null, x.title, info({ ...det, open: hit && hit[2], sport: x.cat === 'SPORTS' }));
