@@ -1028,6 +1028,33 @@ svg{display:block}
 .cal-cell .v.off.ake{font-size:11px}
 /* 歩合の段階 */
 .com-body{overflow-y:auto;min-height:0}
+/* はじめての設定（1問ずつ） */
+.su-head{display:grid;grid-template-columns:1fr auto 1fr;gap:8px}
+.su-head .su-skip{justify-self:end}
+.su-head .close-btn[hidden]{display:flex !important;visibility:hidden}
+.su-prog{display:flex;gap:6px;align-items:center}
+.su-prog i{width:8px;height:8px;border-radius:50%;background:var(--line-2)}
+.su-prog i.on{background:var(--accent);width:20px;border-radius:4px}
+.su-prog i.done{background:var(--muted)}
+.su-body{display:flex;flex-direction:column;padding-top:8vh}
+.su-n{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.06em}
+.su-q{font-size:clamp(22px,6.4vw,28px);font-weight:800;line-height:1.35;margin:6px 0 6px}
+.su-sub{font-size:13px;color:var(--muted);line-height:1.6;margin:0 0 20px}
+.su-opts{display:grid;gap:10px}
+.su-opt{min-height:64px;border-radius:var(--r-md);border:2px solid var(--line-2);background:var(--surface);text-align:left;padding:10px 16px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.su-opt b{font-size:17px;font-weight:800}
+.su-opt small{font-size:12px;color:var(--muted);line-height:1.5}
+.su-opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.su-opt[aria-pressed="true"] b{color:var(--accent)}
+.su-opts.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.su-opts.grid .su-opt{text-align:center;align-items:center;min-height:56px}
+.su-dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.su-dow button{height:56px;border-radius:var(--r-md);border:2px solid var(--line-2);background:var(--surface);font-size:17px;font-weight:800}
+.su-dow button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.su-date{margin-top:16px}
+.su-date .text-in{font-size:18px}
+.su-sum{margin-top:4px}
+.su-sum .pop-row .v{font-size:16px}
 .com-h{display:grid;grid-template-columns:minmax(0,1fr) 7.6em;gap:6px;font-size:12px;color:var(--faint);font-weight:700;padding-right:46px}
 .com-row{display:grid;grid-template-columns:minmax(0,1fr) auto 4.4em auto 40px;align-items:center;gap:6px;margin-top:8px}
 .com-row .text-in{height:46px;font-size:16px;padding:0 10px;text-align:right;min-width:0}
@@ -1363,6 +1390,10 @@ svg{display:block}
           <div class="setting hol-setting">
           <div class="k">曜日別の予定労働時間<small class="k-sub">押して曜日ごとに設定（0で一括の時間に戻す）</small></div>
           <div class="seg hol dow-h" id="dowHoursSeg"></div>
+        </div>
+          <div class="setting">
+          <div class="k">はじめの設定<small class="k-sub">働き方・勤務形態などをまとめて見直す</small></div>
+          <button class="btn sm" id="setupAgain">開く</button>
         </div>
           <div class="setting hol-setting">
           <div class="k">勤務形態</div>
@@ -1863,6 +1894,21 @@ svg{display:block}
       </button>
     </header>
     <div class="rp-body" id="evBody"></div>
+  </div>
+</div>
+
+<!-- ===== はじめての設定（初回起動時）：1問ずつ答えるチュートリアル ===== -->
+<div class="sheet" id="setupSheet" hidden role="dialog" aria-modal="true" aria-labelledby="suQ">
+  <div class="sheet-inner rp-inner su-inner">
+    <header class="sheet-head su-head">
+      <button class="close-btn" id="suBack" aria-label="前の質問へ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>戻る</button>
+      <div class="su-prog" id="suProg" aria-hidden="true"></div>
+      <button class="close-btn su-skip" id="suLater" data-close>スキップ</button>
+    </header>
+    <div class="rp-body su-body" id="suBody" aria-live="polite"></div>
+    <footer class="e-foot" id="suFoot">
+      <button class="btn primary" id="suNext">次へ</button>
+    </footer>
   </div>
 </div>
 
@@ -5367,6 +5413,88 @@ function editGoal() {
 }
 
 /* ============================================================
+   はじめての設定（初回起動時）：1問ずつ答えるチュートリアル
+   1つだけ選ぶ質問は、選ぶとすぐ次へ進む。答えはその場で設定に入る（途中でやめても残る）
+   ============================================================ */
+const SU = { i: 0 };
+const suOpt = (v, cur, label, sub = '') => `<button class="su-opt" data-sv="${esc(String(v))}" aria-pressed="${cur}"><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+const SU_STEPS = [
+  { q: 'どんな働き方ですか？', sub: '手取りの計算のしかたが変わります',
+    body: () => `<div class="su-opts">${suOpt('company', !kojin(), '会社のタクシー', '歩合給。売上から手取りを計算します')}${suOpt('kojin', kojin(), '個人タクシー', '売上から経費を引いて所得を出します')}</div>`,
+    pick: v => { S.settings.workType = v; } },
+  { q: '勤務形態は？', sub: '出勤の予定と、月の労働時間の見込みに使います',
+    body: () => `<div class="su-opts">${suOpt('day', S.settings.workStyle !== 'kaku', '日勤・夜勤', '毎日の勤務で、決まった曜日に休む')}${suOpt('kaku', S.settings.workStyle === 'kaku', '隔日勤務', '1回の出番で長く走り、次の日は明け')}</div>` +
+      (S.settings.workStyle === 'kaku' ? `<label class="group su-date"><div class="glabel">次の出番の日（ここから1日おきに出番・明け）</div><input class="text-in num" type="date" id="suKaku" value="${esc(S.settings.kakuBase || '')}"></label>` : ''),
+    pick: v => { S.settings.workStyle = v; if (v === 'kaku' && !S.settings.kakuBase) S.settings.kakuBase = isoDay(new Date()); return v === 'kaku' ? 'stay' : ''; },
+    next: true },
+  { q: '売上の締め日は？', sub: '締め期間ごとに売上・手取り・目標を集計します',
+    body: () => { const c = S.settings.closingDay || 0, fixed = [0, 15, 20, 25];
+      return `<div class="su-opts grid">${fixed.map(d => suOpt(d, c === d, d ? d + '日' : '末日')).join('')}${suOpt('other', !fixed.includes(c), fixed.includes(c) ? 'ほかの日' : c + '日', '入力する')}</div>`; },
+    pick: v => { if (v === 'other') { openNumpad('締め日', S.settings.closingDay, n => { S.settings.closingDay = n >= 1 && n <= 28 ? n : 0; save(); suGo(1); }, { unit: '日', label: '末日締めは0', digits: 2 }); return 'stay'; } S.settings.closingDay = +v; } },
+  { q: '1回の勤務は何時間くらい？', sub: '出庫から入庫まで。カレンダーの予定時間に使います',
+    body: () => { const h = S.settings.dayHours || 0, list = S.settings.workStyle === 'kaku' ? [16, 18, 20, 21] : [8, 9, 10, 11, 12];
+      return `<div class="su-opts grid">${list.map(x => suOpt(x, h === x, x + '時間')).join('')}${suOpt(0, !h, 'わからない', '記録から推定')}</div>`; },
+    pick: v => { S.settings.dayHours = +v; } },
+  { q: '決まって休む曜日はありますか？', sub: () => S.settings.workStyle === 'kaku' ? '明けのほかに休む曜日。無ければそのまま「次へ」（公休はカレンダーで日ごとに入れられます）' : '当てはまる曜日を選んでください（いくつでも）。無ければそのまま「次へ」',
+    body: () => { const hl = holidayList(); return `<div class="su-dow">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button data-hol="${i}" aria-pressed="${hl.includes(i)}">${WEEKDAYS[i]}</button>`).join('')}</div>`; },
+    next: true },
+  { q: '迎車料金はいくらですか？', sub: '配車アプリ・無線の乗車で、メーターの合計から分けて記録します',
+    body: () => { const f = S.settings.pickupFee || 0, list = [0, 300, 400, 500];
+      return `<div class="su-opts grid">${list.map(x => suOpt(x, f === x, x ? yen(x) : 'なし')).join('')}${suOpt('other', !list.includes(f), list.includes(f) ? 'ほかの金額' : yen(f), '入力する')}</div>`; },
+    pick: v => { if (v === 'other') { openNumpad('迎車料金', S.settings.pickupFee, n => { S.settings.pickupFee = n; save(); suGo(1); }, { label: '配車アプリと無線' }); return 'stay'; } S.settings.pickupFee = +v; } },
+  { q: '歩合はこの段階で合っていますか？', sub: '締め期間の売上で歩合率が決まります。会社の給与表に合わせてください', skip: () => kojin(),
+    body: () => { const T = comTiers(), cut = cutoffLine();
+      return `<div class="pop-card num su-sum">${T.map(t => `<div class="pop-row"><span class="k">${t[0] ? yen(t[0]) + ' 〜' : '〜 ' + yen(T.length > 1 ? T[T.length - 2][0] - 1 : 0)}</span><span class="v">${t[1]}<small>%</small></span></div>`).join('')}</div>
+        ${cut ? `<p class="su-sub" style="margin:0 0 14px">足切り ${yen(cut)}（これより少ないと歩合が下がる）</p>` : ''}
+        <div class="su-opts">${suOpt('ok', false, 'この段階で合っている')}${suOpt('edit', false, '自分の会社の段階に直す', '売上の境目と歩合率を編集')}</div>`; },
+    pick: v => { if (v === 'edit') { openComSheet(); return 'stay'; } } },
+  { q: '売上の目標はどうしますか？', sub: '毎日の「あといくら」の計算に使います',
+    body: () => `<div class="su-opts">${suOpt('auto', goalAuto(), '自動で決める（おすすめ）', 'これまでの記録から毎週決め直し、少しずつ上げていきます')}${suOpt('manual', !goalAuto(), goalAuto() || !S.settings.monthGoal ? '月の金額を自分で決める' : `月 ${yen(S.settings.monthGoal)}`, '締め期間の売上の目標を入力')}</div>`,
+    pick: v => { if (v === 'manual') { openNumpad('月の売上の目標', S.settings.monthGoal, n => { if (n > 0) Object.assign(S.settings, { goalMode: 'manual', goalUnit: 'month', monthGoal: n }); else S.settings.goalMode = 'auto'; save(); suGo(1); }, { label: '締め期間の売上（0で自動）' }); return 'stay'; } S.settings.goalMode = 'auto'; } },
+  { q: () => kojin() ? '所得の目標はありますか？' : '手取りの目標はありますか？', sub: () => kojin() ? '売上から経費を引いた額の目標。必要な売上を逆算します' : '欲しい手取りから、必要な売上を歩合で逆算します',
+    body: () => `<div class="su-opts">${suOpt('none', !S.settings.incomeGoal, '決めない')}${suOpt('set', !!S.settings.incomeGoal, S.settings.incomeGoal ? `締め期間 ${yen(S.settings.incomeGoal)}` : '金額を決める', '締め期間あたり')}</div>`,
+    pick: v => { if (v === 'set') { openNumpad(kojin() ? '所得の目標' : '手取りの目標', S.settings.incomeGoal, n => { S.settings.incomeGoal = n; save(); suGo(1); }, { label: '締め期間あたり（0で決めない）' }); return 'stay'; } S.settings.incomeGoal = 0; } },
+  { q: '準備ができました', sub: '設定はあとで「出力・設定」でいつでも変えられます。ホームの「出庫」から営業を始めましょう', done: true,
+    body: () => { const hl = holidayList(), st = S.settings, row = (k, v) => `<div class="pop-row"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+      return `<div class="pop-card num su-sum">${[
+        row('働き方', kojin() ? '個人タクシー' : '会社（歩合給）'),
+        row('勤務形態', st.workStyle === 'kaku' ? `隔日勤務（${st.kakuBase ? +st.kakuBase.slice(5, 7) + '/' + +st.kakuBase.slice(8) + ' 出番' : ''}）` : '日勤・夜勤'),
+        row('締め日', closingLabel()), row('1回の勤務', st.dayHours ? st.dayHours + '時間' : '記録から推定'),
+        row('固定休日', hl.length ? [1, 2, 3, 4, 5, 6, 0].filter(i => hl.includes(i)).map(i => WEEKDAYS[i]).join('・') : 'なし'),
+        row('迎車料金', yen(st.pickupFee || 0)), kojin() ? '' : row('歩合', `${Math.min(...comTiers().map(t => t[1]))}〜${Math.max(...comTiers().map(t => t[1]))}%`),
+        row('売上の目標', goalAuto() ? '自動' : yen(st.monthGoal)), st.incomeGoal ? row(kojin() ? '所得の目標' : '手取りの目標', yen(st.incomeGoal)) : ''].join('')}</div>`; } },
+];
+const suSteps = () => SU_STEPS.filter(x => !(x.skip && x.skip()));
+const suVal = v => typeof v === 'function' ? v() : v;
+function renderSetup() {
+  const steps = suSteps(), i = SU.i = Math.max(0, Math.min(SU.i, steps.length - 1)), st = steps[i];
+  $('#suProg').innerHTML = steps.map((_, k) => `<i class="${k === i ? 'on' : k < i ? 'done' : ''}"></i>`).join('');
+  $('#suBack').hidden = i === 0;
+  $('#suLater').hidden = !!st.done;
+  $('#suBody').innerHTML = `${st.done ? '' : `<div class="su-n num">質問 ${i + 1} / ${steps.length - 1}</div>`}<h2 class="su-q" id="suQ">${esc(suVal(st.q))}</h2><p class="su-sub">${esc(suVal(st.sub))}</p>${st.body()}`;
+  $('#suFoot').hidden = !(st.next || st.done);
+  $('#suNext').textContent = st.done ? 'はじめる' : '次へ';
+  $('#suBody').scrollTop = 0;
+}
+function suGo(d) { SU.i += d; renderSetup(); }
+function openSetup() { SU.i = 0; renderSetup(); openSheet($('#setupSheet')); }
+function closeSetup(msg) { S.settings.setupDone = true; save(); closeSheet($('#setupSheet')); renderAll(); renderData(); if (msg) toast(msg); }
+$('#suBody').addEventListener('click', e => {
+  const st = suSteps()[SU.i], o = e.target.closest('[data-sv]'), h = e.target.closest('[data-hol]');
+  if (h) { haptic(); const i = +h.dataset.hol, hl = holidayList(); S.settings.holidays = hl.includes(i) ? hl.filter(x => x !== i) : [...hl, i].sort(); save(); renderSetup(); return; }
+  if (!o || !st.pick) return;
+  haptic();
+  const r = st.pick(o.dataset.sv); save();
+  if (r === 'stay') renderSetup(); else setTimeout(() => suGo(1), 160);   // 選んだのが見えてから次へ
+  if (r !== 'stay') $$('#suBody [data-sv]').forEach(b => b.setAttribute('aria-pressed', b === o));
+});
+$('#suBody').addEventListener('change', e => { if (e.target.id === 'suKaku' && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) { S.settings.kakuBase = e.target.value; save(); } });
+$('#suNext').addEventListener('click', () => { haptic(); if (suSteps()[SU.i].done) closeSetup(); else suGo(1); });
+$('#suBack').addEventListener('click', () => { haptic(); suGo(-1); });
+$('#suLater').addEventListener('click', () => { haptic(); closeSetup('設定は「出力・設定」でいつでも変えられます'); });
+$('#setupAgain').addEventListener('click', () => { haptic(); openSetup(); });
+
+/* ============================================================
    月報・年報（締め月ごと）
    ============================================================ */
 // 締め月 (y, m) の集計
@@ -5951,7 +6079,7 @@ $('#comSave').addEventListener('click', () => {
   if (T.some(t => !(t[1] >= 0 && t[1] <= 100))) return toast('歩合は0〜100%で入れてください');
   if (T.some((t, i) => i && t[0] === T[i - 1][0])) return toast('同じ売上の段階が2つあります');
   if (T.some((t, i) => i && t[1] > T[i - 1][1])) return toast('売上が多い段階ほど歩合を高くしてください');
-  S.settings.comTiers = T; save(); haptic(25); closeSheet($('#comSheet')); renderData(); renderAll();
+  S.settings.comTiers = T; save(); haptic(25); closeSheet($('#comSheet')); renderData(); renderAll(); if (!$('#setupSheet').hidden) renderSetup();
   toast('歩合の段階を保存しました');
 });
 $('#closingBtn').addEventListener('click', () => openNumpad('締め日', S.settings.closingDay, v => {
@@ -6461,6 +6589,10 @@ loadEvents();   // 神戸の主要会場のイベント（次の営業に出す�
 setView(S.settings.tab);
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}   // 端末の空き容量が減っても消されにくくする
 if (LOAD_ERR) toast('データを読み込めませんでした。設定の「前の状態に戻す」で戻せます');
+if (!S.settings.setupDone && !LOAD_ERR) {
+  if (S.shifts.length) { S.settings.setupDone = true; save(); }   // もう使っている人には出さない
+  else openSetup();
+}
 loadPlaces();
 setTimeout(processPlaceQueue, 3000);   // 圏外で記録した施設名の登録待ちがあれば
 startGeo();
