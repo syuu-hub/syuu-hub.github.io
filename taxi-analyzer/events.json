@@ -6,24 +6,12 @@
   "bunka": 30,
   "kcc": 16,
   "vissel": 3,
-  "storks": 3,
+  "storks": 2,
   "glion": 21,
   "npb": 0,
   "ships": 51
  },
  "events": [
-  {
-   "date": "2026-12-05",
-   "start": "12:05",
-   "end": "14:05",
-   "venue": "GLION ARENA KOBE",
-   "cap": 10000,
-   "title": "神戸ストークス vs A千葉",
-   "sport": true,
-   "performer": "B.LEAGUE",
-   "url": "https://www.storks.jp/schedule/list/",
-   "src": "storks"
-  },
   {
    "date": "2026-12-05",
    "start": "13:30",
@@ -74,6 +62,7 @@
    "url": "https://www.totteikobe.jp/event/article/28643",
    "contact": "大阪ブルテオン ファンクラブ事務局（TEL:050-8889-0260） 営業時間：平日 10:00～17:00",
    "official": "https://www.osaka-bluteon.com/homegame/2026-27/261205-1206/",
+   "goodsStart": "15:00",
    "sport": true,
    "src": "glion"
   },
@@ -135,7 +124,6 @@
    "performer": "キャスト 夏川椎菜（mona役） バンドメンバー Guitar Oji／中西 Bass kyo Keyboard 宇都圭輝 Drums AtsuyuK! ゲス…",
    "price": "＜全席指定＞ SS席 14,000円（税込） S席 12,000円（税込） A席 9,000円（税込） 学生席 5,000円（税込） ＜グッズ付きチケット＞ SS席 21,000円（税込） S席 1…",
    "contact": "ソーゴー大阪 06-6344-3326（平日14:00～16:00）",
-   "goods": "＜グッズ付きチケット＞ SS席 21,000円（税込） S席 19,000円（税込） A席 16,000円（税込） 学生席 12,000円（税込） ※グッズは当日会場でのお渡しを予定してお",
    "open": "17:00",
    "src": "kih"
   },
@@ -149,6 +137,7 @@
    "url": "https://www.totteikobe.jp/event/article/28643",
    "contact": "大阪ブルテオン ファンクラブ事務局（TEL:050-8889-0260） 営業時間：平日 10:00～17:00",
    "official": "https://www.osaka-bluteon.com/homegame/2026-27/261205-1206/",
+   "goodsStart": "15:00",
    "sport": true,
    "src": "glion"
   },
@@ -644,7 +633,6 @@
    "title": "【参加者特典あり】施設管理担当と巡るGアリ見学ツアー",
    "url": "https://www.totteikobe.jp/event/article/19256",
    "contact": "フォームよりお問い合わせいただけます。 ※注意事項 ・動きやすい服装・靴でご参加ください。 ・ツアー中はスタッフの案内に従い、ご案内のないエリアへの立ち入りはご遠慮ください。 ・ツアーの様子の撮影や…",
-   "goods": "開幕記念グッズプレゼント ※上記は一例となります",
    "src": "glion"
   },
   {
@@ -656,7 +644,6 @@
    "title": "【参加者特典あり】施設管理担当と巡るGアリ見学ツアー",
    "url": "https://www.totteikobe.jp/event/article/19256",
    "contact": "フォームよりお問い合わせいただけます。 ※注意事項 ・動きやすい服装・靴でご参加ください。 ・ツアー中はスタッフの案内に従い、ご案内のないエリアへの立ち入りはご遠慮ください。 ・ツアーの様子の撮影や…",
-   "goods": "開幕記念グッズプレゼント ※上記は一例となります",
    "src": "glion"
   },
   {
