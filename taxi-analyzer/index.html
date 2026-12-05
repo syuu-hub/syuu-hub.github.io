@@ -3943,8 +3943,8 @@ function renderInfo() {
     return left <= 60 ? `<span class="inf-st soon">あと${left}分で終了</span>` : '<span class="inf-st">開催中</span>';
   };
   // グッズ販売の時刻（ファンが開場より早く集まる目安）
-  const goodsTxt = e => e.goodsStart ? `${e.goodsStart}〜${e.goodsEnd || ''}` : '';
-  const goods = e => e.goodsStart ? `<span class="inf-g">グッズ販売 <b class="num">${goodsTxt(e)}</b></span>` : '';
+  const goodsTxt = e => `${e.goodsStart}〜${e.goodsEnd || ''}`;
+  const goods = e => goodsOk(e) ? `<span class="inf-g">グッズ販売 <b class="num">${goodsTxt(e)}</b></span>` : '';
   const sub = e => e.ship && e.depart ? `<span class="inf-s">出港 ${e.departDate ? md(e.departDate) + ' ' : ''}${e.depart}</span>` : '';
   body.innerHTML = [...byDay].map(([k, es]) => `<div class="inf-day" data-d="${k}">
       <div class="inf-h ${new Date(k + 'T00:00:00').getDay() % 6 === 0 ? 'we' : ''}">${dayLbl(k)}</div>
@@ -3952,6 +3952,8 @@ function renderInfo() {
         <span class="inf-t num">${tm(e)}</span>
         <span class="inf-b"><span class="inf-v"><span class="vn">${esc(e.venue)}</span>${capChip(e)}</span><span class="inf-n">${esc(e.title)}</span>${sub(e)}${goods(e)}${state(e, k)}</span></li>`).join('')}</ul></div>`).join('');
 }
+// グッズ販売の時刻は、開演（開始）の30分以上前のものだけ出す（不確かなものは出さない）
+const goodsOk = e => { const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); return !!(e.goodsStart && e.start && !e.ship && m(e.goodsStart) <= m(e.start) - 30); };
 // イベントの詳細（会場の公式サイトに載っている内容）
 function openEvent(i) {
   const e = EVENTS && EVENTS[i]; if (!e) return;
@@ -3965,7 +3967,7 @@ function openEvent(i) {
       <div class="ev-d num">${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）</div></div>
     <div class="ev-times num">
       ${e.ship ? `<div><span>入港</span><b>${e.start || '—'}</b></div><div class="end"><span>出港${e.departDate ? ' ' + (new Date(e.departDate + 'T00:00:00').getMonth() + 1) + '/' + new Date(e.departDate + 'T00:00:00').getDate() : ''}</span><b>${e.depart || '—'}</b></div>` : e.day ? `<div><span>開催</span><b>〜${e.end}</b></div>` : `
-      ${e.goodsStart ? `<div class="gd"><span>グッズ販売</span><b>${e.goodsStart}</b>${e.goodsEnd ? `<small>〜${e.goodsEnd}</small>` : ''}</div>` : ''}
+      ${goodsOk(e) ? `<div class="gd"><span>グッズ販売</span><b>${e.goodsStart}</b>${e.goodsEnd ? `<small>〜${e.goodsEnd}</small>` : ''}</div>` : ''}
       ${e.open ? `<div><span>開場</span><b>${e.open}</b></div>` : ''}
       <div><span>${e.sport ? '開始' : '開演'}</span><b>${e.start || '未定'}</b></div>
       ${e.end ? `<div class="end"><span>終わる目安</span><b>${e.end}</b></div>` : ''}`}
