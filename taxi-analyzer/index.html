@@ -420,10 +420,14 @@ svg{display:block}
 .inf-t b.end{font-weight:800}
 .inf-t b.na{font-size:12px;color:var(--faint)}
 .inf-b{display:flex;flex-direction:column;gap:2px;min-width:0}
-.inf-v{font-size:12px;color:var(--muted);font-weight:700}
+.inf-v{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:700;min-width:0}
+.inf-v .vn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inf-cap{flex:none;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
+.inf-cap.big{background:rgba(180,140,255,.18);color:#C9AEFF}   /* 5,000人以上の大きい会場 */
+.inf-st{align-self:flex-start;margin-top:3px;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--surface-3);color:var(--text)}
+.inf-st.soon{background:var(--accent);color:var(--accent-ink)}
 .inf-n{font-size:14px;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .inf-s{font-size:12px;color:var(--muted)}
-.inf-list li.big .inf-v{color:#B48CFF}
 .inf-list li{cursor:pointer}
 .inf-list li:active{background:var(--surface-2)}
 .ev-li{cursor:pointer}
@@ -3920,12 +3924,25 @@ function renderInfo() {
   const wv = '<span class="wv">〜</span>';
   const tm = e => e.ship ? `<i>入港</i><b class="end">${e.start || '—'}</b>`
     : e.start || e.end ? (e.start ? `<b>${e.start}</b>` : '') + wv + (e.end ? `<b class="end">${e.end}</b>` : '') : '<b class="na">時刻未定</b>';
+  // 人の多さ：会場の収容人数（船は乗客の定員）
+  const capTxt = c => c >= 10000 ? (c / 10000).toFixed(c % 10000 ? 1 : 0) + '万人' : c.toLocaleString() + '人';
+  const capChip = e => e.cap ? `<span class="inf-cap ${e.cap >= 5000 ? 'big' : ''}">${e.ship ? '乗客' : '最大'}${capTxt(e.cap)}</span>` : '';
+  // 今日のもの：いまの状態（終わる・入港する時刻が近いほど迎えのタイミング）
+  const hm2m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), nowM = now.getHours() * 60 + now.getMinutes();
+  const state = (e, k) => {
+    if (k !== from) return '';
+    if (e.ship) { const left = e.start ? hm2m(e.start) - nowM : null; return left != null && left > 0 && left <= 90 ? `<span class="inf-st soon">あと${left}分で入港</span>` : ''; }
+    if (!e.end) return '';
+    const left = hm2m(e.end) - nowM, started = !e.start || hm2m(e.start) <= nowM;
+    if (!started || left <= 0) return '';
+    return left <= 60 ? `<span class="inf-st soon">あと${left}分で終了</span>` : '<span class="inf-st">開催中</span>';
+  };
   const sub = e => e.ship && e.depart ? `<span class="inf-s">出港 ${e.departDate ? md(e.departDate) + ' ' : ''}${e.depart}</span>` : '';
   body.innerHTML = [...byDay].map(([k, es]) => `<div class="inf-day" data-d="${k}">
       <div class="inf-h ${new Date(k + 'T00:00:00').getDay() % 6 === 0 ? 'we' : ''}">${dayLbl(k)}</div>
       <ul class="inf-list">${es.sort((a, b) => (a.day ? 1 : 0) - (b.day ? 1 : 0) || ((a.ship ? a.start : a.end) || '99').localeCompare((b.ship ? b.start : b.end) || '99')).map(e => `<li class="${(e.cap || 0) >= 5000 ? 'big' : ''}" data-evi="${EVENTS.indexOf(e)}" role="button" tabindex="0">
         <span class="inf-t num">${tm(e)}</span>
-        <span class="inf-b"><span class="inf-v">${esc(e.venue)}</span><span class="inf-n">${esc(e.title)}</span>${sub(e)}</span></li>`).join('')}</ul></div>`).join('');
+        <span class="inf-b"><span class="inf-v"><span class="vn">${esc(e.venue)}</span>${capChip(e)}</span><span class="inf-n">${esc(e.title)}</span>${sub(e)}${state(e, k)}</span></li>`).join('')}</ul></div>`).join('');
 }
 // イベントの詳細（会場の公式サイトに載っている内容）
 function openEvent(i) {
@@ -5979,6 +5996,7 @@ setInterval(() => {
   if (document.hidden) return;
   const home = S.settings.tab === 'home' || !S.settings.tab;
   if (++tickN % 15 === 0) { if (home) renderHome(); renderMini(); renderGps(); }
+  if (tickN % 60 === 0 && S.settings.tab === 'info') renderInfo();   // イベントの「あと〇分で終了」を進める
   else if (home) tickStatus();
   renderClock();
 }, 1000);
