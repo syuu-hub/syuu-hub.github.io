@@ -1,18 +1,18 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=60';
-import { ValhallaClient } from './valhalla.js?v=60';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=60';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=60';
-import { streetsGeoJSON } from './streets.js?v=60';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=60';
-import { dropCategory, LIFE_JA } from './life.js?v=60';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=60';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=60';
-import { profText, manualProf } from './profile.js?v=60';
-import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=60';
-import { isOffDay } from './calendar.js?v=60';
-import { isDark, sunTimes, mapColors } from './theme.js?v=60';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=60';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=60';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=61';
+import { ValhallaClient } from './valhalla.js?v=61';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=61';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=61';
+import { streetsGeoJSON } from './streets.js?v=61';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=61';
+import { dropCategory, LIFE_JA } from './life.js?v=61';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=61';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=61';
+import { profText, manualProf } from './profile.js?v=61';
+import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=61';
+import { isOffDay } from './calendar.js?v=61';
+import { isDark, sunTimes, mapColors } from './theme.js?v=61';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=61';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=61';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -218,7 +218,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=60', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=61', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -355,10 +355,16 @@ map.on('load', () => {
   // ルート上の手上げの需要：ルートの線そのものを橙に塗る（渋滞の色分けと同じ見せ方。青い縁取りは残るので、ルートだとわかる）
   // 手上げが多め（流しの乗車が近くに1.5件分以上）は橙、とても多い（3件分以上）は朱色。色はどの色覚でも見分けやすい色（カラーユニバーサルデザイン）
   const hailVis = cfg.hailOn === false ? 'none' : 'visible';
-  // よく手上げがある通り（乗務員の経験。js/streets.js）：細い朱色の破線。位置が合っているか地図で確かめられるように
+  // よく手上げがある通り（乗務員の経験。js/streets.js）：道に重ねた、半透明の朱色の太い帯と通りの名前。
+  // 破線は細かく途切れて道の線と見分けにくいので、つながった帯にする（ルートより下に描くので、ルートの線は隠さない）
   map.addSource('hailstreets', { type: 'geojson', data: streetsGeoJSON() });
   map.addLayer({ id: 'hail-streets', type: 'line', source: 'hailstreets', layout: { ...lineLayout, visibility: hailVis },
-    paint: { 'line-color': '#d55e00', 'line-width': lw(1.5, 4), 'line-opacity': 0.8, 'line-dasharray': [2, 1.5] } }, 'route-later-casing');
+    paint: { 'line-color': '#d55e00', 'line-width': lw(5, 18), 'line-opacity': 0.55 } }, 'route-later-casing');
+  const font = firstSymbol && map.getLayoutProperty(firstSymbol, 'text-font');
+  // 文字の形（glyphs）がある地図だけ名前を出す
+  if (map.getStyle().glyphs) map.addLayer({ id: 'hail-streets-label', type: 'symbol', source: 'hailstreets', minzoom: 14,
+    layout: { visibility: hailVis, 'symbol-placement': 'line', 'text-field': ['concat', '✋', ['get', 'name']], 'text-size': 13, ...(font ? { 'text-font': font } : {}) },
+    paint: { 'text-color': themeDark() ? '#ffb27a' : '#a33f00', 'text-halo-color': themeDark() ? '#111111' : '#ffffff', 'text-halo-width': 2 } });
   map.addSource('hailroute', { type: 'geojson', data: empty });
   map.addLayer({ id: 'hail-band', type: 'line', source: 'hailroute', filter: ['==', ['geometry-type'], 'LineString'], layout: { ...lineLayout, visibility: hailVis },
     paint: { 'line-color': ['match', ['get', 'level'], 2, '#d55e00', '#e69f00'], 'line-width': lw(4.5, 16) } });
@@ -1346,6 +1352,8 @@ function applyTheme() {
     }
   }
   try { if (map.getLayer('heat')) map.setPaintProperty('heat', 'heatmap-opacity', dark ? 0.75 : 1); } catch { /* noop */ }
+  // 手上げの通りの名前：夜は明るい文字に暗い縁取り（まぶしくないように）
+  try { if (map.getLayer('hail-streets-label')) { map.setPaintProperty('hail-streets-label', 'text-color', dark ? '#ffb27a' : '#a33f00'); map.setPaintProperty('hail-streets-label', 'text-halo-color', dark ? '#111111' : '#ffffff'); } } catch { /* noop */ }
   mapThemed = dark;
 }
 function themeInfo() {
@@ -1579,7 +1587,7 @@ $('btn-ride').onclick = toggleRide;
 // 手上げのエリアの表示・非表示（初期は表示）
 const setHail = (on) => {
   cfg.hailOn = on;
-  for (const id of ['hail-band', 'hail-hand', 'hail-streets']) if (map.getLayer && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  for (const id of ['hail-band', 'hail-hand', 'hail-streets', 'hail-streets-label']) if (map.getLayer && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   $('btn-hail').classList.toggle('on', on);
   drawHail.key = null; drawHail();
 };
