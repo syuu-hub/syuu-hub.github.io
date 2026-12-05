@@ -10,9 +10,9 @@
 // ■ 設定（hs, st, K, dayPen）は決め打ちせず、営業ログで「1日ずつ抜いて、その日の乗車場所を他の日から当てる」
 //   交差検証をして、対数予測スコア（正しい確率予報ほど高くなる、厳密に適正なスコア。Gneiting & Raftery 2007）が
 //   一番高い組み合わせを選ぶ
-import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=59';
-import { poiWeight } from './poi.js?v=59';
-import { returnWeight } from './life.js?v=59';
+import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=61';
+import { poiWeight } from './poi.js?v=61';
+import { returnWeight } from './life.js?v=61';
 
 // 人の暮らしのリズムの要素（営業ログで確かめる。確かめられない時はこの初期値＝理論からの値）
 //   dowPen：同じ曜日でない乗車を弱める（人の動きは1週間の周期でくり返す。González ほか 2008、Song ほか 2010）
@@ -482,6 +482,31 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [], d
 }
 
 // 空車で走っていた時間あたりの乗車の数（流し・アプリ配車など、待機して乗せたもの以外）。1件あたりの探す時間の目安に使う
+// 時間帯ごとの乗車の起きやすさ（1時間あたり）：その時間帯（前後1時間を含む3時間）の乗車数 ÷ 空車で走った時間。
+// 営業ログ（2026年10〜12月）では、平日の昼（11〜13時）は走って1時間に約1件、夕方（17〜19時）は約4.7件と、
+// 時間帯で4倍以上違う。全体の平均（1つの値）では、昼は見込みが甘く、夕方は辛くなる。
+// 件数が少ない時間帯は、ガンマ・ポアソンの経験ベイズで寄せる：平日・休日の同じ時間帯 → 1日全体（a 件分の重さ）
+// hours：{ on, off }（csv.js の emptyHours、分）。戻り値は (date) => 1時間あたりの件数。データが少なければ null
+export function pickupRateByTime(rides, hours, a = 3) {
+  if (!hours || !hours.on) return null;
+  const n = { on: new Array(24).fill(0), off: new Array(24).fill(0) };
+  for (const r of rides) { if (r.kind === '乗り場') continue; const d = new Date(r.t); n[isOffDay(d) ? 'off' : 'on'][d.getHours()]++; }
+  const sum = (x) => x.reduce((s, v) => s + v, 0);
+  const E = (sum(hours.on) + sum(hours.off)) / 60, N = sum(n.on) + sum(n.off);
+  if (E < 5 || N < 10) return null;
+  const rAll = N / E;
+  const band = (arr, h) => arr[(h + 23) % 24] + arr[h] + arr[(h + 1) % 24];
+  const tab = { on: [], off: [] };
+  for (let h = 0; h < 24; h++) {
+    const nb = band(n.on, h) + band(n.off, h), eb = (band(hours.on, h) + band(hours.off, h)) / 60;
+    const rHour = (nb + a) / (eb + a / rAll); // その時間帯（平日・休日を合わせて）
+    for (const k of ['on', 'off']) tab[k][h] = (band(n[k], h) + a) / (band(hours[k], h) / 60 + a / rHour);
+  }
+  const fn = (date) => tab[isOffDay(date) ? 'off' : 'on'][date.getHours()];
+  fn.tab = tab; fn.mean = rAll;
+  return fn;
+}
+
 export function pickupRate(rides, emptyMin) {
   const n = rides.filter((r) => r.kind !== '乗り場').length;
   return emptyMin > 60 && n ? n / (emptyMin / 60) : null; // 1時間あたり
