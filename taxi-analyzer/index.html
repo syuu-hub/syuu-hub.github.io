@@ -406,22 +406,30 @@ svg{display:block}
 .inf-h.we{color:var(--accent)}
 .inf-h em{font-style:normal;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink)}
 .inf-list{list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:0 14px}
-.inf-list li{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:10px;align-items:start;padding:10px 0}
+.inf-list li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:14px;align-items:start;padding:11px 0}
 .inf-filt{margin:-2px 0 12px}
 .inf-filt button{height:32px;padding:0 14px;font-size:12px}
 .ev-li{position:relative;padding-right:18px}
 .ev-li .ev-more{font-size:12px;color:var(--muted);font-weight:700}
 .ev-li .ev-go{position:absolute;right:0;top:50%;transform:translateY(-50%);color:var(--faint);font-size:20px;line-height:1}
 .inf-list li + li{border-top:1px solid var(--line)}
-.inf-t{display:flex;flex-direction:column;line-height:1.25}
-.inf-t b{font-size:17px;font-weight:800}
-.inf-t b.na{font-size:12px;color:var(--faint);font-weight:600}
-.inf-t small{font-size:11px;color:var(--faint)}
+.inf-t{display:flex;flex-direction:column;align-items:center;width:max-content;line-height:1.2}
+.inf-t i{font-style:normal;font-size:11px;font-weight:700;color:var(--muted)}
+.inf-t .wv{display:block;font-size:14px;line-height:1;font-weight:700;color:var(--muted);transform:rotate(90deg);margin:1px 0}   /* 縦書きの〜 */
+.inf-t b{font-size:15px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.inf-t b.end{font-weight:800}
+.inf-t b.na{font-size:12px;color:var(--faint)}
 .inf-b{display:flex;flex-direction:column;gap:2px;min-width:0}
-.inf-v{font-size:12px;color:var(--muted);font-weight:700}
+.inf-v{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:700;min-width:0}
+.inf-v .vn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inf-cap{flex:none;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
+.inf-cap.big{background:rgba(180,140,255,.18);color:#C9AEFF}   /* 5,000人以上の大きい会場 */
+.inf-st{align-self:flex-start;margin-top:3px;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--surface-3);color:var(--text)}
+.inf-st.soon{background:var(--accent);color:var(--accent-ink)}
 .inf-n{font-size:14px;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .inf-s{font-size:12px;color:var(--muted)}
-.inf-list li.big .inf-v{color:#B48CFF}
+.inf-g{font-size:12px;color:var(--muted)}
+.inf-g b{color:var(--text);font-weight:700}
 .inf-list li{cursor:pointer}
 .inf-list li:active{background:var(--surface-2)}
 .ev-li{cursor:pointer}
@@ -434,6 +442,9 @@ svg{display:block}
 .ev-times span{display:block;font-size:11px;color:var(--muted);font-weight:700}
 .ev-times b{font-size:20px;font-weight:800}
 .ev-times .end b{color:var(--accent)}
+.ev-times small{display:block;font-size:11px;color:var(--muted);margin-top:1px}
+.ev-times b{white-space:nowrap}
+.ev-times span{white-space:nowrap}
 .ev-rows{display:grid}
 .evr{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.5}
 .evr .k{color:var(--muted);font-weight:700;font-size:13px}
@@ -3914,14 +3925,35 @@ function renderInfo() {
   const dayLbl = k => { const d = new Date(k + 'T00:00:00'), diff = Math.round((d - d0) / 86400e3);
     return `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）${diff === 0 ? '<em>今日</em>' : diff === 1 ? '<em>明日</em>' : ''}`; };
   const md = k => { const d = new Date(k + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}`; };
-  const tm = e => e.ship ? `<small>入港</small><b>${e.start || '—'}</b>` : e.day ? `<b>〜${e.end}</b>` : e.start ? `<small>${e.start}〜</small><b>${e.end}頃</b>` : '<b class="na">時刻未定</b>';
+  // 時刻：開始・縦の「〜」・終了を縦に並べる（終わる時刻は迎えの目安なので太く）。終日は「〜」と終了だけ
+  const wv = '<span class="wv">〜</span>';
+  const tm = e => e.ship ? `<i>入港</i><b class="end">${e.start || '—'}</b>`
+    : e.start || e.end ? (e.start ? `<b>${e.start}</b>` : '') + wv + (e.end ? `<b class="end">${e.end}</b>` : '') : '<b class="na">時刻未定</b>';
+  // 人の多さ：会場の収容人数（船は乗客の定員）
+  const capTxt = c => c >= 10000 ? (c / 10000).toFixed(c % 10000 ? 1 : 0) + '万人' : c.toLocaleString() + '人';
+  const capChip = e => e.cap ? `<span class="inf-cap ${e.cap >= 5000 ? 'big' : ''}">${e.ship ? '乗客' : '最大'}${capTxt(e.cap)}</span>` : '';
+  // 今日のもの：いまの状態（終わる・入港する時刻が近いほど迎えのタイミング）
+  const hm2m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), nowM = now.getHours() * 60 + now.getMinutes();
+  const state = (e, k) => {
+    if (k !== from) return '';
+    if (e.ship) { const left = e.start ? hm2m(e.start) - nowM : null; return left != null && left > 0 && left <= 90 ? `<span class="inf-st soon">あと${left}分で入港</span>` : ''; }
+    if (!e.end) return '';
+    const left = hm2m(e.end) - nowM, started = !e.start || hm2m(e.start) <= nowM;
+    if (!started || left <= 0) return '';
+    return left <= 60 ? `<span class="inf-st soon">あと${left}分で終了</span>` : '<span class="inf-st">開催中</span>';
+  };
+  // グッズ販売の時刻（ファンが開場より早く集まる目安）
+  const goodsTxt = e => `${e.goodsStart}〜${e.goodsEnd || ''}`;
+  const goods = e => goodsOk(e) ? `<span class="inf-g">グッズ販売 <b class="num">${goodsTxt(e)}</b></span>` : '';
   const sub = e => e.ship && e.depart ? `<span class="inf-s">出港 ${e.departDate ? md(e.departDate) + ' ' : ''}${e.depart}</span>` : '';
   body.innerHTML = [...byDay].map(([k, es]) => `<div class="inf-day" data-d="${k}">
       <div class="inf-h ${new Date(k + 'T00:00:00').getDay() % 6 === 0 ? 'we' : ''}">${dayLbl(k)}</div>
       <ul class="inf-list">${es.sort((a, b) => (a.day ? 1 : 0) - (b.day ? 1 : 0) || ((a.ship ? a.start : a.end) || '99').localeCompare((b.ship ? b.start : b.end) || '99')).map(e => `<li class="${(e.cap || 0) >= 5000 ? 'big' : ''}" data-evi="${EVENTS.indexOf(e)}" role="button" tabindex="0">
         <span class="inf-t num">${tm(e)}</span>
-        <span class="inf-b"><span class="inf-v">${esc(e.venue)}</span><span class="inf-n">${esc(e.title)}</span>${sub(e)}</span></li>`).join('')}</ul></div>`).join('');
+        <span class="inf-b"><span class="inf-v"><span class="vn">${esc(e.venue)}</span>${capChip(e)}</span><span class="inf-n">${esc(e.title)}</span>${sub(e)}${goods(e)}${state(e, k)}</span></li>`).join('')}</ul></div>`).join('');
 }
+// グッズ販売の時刻は、開演（開始）の30分以上前のものだけ出す（不確かなものは出さない）
+const goodsOk = e => { const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); return !!(e.goodsStart && e.start && !e.ship && m(e.goodsStart) <= m(e.start) - 30); };
 // イベントの詳細（会場の公式サイトに載っている内容）
 function openEvent(i) {
   const e = EVENTS && EVENTS[i]; if (!e) return;
@@ -3935,16 +3967,16 @@ function openEvent(i) {
       <div class="ev-d num">${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）</div></div>
     <div class="ev-times num">
       ${e.ship ? `<div><span>入港</span><b>${e.start || '—'}</b></div><div class="end"><span>出港${e.departDate ? ' ' + (new Date(e.departDate + 'T00:00:00').getMonth() + 1) + '/' + new Date(e.departDate + 'T00:00:00').getDate() : ''}</span><b>${e.depart || '—'}</b></div>` : e.day ? `<div><span>開催</span><b>〜${e.end}</b></div>` : `
+      ${goodsOk(e) ? `<div class="gd"><span>グッズ販売</span><b>${e.goodsStart}</b>${e.goodsEnd ? `<small>〜${e.goodsEnd}</small>` : ''}</div>` : ''}
       ${e.open ? `<div><span>開場</span><b>${e.open}</b></div>` : ''}
       <div><span>${e.sport ? '開始' : '開演'}</span><b>${e.start || '未定'}</b></div>
-      ${e.end ? `<div class="end"><span>終わる目安</span><b>${e.end}頃</b></div>` : ''}`}
+      ${e.end ? `<div class="end"><span>終わる目安</span><b>${e.end}</b></div>` : ''}`}
     </div>
     <div class="ev-rows">
       ${row(e.sport ? '大会' : '出演', esc(e.performer || ''))}
       ${row('前の港', esc(e.from || ''))}
       ${row('次の港', esc(e.to || ''))}
       ${row('総トン数', e.tons ? e.tons.toLocaleString() + 'トン（乗客 約' + (e.cap || 0).toLocaleString() + '人）' : '')}
-      ${row('グッズ', esc(e.goods || ''))}
       ${row('料金', esc(e.price || ''))}
       ${row(e.day ? '主催' : '問い合わせ', esc(e.contact || ''))}
     </div>
@@ -5974,6 +6006,7 @@ setInterval(() => {
   if (document.hidden) return;
   const home = S.settings.tab === 'home' || !S.settings.tab;
   if (++tickN % 15 === 0) { if (home) renderHome(); renderMini(); renderGps(); }
+  if (tickN % 60 === 0 && S.settings.tab === 'info') renderInfo();   // イベントの「あと〇分で終了」を進める
   else if (home) tickStatus();
   renderClock();
 }, 1000);
