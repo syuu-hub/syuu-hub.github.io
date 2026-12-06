@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-05",
+ "updated": "2026-12-06",
  "status": {
   "world": 11,
-  "kih": 22,
+  "kih": 21,
   "bunka": 30,
   "kcc": 16,
   "vissel": 3,
@@ -12,83 +12,6 @@
   "ships": 51
  },
  "events": [
-  {
-   "date": "2026-12-05",
-   "start": "13:30",
-   "end": "16:00",
-   "venue": "神戸文化ホール 中ホール",
-   "cap": 900,
-   "title": "加藤大樹の感動クラシック",
-   "open": "13:00",
-   "price": "5,000円・指定席",
-   "contact": "一般財団法人 民主音楽協会 関西センター 06-4304-9516",
-   "url": "https://www.kobe-bunka.jp/hall/wordpress/wp-content/uploads/2026/08/221205Kato_40054-scaled.jpg",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-12-05",
-   "start": "14:00",
-   "end": "16:30",
-   "venue": "神戸国際会館こくさいホール",
-   "cap": 2000,
-   "title": "島津亜矢 40周年記念コンサートツアー2026 ～ありがとう～",
-   "url": "https://www.kih.co.jp/kokusaihall/event/detail/1982",
-   "performer": "島津亜矢",
-   "price": "S席：8,000円（全席指定･消費税込） A席：6,500円（全席指定･消費税込）",
-   "contact": "神戸国際会館 078-231-8162",
-   "open": "13:15",
-   "src": "kih"
-  },
-  {
-   "date": "2026-12-05",
-   "start": "15:00",
-   "end": "17:30",
-   "venue": "神戸文化ホール 大ホール",
-   "cap": 2000,
-   "title": "音楽主催公演 神戸市室内管弦楽団＆神戸市混声合唱団 合同定期演奏会 ベルリオーズ：劇的物語『ファウストの劫罰』",
-   "open": "14:15",
-   "price": "【全席指定】S席6,000円 A席3,000円 U25（25歳以下）1,000円 18歳以下無料ご招待！ 詳細は下部、「文化庁 劇場・音楽堂等における子供舞台芸術鑑賞体験支援事業」をご覧ください。",
-   "contact": "（公財）神戸市民文化振興財団",
-   "url": "https://www.kobe-bunka.jp/hall/schedule/event/music/19392/",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-12-05",
-   "start": "15:05",
-   "end": "17:05",
-   "venue": "GLION ARENA KOBE",
-   "cap": 10000,
-   "title": "2026-27 大同生命SV.LEAGUE MEN　大阪ブルテオン vs ジェイテクトSTINGS愛知",
-   "url": "https://www.totteikobe.jp/event/article/28643",
-   "contact": "大阪ブルテオン ファンクラブ事務局（TEL:050-8889-0260） 営業時間：平日 10:00～17:00",
-   "official": "https://www.osaka-bluteon.com/homegame/2026-27/261205-1206/",
-   "goodsStart": "15:00",
-   "sport": true,
-   "src": "glion"
-  },
-  {
-   "date": "2026-12-05",
-   "start": "16:00",
-   "end": "18:30",
-   "venue": "ワールド記念ホール",
-   "cap": 8000,
-   "title": "GENERATIONS LIVE TOUR 2026 \"PARALLEL QUEST\"",
-   "contact": "ｻｳﾝﾄﾞｸﾘｴｰﾀｰ （平日12:00～15:00※祝日を除く） 06-6357-4400",
-   "url": "https://m.tribe-m.jp/artist/index/37",
-   "src": "world"
-  },
-  {
-   "date": "2026-12-05",
-   "start": null,
-   "end": "17:00",
-   "venue": "神戸国際展示場",
-   "cap": 5000,
-   "title": "第67回日本肺癌学会学術集会",
-   "day": true,
-   "contact": "第67回日本肺癌学会学術集会",
-   "url": "https://conference.haigan.gr.jp/67/",
-   "src": "kcc"
-  },
   {
    "date": "2026-12-06",
    "start": "15:00",
@@ -137,7 +60,6 @@
    "url": "https://www.totteikobe.jp/event/article/28643",
    "contact": "大阪ブルテオン ファンクラブ事務局（TEL:050-8889-0260） 営業時間：平日 10:00～17:00",
    "official": "https://www.osaka-bluteon.com/homegame/2026-27/261205-1206/",
-   "goodsStart": "15:00",
    "sport": true,
    "src": "glion"
   },

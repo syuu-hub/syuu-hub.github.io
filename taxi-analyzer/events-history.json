@@ -59,4 +59,8 @@
 {"date":"2026-12-05","start":"15:00","open":"14:15","venue":"神戸文化ホール 大ホール","cap":2000,"title":"音楽主催公演 神戸市室内管弦楽団＆神戸市混声合唱団 合同定期演奏会 ベルリオーズ：劇的物語『ファウストの劫罰』","src":"bunka"},
 {"date":"2026-12-05","start":"15:05","venue":"GLION ARENA KOBE","cap":10000,"title":"2026-27 大同生命SV.LEAGUE MEN　大阪ブルテオン vs ジェイテクトSTINGS愛知","src":"glion"},
 {"date":"2026-12-05","start":"16:00","venue":"ワールド記念ホール","cap":8000,"title":"GENERATIONS LIVE TOUR 2026 \"PARALLEL QUEST\"","src":"world"},
-{"date":"2026-12-05","venue":"神戸国際展示場","cap":5000,"title":"第67回日本肺癌学会学術集会","src":"kcc"}]}
+{"date":"2026-12-05","venue":"神戸国際展示場","cap":5000,"title":"第67回日本肺癌学会学術集会","src":"kcc"},
+{"date":"2026-12-06","start":"15:00","venue":"ワールド記念ホール","cap":8000,"title":"GENERATIONS LIVE TOUR 2026 \"PARALLEL QUEST\"","src":"world"},
+{"date":"2026-12-06","start":"15:30","open":"15:00","venue":"神戸文化ホール 中ホール","cap":900,"title":"音楽共催公演 神戸シャンソン・ポピュレール2026","src":"bunka"},
+{"date":"2026-12-06","start":"18:00","open":"17:00","venue":"神戸国際会館こくさいホール","cap":2000,"title":"LAWSON presents 夏川椎菜 as mona 3rdワンマンライブ motto☆motto愛を歌おうぜ♡","src":"kih"},
+{"date":"2026-12-06","venue":"GLION ARENA KOBE","cap":10000,"title":"2026-27 大同生命SV.LEAGUE MEN　大阪ブルテオン vs ジェイテクトSTINGS愛知","src":"glion"}]}
