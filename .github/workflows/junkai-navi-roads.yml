@@ -1,0 +1,41 @@
+# 巡回ナビ：スマホの中でルートを計算するための、神戸市全域の道路網を作る（OpenStreetMap から）
+# 週1回と、道路網の作り方を変えた時に作り直して junkai-navi/data/kobe-roads.bin.gz に保存する
+name: junkai-navi-roads
+on:
+  schedule:
+    - cron: '43 18 * * 0'   # 毎週月曜 3:43（日本時間）
+  workflow_dispatch:
+  push:
+    paths:
+      - 'junkai-navi/tools/build_graph.py'
+      - '.github/workflows/junkai-navi-roads.yml'
+permissions:
+  contents: write
+concurrency: junkai-navi-roads-${{ github.ref }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y osmium-tool
+      - run: pip install osmium==4.3.2
+      - name: 関西の地図データを取る
+        run: curl -sSfL -o kansai.osm.pbf https://download.geofabrik.de/asia/japan/kansai-latest.osm.pbf
+      - name: 神戸市全域（少し広め）を切り出し、道路と右左折禁止だけにする
+        run: |
+          osmium extract -b 134.93,34.58,135.33,34.89 --strategy complete_ways kansai.osm.pbf -o kobe.osm.pbf
+          osmium tags-filter kobe.osm.pbf w/highway r/type=restriction -o kobe-roads.osm.pbf
+      - name: 道路網を作る
+        run: |
+          mkdir -p junkai-navi/data
+          python3 junkai-navi/tools/build_graph.py kobe-roads.osm.pbf junkai-navi/data/kobe-roads.bin.gz 134.93,34.58,135.33,34.89 | tee stats.txt
+          ls -la junkai-navi/data
+          echo "道路網：$(cat stats.txt)・$(du -h junkai-navi/data/kobe-roads.bin.gz | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+      - name: 変わっていれば保存
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add junkai-navi/data/kobe-roads.bin.gz
+          git diff --cached --quiet && exit 0
+          git commit -m "巡回ナビ：神戸市の道路網を更新（OpenStreetMap）"
+          for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done; exit 1

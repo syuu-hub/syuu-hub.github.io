@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="fixture">
+<node id="100" version="1" lat="34.692" lon="135.19"/>
+<node id="101" version="1" lat="34.692" lon="135.1911"/>
+<node id="102" version="1" lat="34.692" lon="135.1922"/>
+<node id="103" version="1" lat="34.692" lon="135.1933"/>
+<node id="110" version="1" lat="34.6911" lon="135.19"/>
+<node id="111" version="1" lat="34.6911" lon="135.1911"/>
+<node id="112" version="1" lat="34.6911" lon="135.1922"/>
+<node id="113" version="1" lat="34.6911" lon="135.1933"/>
+<node id="120" version="1" lat="34.6902" lon="135.19"/>
+<node id="121" version="1" lat="34.6902" lon="135.1911"/>
+<node id="122" version="1" lat="34.6902" lon="135.1922"/>
+<node id="123" version="1" lat="34.6902" lon="135.1933"/>
+<node id="500" version="1" lat="34.69112" lon="135.19055"/>
+<node id="900" version="1" lat="34.6906" lon="135.19"/>
+<node id="901" version="1" lat="34.6906" lon="135.1933"/>
+<node id="910" version="1" lat="34.6898" lon="135.19"/>
+<node id="911" version="1" lat="34.6898" lon="135.1933"/>
+<node id="920" version="1" lat="34.692" lon="135.194"/>
+<node id="930" version="1" lat="34.68" lon="135.2"/>
+<node id="931" version="1" lat="34.68" lon="135.201"/>
+<way id="1" version="1"><nd ref="100"/><nd ref="101"/><nd ref="102"/><nd ref="103"/><tag k="highway" v="secondary"/><tag k="name" v="北通"/></way>
+<way id="2" version="1"><nd ref="110"/><nd ref="500"/><nd ref="111"/><nd ref="112"/><nd ref="113"/><tag k="highway" v="secondary"/><tag k="name" v="中通"/><tag k="oneway" v="yes"/></way>
+<way id="3" version="1"><nd ref="120"/><nd ref="121"/><nd ref="122"/><nd ref="123"/><tag k="highway" v="tertiary"/><tag k="name" v="南通"/></way>
+<way id="10" version="1"><nd ref="100"/><nd ref="110"/><nd ref="120"/><tag k="highway" v="residential"/><tag k="name" v="一丁目筋"/></way>
+<way id="11" version="1"><nd ref="101"/><nd ref="111"/><nd ref="121"/><tag k="highway" v="residential"/><tag k="name" v="二丁目筋"/></way>
+<way id="12" version="1"><nd ref="102"/><nd ref="112"/><tag k="highway" v="residential"/><tag k="name" v="三丁目筋"/></way>
+<way id="14" version="1"><nd ref="112"/><nd ref="122"/><tag k="highway" v="residential"/><tag k="name" v="三丁目筋"/></way>
+<way id="13" version="1"><nd ref="103"/><nd ref="113"/><nd ref="123"/><tag k="highway" v="residential"/><tag k="name" v="四丁目筋"/></way>
+<way id="20" version="1"><nd ref="900"/><nd ref="901"/><tag k="highway" v="motorway"/><tag k="name" v="阪神高速"/></way>
+<way id="21" version="1"><nd ref="910"/><nd ref="911"/><tag k="highway" v="primary"/><tag k="name" v="有料道路"/><tag k="toll" v="yes"/></way>
+<way id="22" version="1"><nd ref="103"/><nd ref="920"/><tag k="highway" v="service"/><tag k="access" v="private"/></way>
+<way id="23" version="1"><nd ref="930"/><nd ref="931"/><tag k="highway" v="residential"/><tag k="name" v="離れ小道"/></way>
+<relation id="1" version="1"><member type="way" ref="12" role="from"/><member type="node" ref="112" role="via"/><member type="way" ref="2" role="to"/><tag k="type" v="restriction"/><tag k="restriction" v="no_left_turn"/></relation>
+</osm>
