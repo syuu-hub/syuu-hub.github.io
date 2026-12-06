@@ -12,7 +12,7 @@ const load = (p) => { const b = gunzipSync(readFileSync(new URL(p, import.meta.u
 // 北通 y0=34.6920・中通 y1=34.6911（東向きの一方通行）・南通 y2=34.6902、一丁目筋 x0=135.1900 〜 四丁目筋 x3=135.1933（約100m間隔）
 const G = load('./fixtures/grid.bin.gz');
 ok(G.nV === 12 && G.nE === 31 && G.nR === 1, `道路網：交差点 ${G.nV}・辺 ${G.nE}・右左折禁止 ${G.nR}（高速道路・有料道路・私道・孤立した道は入らない）`);
-ok(G.names.includes('中通') && !G.names.includes('阪神高速') && !G.names.includes('有料道路') && !G.names.includes('離れ小道'), '名前：中通はある、高速道路・有料道路・孤立した道は無い');
+ok(G.names.includes('中通') && !G.names.includes('阪神高速') && !G.names.includes('有料道路') && !G.names.includes('離れ小道') && !G.names.includes('六甲有料道路'), '名前：中通はある、高速道路・有料道路（印が無くても名前で）・孤立した道は無い');
 const rt = new LocalRouter(G);
 const X = [135.1900, 135.1911, 135.1922, 135.1933], Y = [34.6920, 34.6911, 34.6902];
 const streetsOf = (r) => r.maneuvers.map((m) => `${m.ja}:${m.street}`).join(' > ');

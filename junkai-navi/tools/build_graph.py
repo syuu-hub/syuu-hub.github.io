@@ -42,6 +42,9 @@ def drivable(t):
         return None
     if t.get('area') == 'yes' or t.get('toll') == 'yes':
         return None
+    # 有料なのに toll の印が無い道がある（六甲有料道路など）。名前でも外す
+    if any('有料道路' in (t.get(k) or '') for k in ('name', 'name:ja', 'official_name', 'alt_name')):
+        return None
     if hw == 'service' and t.get('service') in ('parking_aisle', 'emergency_access'):
         return None
     for k in ('motor_vehicle', 'motorcar', 'vehicle'):
@@ -61,6 +64,7 @@ class Reader(osmium.SimpleHandler):
         self.bbox = bbox
         self.ways = []  # (way id, [(node id, lon, lat)], class, oneway(1/-1/0), name, flags)
         self.restr = []  # (from way, via node, to way, only)
+        self.rstat = {'relations': 0, 'via_way': 0, 'other': 0}
 
     def way(self, w):
         t = {tag.k: tag.v for tag in w.tags}
@@ -101,6 +105,7 @@ class Reader(osmium.SimpleHandler):
         t = {tag.k: tag.v for tag in r.tags}
         if t.get('type') != 'restriction':
             return
+        self.rstat['relations'] += 1
         kind = t.get('restriction') or t.get('restriction:motorcar') or ''
         if not (kind.startswith('no_') or kind.startswith('only_')):
             return
@@ -116,6 +121,10 @@ class Reader(osmium.SimpleHandler):
                 vw = m.ref
         if fw and tw and vw:
             self.restr.append((fw, vw, tw, kind.startswith('only_')))
+        elif any(m.role == 'via' and m.type == 'w' for m in r.members):
+            self.rstat['via_way'] += 1  # 道を経由する禁止（Uターン禁止など）は、まだ入れない
+        else:
+            self.rstat['other'] += 1
 
 
 def build(src, bbox=None):
@@ -199,11 +208,16 @@ def build(src, bbox=None):
         wid = segs[g][8]
         by_way_end.setdefault((wid, rev_vid[b]), []).append(ei)
         by_way_start.setdefault((wid, rev_vid[a]), []).append(ei)
-    restr = []
+    restr, matched = [], 0
     for fw, via, tw, only in rd.restr:
+        hit = False
         for fe in by_way_end.get((fw, via), []):
             for te in by_way_start.get((tw, via), []):
                 restr.append((fe, te, 1 if only else 0))
+                hit = True
+        matched += hit
+    rd.rstat.update({'node_via': len(rd.restr), 'matched': matched})
+    print('右左折禁止：', rd.rstat, file=sys.stderr)
     return {
         'vpos': [vpos[v] for v in order], 'first': first, 'edges': edges, 'segs': segs,
         'names': names, 'name_id': name_id, 'restr': restr,

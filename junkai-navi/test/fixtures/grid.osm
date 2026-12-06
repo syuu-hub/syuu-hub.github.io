@@ -17,6 +17,7 @@
 <node id="901" version="1" lat="34.6906" lon="135.1933"/>
 <node id="910" version="1" lat="34.6898" lon="135.19"/>
 <node id="911" version="1" lat="34.6898" lon="135.1933"/>
+<node id="940" version="1" lat="34.6894" lon="135.19"/>
 <node id="920" version="1" lat="34.692" lon="135.194"/>
 <node id="930" version="1" lat="34.68" lon="135.2"/>
 <node id="931" version="1" lat="34.68" lon="135.201"/>
@@ -30,6 +31,7 @@
 <way id="13" version="1"><nd ref="103"/><nd ref="113"/><nd ref="123"/><tag k="highway" v="residential"/><tag k="name" v="四丁目筋"/></way>
 <way id="20" version="1"><nd ref="900"/><nd ref="901"/><tag k="highway" v="motorway"/><tag k="name" v="阪神高速"/></way>
 <way id="21" version="1"><nd ref="910"/><nd ref="911"/><tag k="highway" v="primary"/><tag k="name" v="有料道路"/><tag k="toll" v="yes"/></way>
+<way id="24" version="1"><nd ref="120"/><nd ref="940"/><tag k="highway" v="primary"/><tag k="name" v="六甲有料道路"/></way>
 <way id="22" version="1"><nd ref="103"/><nd ref="920"/><tag k="highway" v="service"/><tag k="access" v="private"/></way>
 <way id="23" version="1"><nd ref="930"/><nd ref="931"/><tag k="highway" v="residential"/><tag k="name" v="離れ小道"/></way>
 <relation id="1" version="1"><member type="way" ref="12" role="from"/><member type="node" ref="112" role="via"/><member type="way" ref="2" role="to"/><tag k="type" v="restriction"/><tag k="restriction" v="no_left_turn"/></relation>
