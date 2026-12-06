@@ -209,6 +209,15 @@ def build(src, bbox=None):
         by_way_end.setdefault((wid, rev_vid[b]), []).append(ei)
         by_way_start.setdefault((wid, rev_vid[a]), []).append(ei)
     restr, matched = [], 0
+    ways_in = {s[8] for s in segs}
+    why = {'from_way_missing': 0, 'to_way_missing': 0, 'via_not_vertex': 0, 'from_not_into_via': 0, 'to_not_from_via': 0}
+    for fw, via, tw, only in rd.restr:
+        if fw not in ways_in: why['from_way_missing'] += 1
+        elif tw not in ways_in: why['to_way_missing'] += 1
+        elif via not in vid or remap[vid[via]] < 0: why['via_not_vertex'] += 1
+        elif not by_way_end.get((fw, via)): why['from_not_into_via'] += 1
+        elif not by_way_start.get((tw, via)): why['to_not_from_via'] += 1
+    rd.rstat['unmatched'] = why
     for fw, via, tw, only in rd.restr:
         hit = False
         for fe in by_way_end.get((fw, via), []):
