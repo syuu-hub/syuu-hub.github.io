@@ -64,16 +64,54 @@ async function overpass(q) {
   return { err: lastErr };
 }
 
-export async function fetchSpots(center, radiusM = 6000) {
+// サイトに置いた需要スポット（GitHub Actions で週1回、OpenStreetMap から作る。tools/build_spots.py）。
+// 公開の Overpass サーバーは混雑・故障で止まることがあるので、範囲の中ならまずこれを使う
+export const LOCAL_SPOTS_URL = new URL('../data/kobe-spots.json', import.meta.url).href;
+let localSpots = null; // 読み込んだもの（1回だけ読む）
+async function loadLocalSpots(url) {
+  if (!localSpots || localSpots.url !== url) {
+    localSpots = { url, p: (async () => {
+      const res = await fetchT(url, {}, 20000);
+      if (!res.ok) throw new Error(String(res.status));
+      const j = await res.json();
+      if (!j || !Array.isArray(j.elements) || !Array.isArray(j.bbox)) throw new Error('形が違います');
+      return j;
+    })() };
+    localSpots.p.catch(() => { localSpots = null; }); // 失敗したら次は読み直す
+  }
+  return localSpots.p;
+}
+const M_LAT = 110540;
+function within(el, [lng, lat], r) {
+  const dx = (el.lon - lng) * 111320 * Math.cos((lat * Math.PI) / 180), dy = (el.lat - lat) * M_LAT;
+  return dx * dx + dy * dy <= r * r;
+}
+// 円（中心・半径 m）が範囲 [西,南,東,北] の中に収まるか
+function inBox([w, s, e, n], [lng, lat], r) {
+  const rx = r / (111320 * Math.cos((lat * Math.PI) / 180)), ry = r / M_LAT;
+  return lng - rx >= w && lng + rx <= e && lat - ry >= s && lat + ry <= n;
+}
+
+// local：サイトに置いた需要スポットの URL（null で使わない）
+export async function fetchSpots(center, radiusM = 6000, { local = LOCAL_SPOTS_URL } = {}) {
   const r = Math.min(10000, Math.round(radiusM));
   const [lng, lat] = center;
-  const a = `(around:${r},${lat},${lng})`;
-  // 公開サーバーが混雑・不通のときは別のサーバーを試し、それでもだめなら軽い問い合わせで
-  let got = await overpass(`[out:json][timeout:40];(\n${SPOT_LINES(a, true)}\n);out center tags;`);
-  let full = true;
-  if (!got.json) { full = false; got = await overpass(`[out:json][timeout:30];(\n${SPOT_LINES(a, false)}\n);out center tags;`); }
-  if (!got.json) throw new Error(`需要スポットの取得に失敗しました（地図データのサーバーが${got.err || '応答しません'}）`);
-  const json = got.json;
+  let json = null, full = true, localErr = '', source = 'site';
+  if (local) {
+    try {
+      const j = await loadLocalSpots(local);
+      if (inBox(j.bbox, center, r)) json = { elements: j.elements.filter((el) => within(el, center, r)) };
+    } catch (e) { localErr = e.message; }
+  }
+  if (!json) {
+    source = 'overpass';
+    const a = `(around:${r},${lat},${lng})`;
+    // 公開サーバーが混雑・不通のときは別のサーバーを試し、それでもだめなら軽い問い合わせで
+    let got = await overpass(`[out:json][timeout:40];(\n${SPOT_LINES(a, true)}\n);out center tags;`);
+    if (!got.json) { full = false; got = await overpass(`[out:json][timeout:30];(\n${SPOT_LINES(a, false)}\n);out center tags;`); }
+    if (!got.json) throw new Error(`需要スポットの取得に失敗しました（地図データのサーバーが${got.err || '応答しません'}${localErr ? '・サイトの地点も読めません' : ''}）`);
+    json = got.json;
+  }
   const spots = [];
   for (const el of json.elements || []) {
     const t = el.tags || {};
@@ -98,6 +136,7 @@ export async function fetchSpots(center, radiusM = 6000) {
     });
   }
   spots.full = full;
+  spots.source = source;
   return spots;
 }
 
