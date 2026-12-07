@@ -854,6 +854,8 @@ svg{display:block}
 .rp-ride .a small{font-size:10px;color:var(--faint);font-weight:500;margin-left:4px}
 .rp-ride .t em{font-style:normal;font-size:11px;font-weight:700;color:var(--muted);background:var(--surface-3);border-radius:5px;padding:1px 6px;margin-left:8px;vertical-align:1px}
 .rp-rides + .rr{border-top:1px solid var(--line)}
+.rp-rides:not([hidden]) + .rr{margin-top:14px}   /* 開いた支払い種別の下をあけ、次の種別とつながって見えないように */
+.rr.pay-fold[aria-expanded="true"]:not(:first-child){margin-top:14px}
 .rp-sec{margin-bottom:18px}
 .find-btn{margin-left:auto}
 .fd-f{display:grid;grid-template-columns:2.6em minmax(0,1fr);align-items:center;gap:8px;margin-top:10px}
