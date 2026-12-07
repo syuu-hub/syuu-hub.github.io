@@ -1,18 +1,18 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=69';
-import { ValhallaClient } from './valhalla.js?v=69';
-import { LocalRouterClient, HybridRouter } from './router.js?v=69';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=69';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=69';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=69';
-import { dropCategory, LIFE_JA } from './life.js?v=69';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=69';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=69';
-import { profText, manualProf } from './profile.js?v=69';
-import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=69';
-import { isOffDay } from './calendar.js?v=69';
-import { isDark, sunTimes, mapColors } from './theme.js?v=69';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=69';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=69';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=70';
+import { ValhallaClient } from './valhalla.js?v=70';
+import { LocalRouterClient, HybridRouter } from './router.js?v=70';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=70';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=70';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=70';
+import { dropCategory, LIFE_JA } from './life.js?v=70';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=70';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=70';
+import { profText, manualProf } from './profile.js?v=70';
+import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=70';
+import { isOffDay } from './calendar.js?v=70';
+import { isDark, sunTimes, mapColors } from './theme.js?v=70';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=70';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=70';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -221,7 +221,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=69', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=70', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -609,7 +609,7 @@ async function refreshDemand() {
   const c = lastFix ? lastFix.point : cfg.lastCenter;
   if (cfg.weatherMode === 'auto' && c && (!refreshDemand.wAt || Date.now() - refreshDemand.wAt > 10 * 60e3)) {
     refreshDemand.wAt = Date.now();
-    try { demand.weather = await fetchWeather(c); } catch { /* 前回値を維持 */ }
+    try { const w = await fetchWeatherInfo(c); demand.weather = w.weather; demand.temp = w.temp; } catch { /* 前回値を維持 */ }
   }
   if (cfg.odptKey && (!refreshDemand.rAt || Date.now() - refreshDemand.rAt > 5 * 60e3)) {
     refreshDemand.rAt = Date.now();
@@ -898,7 +898,7 @@ function render() {
   const lv = demand.level(v.target && demand.areas.get(v.target.key));
   $('s-level').textContent = '需要 ' + '●'.repeat(lv) + '○'.repeat(5 - lv);
 }
-const weatherJa = () => ({ clear: '晴れ', rain: '雨', heavy: '大雨' }[demand.weather] || '') + (demand.railDisruption ? '・鉄道遅延' : '');
+const weatherJa = () => ({ clear: '晴れ', rain: '雨', heavy: '大雨' }[demand.weather] || '') + (demand.temp != null && (demand.temp >= 31 || demand.temp <= 4) ? `・体感${Math.round(demand.temp)}℃` : '') + (demand.railDisruption ? '・鉄道遅延' : '');
 
 function renderStart() {
   if (cfg.demandSource === 'csv') {
@@ -1165,6 +1165,8 @@ function whyLines(e) {
     const why = lc === 'hotel' ? '泊まったお客様の、翌朝のチェックアウトや夕方の外出' : lc === 'station' ? '降ろした時に、次のお客様が待っていることが多い' : `${LIFE_JA[lc] || '施設'}の用事が終わって帰るお客様（降ろしてすぐ次のお客様が乗ることも）`;
     out.push(`お客様の1日：${w.life.name ? `${w.life.name}など、` : ''}このあたりで降ろしたお客様 ${w.life.n}件（${w.life.tod != null ? `${hm(w.life.tod)}ごろに降ろした${LIFE_JA[lc] || '施設'}` : LIFE_JA[lc] || '施設'}）→ ${why}`);
   }
+  if (w.season && w.season.size) out.push(`季節の需要：${[...w.season].join('・')}（初詣・ルミナリエなど、その時期・時刻の人出）`);
+  if (demand._wx > 1.01) out.push(`天気・気温（${weatherJa()}）：歩くのをやめてタクシーに乗る人が増えるので、乗せやすさ ×${demand._wx.toFixed(2)}${demand.weather !== 'clear' ? '。ラッシュ以外は郊外の需要を下げ、観光地は下げています' : ''}`);
   if (w.streets && w.streets.size) out.push(`よく手上げがある通り：${[...w.streets].join('・')}（乗務員の経験。${new Date(demandTime()).getHours()}時台の傾向）`);
   if (w.places && w.places.size) out.push(`登録地点：${[...w.places].slice(0, 3).join('・')}${w.places.size > 3 ? ` ほか${w.places.size - 3}` : ''}`);
   if (w.rides && w.rides.cal > 1.01) out.push(`${demand.social && demand.social.cal}：夜に乗せることが多いエリア（夜の乗車 ${Math.round(w.rides.night * 100)}%）なので ×${w.rides.cal.toFixed(2)}`);
@@ -1185,7 +1187,7 @@ function candItem(e, i, best, maxScore, ctx) {
   const src = (a.why && a.why.src) || {};
   const tot = Object.values(src).reduce((x, y) => x + y, 0) || 1;
   const pct = Math.max(4, Math.round((a.score / (maxScore || 1)) * 100));
-  const segs = ['ride', 'street', 'life', 'event', 'spot', 'other'].filter((k) => src[k] > 0).map((k) => `<span class="cd-seg ${k}" style="width:${(pct * src[k]) / tot}%"></span>`).join('') || `<span class="cd-seg ride" style="width:${pct}%"></span>`;
+  const segs = ['ride', 'street', 'season', 'life', 'event', 'spot', 'other'].filter((k) => src[k] > 0).map((k) => `<span class="cd-seg ${k}" style="width:${(pct * src[k]) / tot}%"></span>`).join('') || `<span class="cd-seg ride" style="width:${pct}%"></span>`;
   const lines = whyLines(e).map((t) => `<li>${escH(t)}</li>`);
   if (ctx.pick === 'demand' && e.searchMin) lines.push(`<li>${escH(`乗せられる確率（ポアソン過程）：このエリアを15分回って 約${Math.round(pickupWithin(e.searchMin, 15) * 100)}%・30分で 約${Math.round(pickupWithin(e.searchMin, 30) * 100)}%`)}</li>`);
   lines.push(`<li class="muted">${escH(`${dirJa(e.diff)} ${e.dist >= 1000 ? (e.dist / 1000).toFixed(1) + 'km' : Math.round(e.dist / 10) * 10 + 'm'}（直線）`)}${
@@ -1203,13 +1205,13 @@ function candItem(e, i, best, maxScore, ctx) {
 const PLAN_BANDS = [[7, 9], [9, 11], [11, 13], [13, 15], [15, 17], [17, 19], [19, 21], [21, 23], [23, 25]];
 function renderPlan() {
   const e = new DemandEngine();
-  for (const k of ['spots', 'csvRides', 'model', 'poiSpots', 'dropRides', 'eventRides', 'eventFeed', 'eventWin', 'weather', 'railDisruption', 'searchMin', 'searchByTime', 'hailRel']) e[k] = demand[k];
+  for (const k of ['spots', 'csvRides', 'model', 'poiSpots', 'dropRides', 'eventRides', 'eventFeed', 'eventWin', 'weather', 'temp', 'railDisruption', 'searchMin', 'searchByTime', 'hailRel']) e[k] = demand[k];
   const now = new Date(), hNow = now.getHours();
   const rows = PLAN_BANDS.map(([a, b]) => {
     const t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), a, 60 * (b - a) / 2);
     e.areas = new Map(); e.update(t, 1);
     const top = [...e.areas.values()].sort((x, y) => y.score - x.score).slice(0, 3);
-    const mark = (x) => { const s = (x.why && x.why.src) || {}; const k = Object.entries(s).sort((p, q) => q[1] - p[1])[0]; return k ? { ride: '乗', street: '通', life: '1日', spot: '街', event: '催' }[k[0]] || '' : ''; };
+    const mark = (x) => { const s = (x.why && x.why.src) || {}; const k = Object.entries(s).sort((p, q) => q[1] - p[1])[0]; return k ? { ride: '乗', street: '通', season: '季', life: '1日', spot: '街', event: '催' }[k[0]] || '' : ''; };
     const cur = hNow >= a && hNow < b;
     return `<span class="t${cur ? ' now' : ''}">${a}〜${b % 24}時${cur ? '（今）' : ''}</span><span class="a">${top.length ? top.map((x) => `${escH((x.name || '需要エリア').slice(0, 14))}<small>（${mark(x)}）</small>`).join('・') : '—'}</span>`;
   });

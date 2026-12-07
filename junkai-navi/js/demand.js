@@ -1,13 +1,14 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=69';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=69';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=70';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=70';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=69';
-import { activeVenues, VENUES } from './events.js?v=69';
-import { returnWeight, LIFE_JA } from './life.js?v=69';
-import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=69';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=69';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=70';
+import { activeVenues, VENUES } from './events.js?v=70';
+import { returnWeight, LIFE_JA } from './life.js?v=70';
+import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=70';
+import { seasonSpotsAt, weatherBoost, rainPeriphery } from './season.js?v=70';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=70';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -65,7 +66,8 @@ export function routeHailSegments(route, ratioAt, from = 0, step = 40, l2 = 2) {
 // （通り抜ける時間は移動の中に入っているので、別には足さない）
 // エリアが1つの時は f ÷（移動 ＋ 探す時間）になり、expectedRevenueRate と同じ
 export const BG_SHARE = 0.2;
-export const STREET_W = 0.6, STREET_GAIN = 1.5, STREET_AREA_MIN = 0.6; // よく手上げがある通り：80mごとにほかの需要の中央値の0.6倍を足す。通りを走る間の乗車の起きやすさは最大2.5倍
+export const STREET_W = 0.6, STREET_GAIN = 1.5, STREET_AREA_MIN = 0.6;
+export const SEASON_W = 1.0; // 季節の需要（初詣・ルミナリエ）：ほかの需要の中央値の何倍か（地点ごとの w を掛ける） // よく手上げがある通り：80mごとにほかの需要の中央値の0.6倍を足す。通りを走る間の乗車の起きやすさは最大2.5倍
 export const HOT_RIDES = 1.5, HOT2 = 3, HOT_HS = 120; // ルートに色を付ける：流しの乗車が近く（約120m。市街地の1ブロックほど）に1.5件分以上（濃くするのは3件分以上）
 export const PASS_MIN = 1.5; // 1つのエリア（約450m）を通り抜ける時間（分）。市街地 20km/h で約1.4分
 export const passProb = (searchMin, passMin = PASS_MIN) => 1 - Math.exp(-passMin / Math.max(0.1, searchMin));
@@ -115,6 +117,8 @@ export class DemandEngine {
     this.meanFare = 0;
     this.social = null; // 今の暮らしのリズム（休みの前の夜・社会の暦） // 需要が中くらいのエリアで、乗車が見つかるまでの平均の時間（分）。営業ログの空車の時間から
     this.weather = 'clear'; // clear | rain | heavy
+    this.temp = null; // 体感温度（℃）。暑さ・寒さで歩くのをやめてタクシーに乗る（js/season.js）
+    this._wx = 1; // 雨・暑さ・寒さで乗車が見つかりやすくなる倍率
     this.railDisruption = false;
     this.searchByTime = null; // 時間帯ごとの乗車の起きやすさ（1時間あたり。model.js の pickupRateByTime）。あれば searchMin を時刻で変える
     this.hailRel = null; // 時間帯ごとの手上げの起きやすさ（1日の一番高い時を1）。よく手上げがある通りの時間の傾向に使う
@@ -133,7 +137,10 @@ export class DemandEngine {
     const sc = socialCalendar(now);
     this.social = { pre: isPreOffNight(now), cal: sc ? sc.label : null, dow: false };
     // why：なぜ需要があるか（候補のエリアの画面で見せる）。src は出どころごとの需要の合計
+    // 雨・暑さ・寒さ（js/season.js）：乗車が見つかるまでの時間が短くなる。雨のラッシュ以外は郊外の需要が減る
+    this._wx = weatherBoost(this.weather, this.temp, now);
     const add = (p, v, name, w, src = 'other') => {
+      v *= rainPeriphery(p, this.weather, now);
       const k = cellKey(p);
       let a = raw.get(k);
       if (!a) { a = { score: 0, name: null, nameW: -1, pts: [], why: { src: {} } }; raw.set(k, a); }
@@ -298,6 +305,17 @@ export class DemandEngine {
       }
     }
 
+    // 季節の需要（初詣・ルミナリエなど。js/season.js）：その時期・時刻だけ、ほかの需要の中央値の w 倍を足す
+    const ss = seasonSpotsAt(now);
+    if (ss.length) {
+      const vals = [...raw.values()].map((a) => a.score).sort((x, y) => x - y);
+      const med = vals.length ? vals[vals.length >> 1] : 1;
+      for (const { s, f } of ss) {
+        const a = add([s.lng, s.lat], SEASON_W * f * s.w * med, s.name, 2 + f, 'season');
+        (a.why.season || (a.why.season = new Set())).add(s.name);
+      }
+    }
+
     const next = new Map();
     const keys = new Set([...raw.keys(), ...this.areas.keys()]);
     for (const k of keys) {
@@ -356,7 +374,8 @@ export class DemandEngine {
     const a = this.areas.get(cellKey(p));
     const dens = a ? a.dens || a.score * a.score : 0;
     const st = this.hailStreets && this._now ? streetAt(p, this._now, this._off, this.hailRel) : null;
-    return (Math.max(dens, BG_SHARE * refDens) / Math.max(1e-9, refDens) / Math.max(0.1, this.searchMin)) * (1 + STREET_GAIN * (st ? st.f : 0));
+    // 雨・暑さ・寒さの時は乗車が見つかりやすく（_wx）、手上げの通りはさらに（近くで手を挙げる人が増える）
+    return (Math.max(dens, BG_SHARE * refDens) / Math.max(1e-9, refDens) / Math.max(0.1, this.searchMin / (this._wx || 1))) * (1 + STREET_GAIN * (st ? st.f : 0) * (this._wx || 1));
   }
   fareAt(p) { const a = this.areas.get(cellKey(p)); return (a && a.fare) || 1; }
 

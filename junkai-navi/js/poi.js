@@ -1,7 +1,8 @@
 // 街の成り立ち（駅・ホテル・病院・繁華街・商業施設・登録地点）からの需要の見込み
 // 人の行動の決まった流れ（通勤・宿泊・通院・飲食・買い物）ごとの、時間帯の傾向・曜日・天気・鉄道の乱れ
-import { profFactor } from './profile.js?v=69';
-import { isOffDay, isNight, serviceDay, socialCalendar } from './calendar.js?v=69';
+import { profFactor } from './profile.js?v=70';
+import { isOffDay, isNight, serviceDay, socialCalendar } from './calendar.js?v=70';
+import { isRush } from './season.js?v=70';
 
 // 時間帯プロファイル（0〜23時、0〜1）
 export const P = {
@@ -42,10 +43,13 @@ export function timeFactor(cat, date, spot = null) {
   return f;
 }
 
-export function weatherFactor(cat, weather) {
+// 天気：雨の日はタクシーに乗る人が増える。ただし観光（外を歩く用事）は出かけるのをやめる人が多い。
+// ラッシュの時間帯は、駅から雨を避けて乗る人がさらに増える（Chen ほか 2017：雨のラッシュは需要が増える）
+export function weatherFactor(cat, weather, date = null) {
   if (!weather || weather === 'clear') return 1;
   const heavy = weather === 'heavy';
-  if (cat === 'station') return heavy ? 2.0 : 1.6;
+  if (cat === 'sight') return heavy ? 0.4 : 0.6;
+  if (cat === 'station') return (heavy ? 2.0 : 1.6) * (date && isRush(date) ? 1.25 : 1);
   return heavy ? 1.7 : 1.4;
 }
 
@@ -53,7 +57,7 @@ export function weatherFactor(cat, weather) {
 
 // 1つの地点の、時刻 date の需要の見込み（相対的な重み）
 export function poiWeight(s, date, weather = 'clear', rail = false) {
-  let v = (BASE[s.cat] || 0.3) * timeFactor(s.cat, date, s) * weatherFactor(s.cat, weather);
+  let v = (BASE[s.cat] || 0.3) * timeFactor(s.cat, date, s) * weatherFactor(s.cat, weather, date);
   if (s.cat === 'station' && rail) v *= 1.8;
   // タクシーアナライザから取り込んだ地点は、乗車が多いほど重く（1回=1倍、4回=1.5倍、上限3倍）
   if (s.rides > 1) v *= Math.min(3, 0.5 + 0.5 * Math.sqrt(s.rides));

@@ -140,17 +140,21 @@ export async function fetchSpots(center, radiusM = 6000, { local = LOCAL_SPOTS_U
   return spots;
 }
 
-export async function fetchWeather([lng, lat]) {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&current=precipitation,weather_code&timezone=Asia%2FTokyo`;
-  const res = await fetchT(url, {}, 10000);
-  if (!res.ok) throw new Error('天気の取得に失敗しました');
-  const j = await res.json();
+// 天気と体感温度：{ weather: clear | rain | heavy, temp: 体感温度（℃。取れなければ null） }
+export function readWeather(j) {
   const mm = j.current?.precipitation ?? 0;
   const code = j.current?.weather_code ?? 0;
-  if (mm >= 4 || [65, 67, 75, 82, 86, 95, 96, 99].includes(code)) return 'heavy';
-  if (mm > 0.1 || (code >= 51 && code <= 86)) return 'rain';
-  return 'clear';
+  const t = j.current?.apparent_temperature ?? j.current?.temperature_2m;
+  const weather = mm >= 4 || [65, 67, 75, 82, 86, 95, 96, 99].includes(code) ? 'heavy' : mm > 0.1 || (code >= 51 && code <= 86) ? 'rain' : 'clear';
+  return { weather, temp: typeof t === 'number' && isFinite(t) ? t : null };
 }
+export async function fetchWeatherInfo([lng, lat]) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&current=precipitation,weather_code,temperature_2m,apparent_temperature&timezone=Asia%2FTokyo`;
+  const res = await fetchT(url, {}, 10000);
+  if (!res.ok) throw new Error('天気の取得に失敗しました');
+  return readWeather(await res.json());
+}
+export async function fetchWeather(c) { return (await fetchWeatherInfo(c)).weather; }
 
 // ODPT の運行情報から「平常運転」以外を検出
 export async function fetchRailDisruption(consumerKey) {

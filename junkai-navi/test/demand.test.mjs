@@ -10,6 +10,8 @@ import { importAnalyzerCsv, decodeCsv } from '../js/csv.js';
 import { rideType } from '../js/csv.js';
 import { fitModel, timeWeight, nowInfo, prep, pickupRate } from '../js/model.js';
 import { isHoliday, isOffDay, isPreOffNight, socialCalendar, payday } from '../js/calendar.js';
+import { hatsumode, luminarie, tempFactor, weatherBoost, rainPeriphery, seasonSpotsAt } from '../js/season.js';
+import { readWeather } from '../js/sources.js';
 import { cumulative, destination, haversine, snapToRoute } from '../js/geo.js';
 DemandEngine.useStreets = false; // よく手上げがある通り（神戸）は下の専用のテストで確かめる
 
@@ -450,6 +452,33 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   dm.update(new Date(T('12:30')), 1); const sNoon = dm.searchMin;
   dm.update(new Date(T('18:30')), 1);
   ok(sNoon > 2 * dm.searchMin, `乗車までの時間は時間帯で変わる（昼 ${sNoon.toFixed(0)}分・夕方 ${dm.searchMin.toFixed(0)}分）`);
+}
+
+
+// ===== 季節・気温・天気（ネット上の資料・研究から。js/season.js） =====
+{
+  const J = (s) => new Date(s + '+09:00');
+  ok(hatsumode(J('2027-01-01T01:00:00')) === 1 && hatsumode(J('2027-01-02T13:00:00')) > 0.5 && hatsumode(J('2027-01-02T05:00:00')) === 0 && hatsumode(J('2027-01-20T13:00:00')) === 0, '初詣：元日の0〜3時と三が日の昼');
+  ok(luminarie(J('2027-02-01T21:00:00')) === 1 && luminarie(J('2027-02-01T18:00:00')) === 0.5 && luminarie(J('2027-02-01T12:00:00')) === 0 && luminarie(J('2027-02-10T21:00:00')) === 0, 'ルミナリエ：期間中の夕方〜、消灯の前後が一番多い');
+  ok(seasonSpotsAt(J('2027-01-01T01:00:00')).some((x) => x.s.id === 'ikuta') && seasonSpotsAt(J('2026-12-08T13:00:00')).length === 0, 'ふだんの日は季節の地点は無し');
+  ok(tempFactor(36, J('2026-08-03T14:00:00')) > 1.2 && tempFactor(36, J('2026-08-03T22:00:00')) === 1 && tempFactor(-1, J('2027-01-20T21:00:00')) > 1.2 && tempFactor(18, J('2026-10-03T14:00:00')) === 1, '猛暑日の昼・真冬日の夜は乗る人が増える（ふつうの気温は変えない）');
+  ok(weatherBoost('heavy', 36, J('2026-08-03T14:00:00')) === 1.8, '雨・暑さを合わせても上限1.8倍');
+  ok(rainPeriphery([135.0700, 34.6400], 'rain', J('2026-12-08T13:00:00')) < 0.9 && rainPeriphery([135.0700, 34.6400], 'rain', J('2026-12-08T08:00:00')) === 1 && rainPeriphery([135.1960, 34.6940], 'rain', J('2026-12-08T13:00:00')) === 1, '雨のラッシュ以外は郊外（垂水のあたり）を下げ、三宮・ラッシュは下げない');
+  ok(isOffDay(J('2026-08-14T10:00:00')) && isOffDay(J('2026-12-29T10:00:00')) && socialCalendar(J('2027-03-19T21:00:00')).key === 'kansou', 'お盆・12/29は休日扱い、3月下旬の夜は歓送迎会');
+  const w = readWeather({ current: { precipitation: 0, weather_code: 1, temperature_2m: 34, apparent_temperature: 37.2 } });
+  ok(w.weather === 'clear' && w.temp === 37.2, '天気の応答から体感温度を読む');
+  // 元日の深夜は生田神社が行き先の候補に、雨の日は観光地を下げる
+  DemandEngine.useStreets = false;
+  const d1 = new DemandEngine();
+  d1.spots.push({ id: 'a', name: '三宮駅', lng: 135.1955, lat: 34.6950, cat: 'station' }, { id: 'b', name: 'ホテル', lng: 135.1700, lat: 34.6800, cat: 'hotel' });
+  d1.update(J('2027-01-01T01:00:00'), 1);
+  const ik = [...d1.areas.values()].find((a) => a.why && a.why.season);
+  ok(ik && /生田神社/.test(ik.name), `元日の深夜：${ik ? ik.name : 'なし'}が行き先の候補`);
+  const rs = (wx) => { const d = new DemandEngine(); d.weather = wx; d.spots.push({ id: 's', name: '観光地', lng: 135.1886, lat: 34.6830, cat: 'sight' }, { id: 't', name: '駅', lng: 135.1955, lat: 34.6950, cat: 'station' }); d.update(J('2026-12-05T14:00:00'), 1); const a = [...d.areas.values()]; const g = (n) => a.find((x) => x.name === n).score; return g('観光地') / g('駅'); };
+  ok(rs('rain') < 0.7 * rs('clear'), `雨の日は観光地を駅より下げる（晴れ ${rs('clear').toFixed(2)} → 雨 ${rs('rain').toFixed(2)}）`);
+  const dh = new DemandEngine(); dh.spots.push({ id: 't', name: '駅', lng: 135.1955, lat: 34.6950, cat: 'station' }); dh.update(J('2026-08-03T14:00:00'), 1);
+  const r0 = dh.rateAt([135.1955, 34.6950]); dh.temp = 37; dh.update(J('2026-08-03T14:00:00'), 1);
+  ok(dh.rateAt([135.1955, 34.6950]) > 1.2 * r0, '猛暑日は乗車が見つかりやすい（ルートの点数に効く）');
 }
 
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS');

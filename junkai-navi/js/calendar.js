@@ -1,5 +1,6 @@
 // 日本の祝日・休日（需要は土日と同じ傾向になるので、平日／休日の区別に使う）
-// 祝日法の決まり（固定日・ハッピーマンデー・春分／秋分・振替休日・国民の休日）から計算する。年末年始（12/30〜1/3）も休日扱い
+// 祝日法の決まり（固定日・ハッピーマンデー・春分／秋分・振替休日・国民の休日）から計算する。
+// 年末年始（12/29〜1/3。多くの会社は12/28が仕事納め）・お盆（8/13〜8/15）も休日扱い（通勤・出張が少ない。ビジネス需要の閑散期）
 
 const nthMonday = (y, m, n) => { const first = new Date(y, m - 1, 1).getDay(); return 1 + ((8 - first) % 7) + (n - 1) * 7; };
 const vernal = (y) => Math.floor(20.8431 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4));
@@ -38,7 +39,8 @@ export function isHoliday(date) {
 export function isOffDay(date) {
   const dow = date.getDay(), m = date.getMonth() + 1, d = date.getDate();
   if (dow === 0 || dow === 6) return true;
-  if ((m === 12 && d >= 30) || (m === 1 && d <= 3)) return true;
+  if ((m === 12 && d >= 29) || (m === 1 && d <= 3)) return true;
+  if (m === 8 && d >= 13 && d <= 15) return true;
   return isHoliday(date);
 }
 
@@ -65,12 +67,14 @@ export function payday(y, m) {
 // 社会の暦で夜の需要が増える時期（夜だけ）。mult は、夜に乗せることが多いエリアへの倍率（理論からの初期値）
 //   給料日から3日間の夜：収入が入ると支出（外食・娯楽）が増える（Stephens 2003、Gelman ほか 2014）
 //   忘年会（12/1〜12/28の夜）・新年会（1/6〜1/25の夜）：年末年始の宴会の慣習
+//   歓送迎会（3/15〜4/15の夜）：年度末・新年度の異動・入社の宴会
 export function socialCalendar(d) {
   if (!isNight(d)) return null;
   const s = serviceDay(d), m = s.getMonth() + 1, day = s.getDate();
   const out = [];
   if (m === 12 && day <= 28) out.push({ key: 'bonen', label: '忘年会シーズンの夜', mult: 1.2 });
   if (m === 1 && day >= 6 && day <= 25) out.push({ key: 'shinnen', label: '新年会シーズンの夜', mult: 1.1 });
+  if ((m === 3 && day >= 15) || (m === 4 && day <= 15)) out.push({ key: 'kansou', label: '歓送迎会シーズンの夜', mult: 1.1 });
   const pd = payday(s.getFullYear(), s.getMonth());
   const diff = Math.round((s - pd) / 864e5);
   if (diff >= 0 && diff <= 3) out.push({ key: 'payday', label: '給料日のあとの夜', mult: 1.15 });
