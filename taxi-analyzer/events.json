@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-06",
+ "updated": "2026-12-07",
  "status": {
   "world": 11,
-  "kih": 21,
+  "kih": 22,
   "bunka": 30,
   "kcc": 16,
   "vissel": 3,
@@ -12,57 +12,6 @@
   "ships": 51
  },
  "events": [
-  {
-   "date": "2026-12-06",
-   "start": "15:00",
-   "end": "17:30",
-   "venue": "ワールド記念ホール",
-   "cap": 8000,
-   "title": "GENERATIONS LIVE TOUR 2026 \"PARALLEL QUEST\"",
-   "contact": "ｻｳﾝﾄﾞｸﾘｴｰﾀｰ （平日12:00～15:00※祝日を除く） 06-6357-4400",
-   "url": "https://m.tribe-m.jp/artist/index/37",
-   "src": "world"
-  },
-  {
-   "date": "2026-12-06",
-   "start": "15:30",
-   "end": "18:00",
-   "venue": "神戸文化ホール 中ホール",
-   "cap": 900,
-   "title": "音楽共催公演 神戸シャンソン・ポピュレール2026",
-   "open": "15:00",
-   "price": "一般 ：4,500円 友の会：4,000円 全席自由",
-   "contact": "（一社）日仏友好シャンソンKAKEHASHI事務局 （月～金10：00～16：00） 電話番号：078-381-6202 FAX：078‐381-6203",
-   "url": "https://www.kobe-bunka.jp/hall/schedule/event/music/21335/",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-12-06",
-   "start": "18:00",
-   "end": "20:30",
-   "venue": "神戸国際会館こくさいホール",
-   "cap": 2000,
-   "title": "LAWSON presents 夏川椎菜 as mona 3rdワンマンライブ motto☆motto愛を歌おうぜ♡",
-   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2237",
-   "performer": "キャスト 夏川椎菜（mona役） バンドメンバー Guitar Oji／中西 Bass kyo Keyboard 宇都圭輝 Drums AtsuyuK! ゲス…",
-   "price": "＜全席指定＞ SS席 14,000円（税込） S席 12,000円（税込） A席 9,000円（税込） 学生席 5,000円（税込） ＜グッズ付きチケット＞ SS席 21,000円（税込） S席 1…",
-   "contact": "ソーゴー大阪 06-6344-3326（平日14:00～16:00）",
-   "open": "17:00",
-   "src": "kih"
-  },
-  {
-   "date": "2026-12-06",
-   "start": null,
-   "end": null,
-   "venue": "GLION ARENA KOBE",
-   "cap": 10000,
-   "title": "2026-27 大同生命SV.LEAGUE MEN　大阪ブルテオン vs ジェイテクトSTINGS愛知",
-   "url": "https://www.totteikobe.jp/event/article/28643",
-   "contact": "大阪ブルテオン ファンクラブ事務局（TEL:050-8889-0260） 営業時間：平日 10:00～17:00",
-   "official": "https://www.osaka-bluteon.com/homegame/2026-27/261205-1206/",
-   "sport": true,
-   "src": "glion"
-  },
   {
    "date": "2026-12-07",
    "start": "14:00",
@@ -841,6 +790,30 @@
    "tons": 34138,
    "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
    "src": "ships"
+  },
+  {
+   "date": "2027-01-06",
+   "start": null,
+   "end": null,
+   "venue": "神戸国際会館こくさいホール",
+   "cap": 2000,
+   "title": "【貸切公演】新春吉本お笑いバラエティーショー",
+   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2270",
+   "performer": "【貸切公演】",
+   "contact": "■主催者へお問い合わせください",
+   "src": "kih"
+  },
+  {
+   "date": "2027-01-07",
+   "start": null,
+   "end": null,
+   "venue": "神戸国際会館こくさいホール",
+   "cap": 2000,
+   "title": "【貸切公演】新春吉本お笑いバラエティーショー",
+   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2270",
+   "performer": "【貸切公演】",
+   "contact": "■主催者へお問い合わせください",
+   "src": "kih"
   },
   {
    "date": "2027-01-08",
