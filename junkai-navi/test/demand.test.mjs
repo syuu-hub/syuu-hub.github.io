@@ -403,7 +403,7 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   ok(dm.hotRatioAt(onFl) >= 1 && dm.hotRatioAt([135.2050, 34.6950]) < 1, `ルートの手上げの色：フラワーロードの上は「多め」以上（${dm.hotRatioAt(onFl).toFixed(2)}）、関係ない所は塗らない`);
   ok(dm.rateAt(onFl) > 1.5 * dm.rateAt([135.2050, 34.6950]), '通りを走る間は乗車が起きやすい（ルートの選び方に効く）');
   const a = [...dm.areas.values()].find((x) => x.why && x.why.streets && x.why.streets.has(fl.name));
-  ok(a && a.why.src.street > 0, `行き先の候補に、よく手上げがある通りが入る（${a ? a.name : 'なし'}）`);
+  ok(!a && ![...dm.areas.values()].some((x) => x.why && x.why.src && x.why.src.street > 0), '手上げの通りは行き先の候補にしない（今のルート上の部分だけに効く）');
   DemandEngine.useStreets = false;
   const d0 = new DemandEngine(); d0.spots.push({ id: 's', name: '遠くの駅', lng: 135.2100, lat: 34.6800, cat: 'station' }); d0.update(noon, 1);
   ok(d0.hotRatioAt(onFl) < 1, '切れば通りの見込みは入らない');
