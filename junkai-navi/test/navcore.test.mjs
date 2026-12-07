@@ -64,6 +64,7 @@ for (let i = 0; i < 20 && !nav.route; i++) await sleep();
 assert(nav.route, '初期ルートが作られる');
 
 let switches = 0, extends_ = 0, reroutes = 0;
+const addedPerExtend = []; let beforeKeys = new Set();
 let snapshot = null; // 確定区間内の形状
 let minAhead = Infinity;
 const driven = []; // 走った位置（約40m四方のマス）
@@ -91,6 +92,7 @@ for (let step = 0; step < 3600; step++) {
   const aheadPts = [];
   for (let d = beforeAlong; d <= before.length; d += 100) aheadPts.push(pointAt(before, d).point);
 
+  beforeKeys = new Set(nav.tour.map((x) => x.area.key));
   const v = 12;
   let p = pointAt(nav.route, nav.along + v).point;
   if (step >= 2500 && step < 2504) p = destination(p, 90, 150); // ルート逸脱
@@ -101,6 +103,7 @@ for (let step = 0; step < 3600; step++) {
   if (nav.route !== before && lastRouteEvent && lastRouteEvent.mode === 'reroute') { reroutes++; lastRouteEvent = null; }
   if (nav.route !== before && lastRouteEvent && lastRouteEvent.mode !== 'reroute') {
     if (lastRouteEvent.mode === 'switch') switches++; else extends_++;
+    if (lastRouteEvent.mode === 'extend') addedPerExtend.push(nav.tour.filter((x) => !beforeKeys.has(x.area.key)).length);
     // 先へつなぐ時は、走る先のルートを1mも変えない（終わりに足すだけ）
     if (lastRouteEvent.mode === 'extend') {
       let dev = 0;
@@ -519,6 +522,8 @@ function ok(c, m) { assert(c, m); if (c) console.log('OK:', m); }
   process.off('unhandledRejection', onRej);
 }
 
+assert(addedPerExtend.length > 0 && addedPerExtend.every((k) => k <= 1), `近づくにつれて1か所ずつ増やす（先へつなぐたびに足したエリア：${addedPerExtend.slice(0, 12).join(',')}）`);
+console.log(`先へつなぐたびに足したエリアの数：${addedPerExtend.join(',')}`);
 console.log(`走行 3600秒 / 接続 ${extends_} 回 / 需要変化による切替 ${switches} 回 / 逸脱リルート ${reroutes} 回 / API呼び出し ${fakeRouter.calls} 回 / 音声 ${voices.length} 件`);
 console.log('音声例:', voices.slice(0, 4));
 console.log(fails ? `FAILED: ${fails}` : 'ALL PASS');
