@@ -4037,7 +4037,7 @@ function openEvent(i) {
       ${row('次の港', esc(e.to || ''))}
       ${row('総トン数', e.tons ? e.tons.toLocaleString() + 'トン（乗客 約' + (e.cap || 0).toLocaleString() + '人）' : '')}
       ${row('料金', esc(e.price || ''))}
-      ${row(e.day ? '主催' : '問い合わせ', esc(e.contact || ''))}
+      ${e.day ? row('主催', esc(e.contact || '')) : ''}
     </div>
     <div class="ev-links">${link(official, '公式サイト')}${link(page, '会場の詳細ページ')}</div>`;
   $('#evSheet .rp-body').scrollTop = 0;
