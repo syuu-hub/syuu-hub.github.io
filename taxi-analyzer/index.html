@@ -409,6 +409,14 @@ svg{display:block}
 .inf-list li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:14px;align-items:start;padding:11px 0}
 .inf-filt{margin:-2px 0 12px}
 .inf-filt button{height:32px;padding:0 14px;font-size:12px}
+/* 種類で絞り込む：横にスクロール。選んだ種類は種類の色、選んでいないものは灰色 */
+.inf-gf{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-4px -16px 12px;padding:0 16px}
+.inf-gf::-webkit-scrollbar{display:none}
+.inf-gf button{flex:none;height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--line-2);font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.inf-gf button small{font-size:10px;font-weight:600;color:var(--faint)}
+.inf-gf button[aria-pressed="true"]{color:color-mix(in srgb,var(--gc,var(--text)) 82%,#fff);border-color:color-mix(in srgb,var(--gc,var(--text)) 55%,transparent);background:color-mix(in srgb,var(--gc,var(--text)) 16%,transparent)}
+.inf-gf button[aria-pressed="true"] small{color:inherit;opacity:.75}
+.inf-gf .clr{color:var(--text)}
 .ev-li{position:relative;padding-right:18px}
 .ev-li .ev-more{font-size:12px;color:var(--muted);font-weight:700}
 .ev-li .ev-go{position:absolute;right:0;top:50%;transform:translateY(-50%);color:var(--faint);font-size:20px;line-height:1}
@@ -1279,6 +1287,7 @@ svg{display:block}
     <section class="view pane" data-view="info" hidden><div class="view-body">
       <header class="view-head"><h2>情報</h2><button class="mini" data-go="home" aria-label="ホームに戻る"><i></i><span class="mini-st"></span><span class="mini-sales num"></span></button></header>
       <div class="seg inf-filt" id="infoFilt"><button data-if="main">主な</button><button data-if="all">すべて</button></div>
+      <div class="inf-gf" id="infoGenre" role="group" aria-label="種類で絞り込む"></div>
       <div id="infoBody"></div>
     </div></section>
 
@@ -3915,13 +3924,23 @@ const INFO = { tab: 'ev' };
 function renderInfo() {
   $$('#infoFilt [data-if]').forEach(b => b.setAttribute('aria-pressed', b.dataset.if === (S.settings.infoAll ? 'all' : 'main')));
   const body = $('#infoBody');
+  $('#infoGenre').hidden = true;
   if (!EVENTS) { body.innerHTML = '<div class="ana-card"><div class="ana-empty">イベント情報を読み込めません</div></div>'; return; }
   const d0 = new Date(); d0.setHours(0, 0, 0, 0);
   const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const end = new Date(d0); end.setDate(end.getDate() + 30);
   const from = key(d0), to = key(end), now = new Date(), nowHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   // 主な：1,500人以上の会場（小さいホールや会議室の催しは「すべて」で）
-  const list = EVENTS.filter(e => e.date >= from && e.date <= to && !(e.date === from && e.end && e.end < nowHM) && (S.settings.infoAll || (e.cap || 0) >= 1500));
+  let list = EVENTS.filter(e => e.date >= from && e.date <= to && !(e.date === from && e.end && e.end < nowHM) && (S.settings.infoAll || (e.cap || 0) >= 1500));
+  // 種類で絞り込む（いくつでも選べる。何も選ばなければすべて）。今の一覧にある種類だけボタンを出す
+  const cnt = new Map();
+  for (const e of list) { const g = genreOf(e) || 'その他'; cnt.set(g, (cnt.get(g) || 0) + 1); }
+  const gs = [...cnt.keys()].sort((a, b) => GENRE_ORDER.indexOf(a) - GENRE_ORDER.indexOf(b));
+  const sel = (S.settings.infoGenres || []).filter(g => cnt.has(g));
+  $('#infoGenre').innerHTML = (sel.length ? '<button class="clr" data-ig="">✕ 絞り込みをやめる</button>' : '') +
+    gs.map(g => `<button data-ig="${esc(g)}" aria-pressed="${sel.includes(g)}" style="--gc:${GENRE_C[g] || '#7D8796'}">${esc(g)}<small class="num">${cnt.get(g)}</small></button>`).join('');
+  $('#infoGenre').hidden = gs.length < 2 && !sel.length;
+  if (sel.length) list = list.filter(e => sel.includes(genreOf(e) || 'その他'));
   if (!list.length) { body.innerHTML = '<div class="ana-card"><div class="ana-empty">1か月以内のイベントはありません</div></div>'; return; }
   const byDay = new Map();
   for (const e of list) { if (!byDay.has(e.date)) byDay.set(e.date, []); byDay.get(e.date).push(e); }
@@ -3988,6 +4007,9 @@ const evTitle = e => e.ship ? (e.title || '').replace(/^客船\s*/, '') : e.titl
 // 種類ごとの色（赤は注意の色なので使わない。学会・展示会など仕事・学びの催しはまとめて灰色）
 const GENRE_C = { 野球: '#6FB58A', サッカー: '#5FAAA2', バスケ: '#CC8B57', バレー: '#C8AA55', ラグビー: '#94AC62', 格闘技: '#A983B0', スポーツ: '#86A894',
   音楽: '#C7819F', クラシック: '#8E88C6', 演劇: '#C08C88', 'お笑い・演芸': '#C9A27A', 'ダンス・バレエ': '#6AA4BC', 客船: '#6C92C8' };
+// 絞り込みのボタンの並び（スポーツ → 楽しむ催し → 客船 → 仕事・学び）
+const GENRE_ORDER = ['野球', 'サッカー', 'バスケ', 'バレー', 'ラグビー', '格闘技', 'スポーツ', '音楽', 'クラシック', '演劇', 'お笑い・演芸', 'ダンス・バレエ', '客船',
+  '学会', '展示会', '就職・進学', '講演・講座', '式典・発表会', '見学会', 'その他'];
 const genreChip = e => { const g = genreOf(e); return g ? `<span class="inf-gn" style="--gc:${GENRE_C[g] || '#7D8796'}">${g}</span>` : ''; };
 // グッズ販売の時刻は、開演（開始）の30分以上前のものだけ出す（不確かなものは出さない）
 const goodsOk = e => { const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); return !!(e.goodsStart && e.start && !e.ship && m(e.goodsStart) <= m(e.start) - 30); };
@@ -4021,6 +4043,13 @@ function openEvent(i) {
   $('#evSheet .rp-body').scrollTop = 0;
   openSheet($('#evSheet'));
 }
+$('#infoGenre').addEventListener('click', e => {
+  const b = e.target.closest('[data-ig]'); if (!b) return;
+  haptic();
+  const g = b.dataset.ig, cur = S.settings.infoGenres || [];
+  S.settings.infoGenres = !g ? [] : cur.includes(g) ? cur.filter(x => x !== g) : [...cur, g];
+  saveSoon(); const x = $('#infoGenre').scrollLeft; renderInfo(); $('#infoGenre').scrollLeft = x; $('#infoBody').closest('.view-body')?.scrollTo?.({ top: 0 });
+});
 $('#infoFilt').addEventListener('click', e => { const b = e.target.closest('[data-if]'); if (!b) return; haptic(); S.settings.infoAll = b.dataset.if === 'all'; saveSoon(); renderInfo(); });
 $('#infoBody').addEventListener('click', e => { const li = e.target.closest('[data-evi]'); if (li) { haptic(); openEvent(+li.dataset.evi); } });
 // 次の営業のイベントの行 → 情報ページのその日へ
