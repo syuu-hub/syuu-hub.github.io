@@ -1,18 +1,18 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=68';
-import { ValhallaClient } from './valhalla.js?v=68';
-import { LocalRouterClient, HybridRouter } from './router.js?v=68';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=68';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=68';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=68';
-import { dropCategory, LIFE_JA } from './life.js?v=68';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=68';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=68';
-import { profText, manualProf } from './profile.js?v=68';
-import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=68';
-import { isOffDay } from './calendar.js?v=68';
-import { isDark, sunTimes, mapColors } from './theme.js?v=68';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=68';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=68';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=69';
+import { ValhallaClient } from './valhalla.js?v=69';
+import { LocalRouterClient, HybridRouter } from './router.js?v=69';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=69';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=69';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=69';
+import { dropCategory, LIFE_JA } from './life.js?v=69';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=69';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=69';
+import { profText, manualProf } from './profile.js?v=69';
+import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=69';
+import { isOffDay } from './calendar.js?v=69';
+import { isDark, sunTimes, mapColors } from './theme.js?v=69';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=69';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=69';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -221,7 +221,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=68', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=69', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -750,16 +750,22 @@ function drawRoute() {
   drawHail();
 }
 
-// 下の表示の「手上げ」：この先で一番近い、手上げの多い道（3km以内）
+// 手上げを出すのは今の区間（今いる所 → 次のポイント）だけ。次のポイントより先のルートには出さない
+function hailEnd() {
+  const x = nav.tour.filter((y) => !y.passed && y.at != null && y.at > nav.along + 5).sort((p, q) => p.at - q.at)[0];
+  return x ? Math.min(x.at, nav.route.length) : nav.route.length;
+}
+// 下の表示の「手上げ」：この先で一番近い、手上げの多い道（3km以内・今の区間の中）
 function hailText() {
   if (cfg.hailOn === false || !nav.route || !drawHail.cache) return '';
-  const a = nav.along;
+  const a = nav.along, end = hailEnd();
   const segs = drawHail.cache.segs;
-  const i = segs.findIndex((x) => x.to > a + 10 && x.from - a < 3000);
+  const i = segs.findIndex((x) => x.to > a + 10 && x.from - a < 3000 && x.from < end);
   if (i < 0) return '';
   // 続いている区間（多め・とても多い）は1つにまとめる
   const g = { from: segs[i].from, to: segs[i].to };
   for (let k = i + 1; k < segs.length && segs[k].from <= g.to + 1; k++) g.to = segs[k].to;
+  g.to = Math.min(g.to, end);
   if (g.from <= a) return `✋手上げ 走行中（あと${fmtDist(g.to - a)}）`;
   return `✋手上げ ${fmtDist(g.from - a)}先（約${fmtDist(g.to - g.from)}）`;
 }
@@ -774,17 +780,18 @@ function drawHail() {
     drawHail.cache = { rid, gen: hailGen, ...routeHailSegments(nav.route, (p) => hailDemand.hotRatioAt(p), 0, 25, hailDemand.hotLevel2()) };
   }
   const startAt = puckAnim.route === nav.route && puckAnim.along != null ? Math.min(puckAnim.along, nav.along) : nav.along;
-  const key = `${rid}|${hailGen}|${Math.floor(startAt / 20)}`; // 電池の節約：20m進むごと
+  const endAt = hailEnd();
+  const key = `${rid}|${hailGen}|${Math.floor(startAt / 20)}|${Math.round(endAt)}`; // 電池の節約：20m進むごと
   if (key === drawHail.key) return;
   drawHail.key = key;
   const { segs, peaks } = drawHail.cache;
   const features = [];
   for (const g of segs) {
-    if (g.to <= startAt) continue;
-    const c = sliceRoute(nav.route, Math.max(g.from, startAt), g.to);
+    if (g.to <= startAt || g.from >= endAt) continue;
+    const c = sliceRoute(nav.route, Math.max(g.from, startAt), Math.min(g.to, endAt));
     if (c.length >= 2) features.push({ type: 'Feature', properties: { level: g.level }, geometry: { type: 'LineString', coordinates: c } });
   }
-  for (const pk of peaks.filter((x) => x.at > startAt + 30).slice(0, 3)) {
+  for (const pk of peaks.filter((x) => x.at > startAt + 30 && x.at < endAt).slice(0, 3)) {
     features.push({ type: 'Feature', properties: { level: pk.ratio >= 2 ? 2 : 1 }, geometry: { type: 'Point', coordinates: pk.point } });
   }
   src.setData({ type: 'FeatureCollection', features });
