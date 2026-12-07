@@ -462,7 +462,19 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   ok(luminarie(J('2027-02-01T21:00:00')) === 1 && luminarie(J('2027-02-01T18:00:00')) === 0.5 && luminarie(J('2027-02-01T12:00:00')) === 0 && luminarie(J('2027-02-10T21:00:00')) === 0, 'ルミナリエ：期間中の夕方〜、消灯の前後が一番多い');
   ok(seasonSpotsAt(J('2027-01-01T01:00:00')).some((x) => x.s.id === 'ikuta') && seasonSpotsAt(J('2026-12-08T13:00:00')).length === 0, 'ふだんの日は季節の地点は無し');
   ok(tempFactor(36, J('2026-08-03T14:00:00')) > 1.2 && tempFactor(36, J('2026-08-03T22:00:00')) === 1 && tempFactor(-1, J('2027-01-20T21:00:00')) > 1.2 && tempFactor(18, J('2026-10-03T14:00:00')) === 1, '猛暑日の昼・真冬日の夜は乗る人が増える（ふつうの気温は変えない）');
-  ok(weatherBoost('heavy', 36, J('2026-08-03T14:00:00')) === 1.8, '雨・暑さを合わせても上限1.8倍');
+  ok(weatherBoost('heavy', 36, J('2026-08-03T14:00:00')) === 2, '雨・暑さを合わせても上限2倍');
+  // 雨の日はショートが多い：乗車が見つかるまでが短いので、遠くの需要の高いエリアより近くのエリアを選ぶ
+  {
+    const de = new DemandEngine(); de.searchMin = 20;
+    const near = { key: 'n', center: [135.1960, 34.6950], score: 1, dens: 1 }, far = { key: 'f', center: [135.1772, 34.6960], score: 1.5, dens: 2.25 }; // 2km先・需要は2.25倍
+    const ctx = { center: null, radiusM: 1e9, exclude: new Set(), now: Date.now(), minDistM: 0, revisitMin: 60, nearM: 500, strict: true, pick: 'demand', minShare: 0, maxScore: 1.5, refDens: 1, recent: [] };
+    const from = [135.1990, 34.6960];
+    const pick = () => { const u = (a) => de.evalArea(a, from, null, ctx).utility; return u(near) > u(far) ? '近く' : '遠く'; };
+    de._wx = 1; const clear = pick();
+    de.weather = 'heavy'; de._wx = weatherBoost('heavy', null, J('2026-12-08T13:00:00')); const rain = pick();
+    ok(clear === '遠く' && rain === '近く', `晴れは遠くの需要の高いエリア（${clear}）、大雨は近くで回す（${rain}）`);
+    ok(de.fareAt([135.1960, 34.6950]) < 1, '雨の日は運賃の見込みが短め（ショート）');
+  }
   ok(rainPeriphery([135.0700, 34.6400], 'rain', J('2026-12-08T13:00:00')) < 0.9 && rainPeriphery([135.0700, 34.6400], 'rain', J('2026-12-08T08:00:00')) === 1 && rainPeriphery([135.1960, 34.6940], 'rain', J('2026-12-08T13:00:00')) === 1, '雨のラッシュ以外は郊外（垂水のあたり）を下げ、三宮・ラッシュは下げない');
   ok(isOffDay(J('2026-08-14T10:00:00')) && isOffDay(J('2026-12-29T10:00:00')) && socialCalendar(J('2027-03-19T21:00:00')).key === 'kansou', 'お盆・12/29は休日扱い、3月下旬の夜は歓送迎会');
   const w = readWeather({ current: { precipitation: 0, weather_code: 1, temperature_2m: 34, apparent_temperature: 37.2 } });

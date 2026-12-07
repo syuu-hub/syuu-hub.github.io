@@ -1,18 +1,18 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=70';
-import { ValhallaClient } from './valhalla.js?v=70';
-import { LocalRouterClient, HybridRouter } from './router.js?v=70';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=70';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=70';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=70';
-import { dropCategory, LIFE_JA } from './life.js?v=70';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=70';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=70';
-import { profText, manualProf } from './profile.js?v=70';
-import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=70';
-import { isOffDay } from './calendar.js?v=70';
-import { isDark, sunTimes, mapColors } from './theme.js?v=70';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=70';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=70';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=71';
+import { ValhallaClient } from './valhalla.js?v=71';
+import { LocalRouterClient, HybridRouter } from './router.js?v=71';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=71';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=71';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=71';
+import { dropCategory, LIFE_JA } from './life.js?v=71';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=71';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=71';
+import { profText, manualProf } from './profile.js?v=71';
+import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=71';
+import { isOffDay } from './calendar.js?v=71';
+import { isDark, sunTimes, mapColors } from './theme.js?v=71';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=71';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=71';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -221,7 +221,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=70', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=71', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -1166,7 +1166,7 @@ function whyLines(e) {
     out.push(`お客様の1日：${w.life.name ? `${w.life.name}など、` : ''}このあたりで降ろしたお客様 ${w.life.n}件（${w.life.tod != null ? `${hm(w.life.tod)}ごろに降ろした${LIFE_JA[lc] || '施設'}` : LIFE_JA[lc] || '施設'}）→ ${why}`);
   }
   if (w.season && w.season.size) out.push(`季節の需要：${[...w.season].join('・')}（初詣・ルミナリエなど、その時期・時刻の人出）`);
-  if (demand._wx > 1.01) out.push(`天気・気温（${weatherJa()}）：歩くのをやめてタクシーに乗る人が増えるので、乗せやすさ ×${demand._wx.toFixed(2)}${demand.weather !== 'clear' ? '。ラッシュ以外は郊外の需要を下げ、観光地は下げています' : ''}`);
+  if (demand._wx > 1.01) out.push(`天気・気温（${weatherJa()}）：歩くのをやめてタクシーに乗る人が増えるので、乗せやすさ ×${demand._wx.toFixed(2)}${demand.weather !== 'clear' ? '。雨の日はショート（近距離）の依頼が多いので、遠くへ走らず近くで回すエリア・ルートを選び、ラッシュ以外は郊外・観光地を下げています' : ''}`);
   if (w.streets && w.streets.size) out.push(`よく手上げがある通り：${[...w.streets].join('・')}（乗務員の経験。${new Date(demandTime()).getHours()}時台の傾向）`);
   if (w.places && w.places.size) out.push(`登録地点：${[...w.places].slice(0, 3).join('・')}${w.places.size > 3 ? ` ほか${w.places.size - 3}` : ''}`);
   if (w.rides && w.rides.cal > 1.01) out.push(`${demand.social && demand.social.cal}：夜に乗せることが多いエリア（夜の乗車 ${Math.round(w.rides.night * 100)}%）なので ×${w.rides.cal.toFixed(2)}`);

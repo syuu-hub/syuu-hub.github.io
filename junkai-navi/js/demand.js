@@ -1,14 +1,14 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=70';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=70';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=71';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=71';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=70';
-import { activeVenues, VENUES } from './events.js?v=70';
-import { returnWeight, LIFE_JA } from './life.js?v=70';
-import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=70';
-import { seasonSpotsAt, weatherBoost, rainPeriphery } from './season.js?v=70';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=70';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=71';
+import { activeVenues, VENUES } from './events.js?v=71';
+import { returnWeight, LIFE_JA } from './life.js?v=71';
+import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=71';
+import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=71';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=71';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -377,7 +377,8 @@ export class DemandEngine {
     // 雨・暑さ・寒さの時は乗車が見つかりやすく（_wx）、手上げの通りはさらに（近くで手を挙げる人が増える）
     return (Math.max(dens, BG_SHARE * refDens) / Math.max(1e-9, refDens) / Math.max(0.1, this.searchMin / (this._wx || 1))) * (1 + STREET_GAIN * (st ? st.f : 0) * (this._wx || 1));
   }
-  fareAt(p) { const a = this.areas.get(cellKey(p)); return (a && a.fare) || 1; }
+  // 運賃の見込み（平均を1とした比）。雨の日はショート（近距離）が多いので短め
+  fareAt(p) { const a = this.areas.get(cellKey(p)); return ((a && a.fare) || 1) * rainFare(this.weather); }
 
   // 地点 p（[lng, lat]。x, y を渡せば平面のメートル座標）の需要：乗車の位置から幅 hs のガウスカーネルで、今の時刻の重みを掛けて足す
   kdeAt(p, x = null, y = null, hs = null, wts = null) {
@@ -452,9 +453,11 @@ export class DemandEngine {
       out.utility = nearestUtility(effM, a.score / (maxScore || 1));
     } else {
       // 空車の時間あたりの期待収入（上の「行き先の選び方の根拠」）
-      out.utility = expectedRevenueRate(a, effM, this.searchMin, refDens);
+      // 雨・暑さ・寒さの時は乗車が見つかるまでが短い（_wx）ので、遠くへ走る時間が重くなり、近くのエリアが選ばれやすい
+      const sm = this.searchMin / (this._wx || 1);
+      out.utility = expectedRevenueRate(a, effM, sm, refDens);
       out.travelMin = travelMinutes(effM);
-      out.searchMin = Math.min(600, this.searchMin * (refDens / Math.max(1e-9, a.dens || a.score * a.score)));
+      out.searchMin = Math.min(600, sm * (refDens / Math.max(1e-9, a.dens || a.score * a.score)));
     }
     // 直近に回ったエリア（そのものか、すぐ近く）
     let last = null;

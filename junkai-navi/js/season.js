@@ -7,7 +7,7 @@
 //    ラッシュ以外の時間帯は郊外の需要が減る（出かけるのをやめる）
 //  ・神戸新聞：三が日の初詣は生田神社 約123万人・湊川神社 約107万人（2019年）、長田神社 例年 約13万人
 //  ・第32回神戸ルミナリエ：2027年1月29日〜2月7日、点灯は夕方〜21時30分（メリケンパーク・東遊園地・旧居留地）
-import { isOffDay } from './calendar.js?v=70';
+import { isOffDay } from './calendar.js?v=71';
 
 const md = (d) => (d.getMonth() + 1) * 100 + d.getDate();
 const hm = (d) => d.getHours() * 60 + d.getMinutes();
@@ -61,10 +61,14 @@ export function tempFactor(t, d) {
   if (!day && t <= 4) return 1.1;
   return 1;
 }
-// 天気：雨は流しの手上げ（すぐ近くで乗りたい人）が増える
-export const rainFactor = (w) => (w === 'heavy' ? 1.6 : w === 'rain' ? 1.3 : 1);
-// 雨・暑さ・寒さで、乗車が見つかるまでの時間が短くなる倍率（上限1.8倍）
-export const weatherBoost = (w, t, d) => Math.min(1.8, rainFactor(w) * tempFactor(t, d));
+// 天気：雨は流しの手上げ・配車の依頼（すぐ近くまで乗りたい人）が増える。
+// 神戸は坂が多く、雨になるとショート（近距離）の依頼が多発しやすい（乗務員の経験）ので、増え方を大きめに見る。
+// 乗車が見つかるまでの時間が短くなるぶん、遠くのエリアへ走る時間が相対的に重くなり、近くで回すルートが選ばれる
+export const rainFactor = (w) => (w === 'heavy' ? 1.8 : w === 'rain' ? 1.5 : 1);
+// 雨・暑さ・寒さで、乗車が見つかるまでの時間が短くなる倍率（上限2倍）
+export const weatherBoost = (w, t, d) => Math.min(2, rainFactor(w) * tempFactor(t, d));
+// 雨の日は近距離（ショート）が多いので、1回の運賃は短め（運賃の見込みの倍率）
+export const rainFare = (w) => (w === 'heavy' ? 0.8 : w === 'rain' ? 0.85 : 1);
 
 // ラッシュの時間帯（平日の朝夕）
 export const isRush = (d) => !isOffDay(d) && ((d.getHours() >= 7 && d.getHours() < 10) || (d.getHours() >= 17 && d.getHours() < 20));
