@@ -422,6 +422,7 @@ svg{display:block}
 .inf-b{display:flex;flex-direction:column;gap:2px;min-width:0}
 .inf-v{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:700;min-width:0}
 .inf-v .vn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inf-gn{flex:none;font-size:10px;font-weight:800;padding:0 6px;border-radius:999px;border:1px solid var(--line-2);color:var(--text);line-height:16px}   /* 何のイベントか */
 .inf-cap{flex:none;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
 .inf-cap.big{background:rgba(180,140,255,.18);color:#C9AEFF}   /* 5,000人以上の大きい会場 */
 .inf-st{align-self:flex-start;margin-top:3px;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--surface-3);color:var(--text)}
@@ -3950,8 +3951,37 @@ function renderInfo() {
       <div class="inf-h ${new Date(k + 'T00:00:00').getDay() % 6 === 0 ? 'we' : ''}">${dayLbl(k)}</div>
       <ul class="inf-list">${es.sort((a, b) => (a.day ? 1 : 0) - (b.day ? 1 : 0) || ((a.ship ? a.start : a.end) || '99').localeCompare((b.ship ? b.start : b.end) || '99')).map(e => `<li class="${(e.cap || 0) >= 5000 ? 'big' : ''}" data-evi="${EVENTS.indexOf(e)}" role="button" tabindex="0">
         <span class="inf-t num">${tm(e)}</span>
-        <span class="inf-b"><span class="inf-v"><span class="vn">${esc(e.venue)}</span>${capChip(e)}</span><span class="inf-n">${esc(e.title)}</span>${sub(e)}${goods(e)}${state(e, k)}</span></li>`).join('')}</ul></div>`).join('');
+        <span class="inf-b"><span class="inf-v">${genreChip(e)}<span class="vn">${esc(e.venue)}</span>${capChip(e)}</span><span class="inf-n">${esc(e.title)}</span>${sub(e)}${goods(e)}${state(e, k)}</span></li>`).join('')}</ul></div>`).join('');
 }
+// 何のイベントか（音楽・野球・バレーなど）：題名・出演・会場から見分ける。分からない時は出さない（客船は題名で分かるので出さない）
+function genreOf(e) {
+  if (e.ship) return '';
+  const t = e.title || '', p = e.performer || '', tp = t + ' ' + p;
+  if (e.sport) return /野球|NPB|タイガース|バファローズ|オリックス/.test(tp) ? '野球'
+    : /ヴィッセル|Ｊ[１２３]|J[123]\b|J\.?LEAGUE|サッカー|天皇杯|ルヴァン|ACL/i.test(tp) ? 'サッカー'
+    : /ストークス|B\.?LEAGUE|バスケ/i.test(tp) ? 'バスケ'
+    : /SV\.?LEAGUE|V\.?LEAGUE|バレー(?!ボール.*バレエ)|ヴィクトリーナ|サンダーズ/i.test(tp) ? 'バレー'
+    : /ラグビー|スティーラーズ|リーグワン/.test(tp) ? 'ラグビー'
+    : /BreakingDown|格闘|ボクシング|プロレス|RIZIN|K-1|キックボクシング/i.test(tp) ? '格闘技'
+    : 'スポーツ';
+  if (/バレエ|ダンス|舞踏|CHEER|チア/i.test(t)) return 'ダンス・バレエ';
+  if (/お笑い|吉本|新喜劇|落語|独演会|漫才|寄席/.test(t)) return 'お笑い・演芸';
+  if (/ミュージカル|劇団|演劇|芝居|朗読劇|歌舞伎|宝塚/.test(t)) return '演劇';
+  if (/学会|学術|シンポジウム|Symposium|Conference|フォーラム|研究会|講習会/i.test(t)) return '学会';
+  if (/インターン|キャリア|就職|進路|合同説明会|進学/.test(t)) return '就職・進学';
+  if (/見学/.test(t)) return '見学会';
+  if (/展示会|見本市|EXPO|エキスポ|博覧会|即売会|マルシェ|フェア/i.test(t)) return '展示会';
+  if (/第九|交響|フィルハーモニ|オーケストラ|ピアノ|Piano|吹奏楽|クラシック|コンクール|アンサンブル|弦楽|オペラ/i.test(t)) return 'クラシック';
+  if (/LIVE|ライブ|TOUR|ツアー|コンサート|Concert|フェス|ワンマン|音楽祭|ONEMAN|リサイタル/i.test(t)) return '音楽';
+  if (/管弦楽団|交響楽団/.test(p)) return 'クラシック';
+  if (/発表会|式典|記念式|入学式|卒業式|成人式/.test(t)) return '式典・発表会';
+  if (/講演|講座|大学|セミナー|ワークショップ|見学/.test(t)) return '講演・講座';
+  if (/国際会議場/.test(e.venue)) return '学会';
+  if (/国際展示場/.test(e.venue)) return '展示会';
+  if (p && /GLION|ワールド記念|国際会館/.test(e.venue)) return '音楽';   // アリーナ・大ホールで出演者がある＝ライブ
+  return '';
+}
+const genreChip = e => { const g = genreOf(e); return g ? `<span class="inf-gn">${g}</span>` : ''; };
 // グッズ販売の時刻は、開演（開始）の30分以上前のものだけ出す（不確かなものは出さない）
 const goodsOk = e => { const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); return !!(e.goodsStart && e.start && !e.ship && m(e.goodsStart) <= m(e.start) - 30); };
 // イベントの詳細（会場の公式サイトに載っている内容）
@@ -3963,7 +3993,7 @@ function openEvent(i) {
   const official = e.official || (e.url && !/kih\.co\.jp|totteikobe|kobe-spokyo|kobe-bunka|kobe-cc|jleague|storks|npb\.jp|kobe-meriken/.test(e.url) ? e.url : '');
   const page = e.url && e.url !== official ? e.url : '';
   $('#evBody').innerHTML = `
-    <div class="ev-head"><div class="ev-v">${esc(e.venue)}</div><h2 id="evTitle">${esc(e.title)}</h2>
+    <div class="ev-head"><div class="ev-v">${genreOf(e) ? esc(genreOf(e)) + ' ・ ' : ''}${esc(e.venue)}</div><h2 id="evTitle">${esc(e.title)}</h2>
       <div class="ev-d num">${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）</div></div>
     <div class="ev-times num">
       ${e.ship ? `<div><span>入港</span><b>${e.start || '—'}</b></div><div class="end"><span>出港${e.departDate ? ' ' + (new Date(e.departDate + 'T00:00:00').getMonth() + 1) + '/' + new Date(e.departDate + 'T00:00:00').getDate() : ''}</span><b>${e.depart || '—'}</b></div>` : e.day ? `<div><span>開催</span><b>〜${e.end}</b></div>` : `
