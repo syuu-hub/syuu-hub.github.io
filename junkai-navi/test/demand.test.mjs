@@ -2,7 +2,7 @@
 import { EndlessNavigator } from '../js/navcore.js';
 import { DemandEngine, expectedRevenueRate, tourRate, passProb, pickupWithin, routeHailSegments } from '../js/demand.js';
 import { dropCategory, returnWeight, simulateReturns } from '../js/life.js';
-import { HAIL_STREETS, distToPath, streetAt } from '../js/streets.js';
+import { HAIL_STREETS, distToPath, streetAt, streetDemand } from '../js/streets.js';
 import { timeFactor } from '../js/poi.js';
 import { venueKey, eventWindow, activeVenues, learnWindow, DEFAULT_WIN } from '../js/events.js';
 import { readFileSync, existsSync } from 'node:fs';
@@ -403,7 +403,17 @@ const now = new Date('2026-11-24T10:00:00+09:00');
   ok(dm.hotRatioAt(onFl) >= 1 && dm.hotRatioAt([135.2050, 34.6950]) < 1, `ルートの手上げの色：フラワーロードの上は「多め」以上（${dm.hotRatioAt(onFl).toFixed(2)}）、関係ない所は塗らない`);
   ok(dm.rateAt(onFl) > 1.5 * dm.rateAt([135.2050, 34.6950]), '通りを走る間は乗車が起きやすい（ルートの選び方に効く）');
   const a = [...dm.areas.values()].find((x) => x.why && x.why.streets && x.why.streets.has(fl.name));
-  ok(!a && ![...dm.areas.values()].some((x) => x.why && x.why.src && x.why.src.street > 0), '手上げの通りは行き先の候補にしない（今のルート上の部分だけに効く）');
+  ok(a && a.why.src.street > 0, `手上げのある時間（営業ログの傾向なし→経験の傾向）は、通りを行き先の候補にする（${a ? a.name : 'なし'}）`);
+  // 営業ログで手上げの少ない時間（13時）は、行き先の候補にしない（ルート上の部分だけに効く）
+  const dq = new DemandEngine(); dq.hailRel = rel;
+  dq.spots.push({ id: 's', name: '遠くの駅', lng: 135.2100, lat: 34.6800, cat: 'station' }); dq.update(noon, 1);
+  ok(![...dq.areas.values()].some((x) => x.why && x.why.src && x.why.src.street > 0) && dq.rateAt(onFl) > dq.rateAt([135.2050, 34.6950]), '手上げの少ない時間は通りを行き先にしない（ルートが通れば乗車の起きやすさには効く）');
+  const dn = new DemandEngine(); dn.hailRel = rel;
+  dn.spots.push({ id: 's', name: '遠くの駅', lng: 135.2100, lat: 34.6800, cat: 'station' }); dn.update(night, 1);
+  ok([...dn.areas.values()].some((x) => x.why && x.why.src && x.why.src.street > 0), '手上げの多い時間は通りを行き先の候補にする');
+  // 曜日：アトア前（水族館の観光客）・ウインズ神戸（競馬）は休日が強い
+  const at = HAIL_STREETS.find((s) => s.id === 'atoa'), sat = new Date('2026-12-05T14:00:00+09:00'), wed = new Date('2026-12-02T14:00:00+09:00');
+  ok(streetDemand(at, sat, true) > 1.5 * streetDemand(at, wed, false), `アトア前は休日が強い（休日 ${streetDemand(at, sat, true).toFixed(2)}・平日 ${streetDemand(at, wed, false).toFixed(2)}）`);
   DemandEngine.useStreets = false;
   const d0 = new DemandEngine(); d0.spots.push({ id: 's', name: '遠くの駅', lng: 135.2100, lat: 34.6800, cat: 'station' }); d0.update(noon, 1);
   ok(d0.hotRatioAt(onFl) < 1, '切れば通りの見込みは入らない');
