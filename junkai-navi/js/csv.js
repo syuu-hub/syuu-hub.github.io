@@ -1,7 +1,7 @@
 // タクシーアナライザの「営業ログCSV」から乗車地点を読み込む
 // 列：日時, 営業日, 種別, …, 運賃合計, …, 乗車種別, 配車アプリ, 乗車時刻, 乗車施設, 乗車住所, 乗車住所の入力, 乗車緯度, 乗車経度, …
 
-import { isOffDay } from './calendar.js?v=68';
+import { isOffDay } from './calendar.js?v=69';
 
 // UTF-8（BOM付き含む）で読めなければ Shift_JIS として読む（Excelで保存し直した場合など）
 export function decodeCsv(buf) {
