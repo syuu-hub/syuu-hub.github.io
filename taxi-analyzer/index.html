@@ -853,9 +853,10 @@ svg{display:block}
 .rp-ride .a{font-weight:700;text-align:right;white-space:nowrap;font-size:15px}
 .rp-ride .a small{font-size:10px;color:var(--faint);font-weight:500;margin-left:4px}
 .rp-ride .t em{font-style:normal;font-size:11px;font-weight:700;color:var(--muted);background:var(--surface-3);border-radius:5px;padding:1px 6px;margin-left:8px;vertical-align:1px}
-.rp-rides + .rr{border-top:1px solid var(--line)}
-.rp-rides:not([hidden]) + .rr{margin-top:14px}   /* 開いた支払い種別の下をあけ、次の種別とつながって見えないように */
-.rr.pay-fold[aria-expanded="true"]:not(:first-child){margin-top:14px}
+/* 支払い種別は1種別ずつ独立したカードにする */
+.pay-cards{display:grid;gap:8px;margin-top:6px}
+.pay-cards .rp-card{margin-top:0;transition:border-color .15s}
+.pay-cards .rp-card:has([aria-expanded="true"]){border-color:var(--line-2)}
 .rp-sec{margin-bottom:18px}
 .find-btn{margin-left:auto}
 .fd-f{display:grid;grid-template-columns:2.6em minmax(0,1fr);align-items:center;gap:8px;margin-top:10px}
@@ -2991,13 +2992,13 @@ function openReport(id, keep) {
     </div>
     <section class="rp-sec">
       <h3><span>支払い種別</span><span>件数・金額</span></h3>
-      <div class="rp-card num">
+      <div class="pay-cards num">
         ${pays.map(p => { const tk = p.k.startsWith('ticket:') ? p.k.slice(7) : '';   // チケットは種類を注記に
           // 行をタップすると、その支払い種別の乗車（時刻・金額）が開く（乗車をタップで詳細）
-          return row(tk ? 'チケット' : p.label, p.n, p.amt, 'pay-fold', [tk, p.toll && `うち高速代 ${yen(p.toll)}`].filter(Boolean).join(' ・ ')).replace('<div class="rr pay-fold', `<div data-pf="${esc(p.k)}" role="button" tabindex="0" aria-expanded="${openPf.includes(p.k)}" class="rr pay-fold`) +
+          return '<div class="rp-card">' + row(tk ? 'チケット' : p.label, p.n, p.amt, 'pay-fold', [tk, p.toll && `うち高速代 ${yen(p.toll)}`].filter(Boolean).join(' ・ ')).replace('<div class="rr pay-fold', `<div data-pf="${esc(p.k)}" role="button" tabindex="0" aria-expanded="${openPf.includes(p.k)}" class="rr pay-fold`) +
             `<div class="rp-rides"${openPf.includes(p.k) ? '' : ' hidden'}>${p.rides.map((r, i) => `<button class="rp-ride" data-rd="${r.id}">
               <span class="i num">${i + 1}</span><span class="t num">${r.start ? hhmm(r.start) : '<i class="nil">--:--</i>'}<i class="to">–</i>${hhmm(r.ts)}${r.kind !== 'street' ? `<em>${esc(kindLabel(r.kind, r.app))}</em>` : ''}</span>
-              <span class="a num">${p.parts[i] !== r.total + tollOut(r) ? `${yen(p.parts[i])}<small>乗車 ${yen(r.total + tollOut(r))}</small>` : `${yen(r.total + tollOut(r))}${r.toll ? `<small>うち高速${yen(r.toll)}</small>` : ''}`}</span></button>`).join('')}</div>`; }).join('') || '<div class="rr zero"><span class="l">乗車記録なし</span></div>'}
+              <span class="a num">${p.parts[i] !== r.total + tollOut(r) ? `${yen(p.parts[i])}<small>乗車 ${yen(r.total + tollOut(r))}</small>` : `${yen(r.total + tollOut(r))}${r.toll ? `<small>うち高速${yen(r.toll)}</small>` : ''}`}</span></button>`).join('')}</div></div>`; }).join('') || '<div class="rp-card"><div class="rr zero"><span class="l">乗車記録なし</span></div></div>'}
       </div>
     </section>
     ${extras.length ? `<section class="rp-sec">
