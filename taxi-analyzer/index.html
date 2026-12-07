@@ -404,13 +404,16 @@ svg{display:block}
 .inf-day{margin-bottom:16px}
 .inf-h{font-size:17px;font-weight:800;margin:0 -2px 6px;padding:6px 4px;display:flex;align-items:center;gap:8px;position:sticky;top:60px;z-index:1;background:var(--bg)}
 .inf-h.we{color:var(--accent)}
+.inf-h .inf-c{margin-left:auto;font-size:12px;font-weight:600;color:var(--faint)}
 .inf-h em{font-style:normal;font-size:12px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink)}
 .inf-list{list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:0 14px}
-.inf-list li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:14px;align-items:start;padding:13px 0}
+.inf-list li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:14px;align-items:start;padding:14px 0}
 .inf-filt{margin:-2px 0 12px}
-.inf-filt button{height:38px;padding:0 16px;font-size:14px}
+.inf-filt{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface);border:1px solid var(--line);margin:-2px 0 10px}   /* 主な／すべて：ひとつながりの切り替え */
+.inf-filt button{height:34px;padding:0 18px;font-size:14px;border:0;border-radius:999px}
+.inf-filt button[aria-pressed="true"]{background:var(--surface-3);color:var(--text);border:0}
 /* 種類で絞り込む：横にスクロール。選んだ種類は種類の色、選んでいないものは灰色 */
-.inf-gf{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-4px -16px 12px;padding:0 16px}
+.inf-gf{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 14px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}   /* 右端を薄くして、横に続くことを示す */
 .inf-gf::-webkit-scrollbar{display:none}
 .inf-gf button{flex:none;height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--line-2);font-size:14px;font-weight:700;color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
 .inf-gf button small{font-size:12px;font-weight:600;color:var(--faint)}
@@ -427,17 +430,18 @@ svg{display:block}
 .inf-t b{font-size:18px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
 .inf-t b.end{font-weight:800}
 .inf-t b.na{font-size:13px;color:var(--faint)}
-.inf-b{display:flex;flex-direction:column;gap:2px;min-width:0}
-.inf-v{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:14px;color:var(--muted);font-weight:700;min-width:0}
+.inf-b{display:flex;flex-direction:column;gap:5px;min-width:0}
+.inf-v{font-size:14px;color:var(--muted);font-weight:600;min-width:0;overflow-wrap:anywhere;margin-top:-2px}
 .inf-v .vn{min-width:0;overflow-wrap:anywhere}   /* 会場名は省略せず、入らなければ次の行へ */
-.inf-gn{flex:none;font-size:12px;font-weight:800;padding:0 7px;border-radius:999px;border:1px solid var(--line-2);color:var(--text);line-height:19px}   /* 何のイベントか */
+.inf-gn{flex:none;font-size:12px;font-weight:800;padding:0 8px;border-radius:999px;border:1px solid var(--line-2);color:var(--text);line-height:19px}   /* 何のイベントか */
 .inf-gn{color:color-mix(in srgb,var(--gc,var(--text)) 82%,#fff);border-color:color-mix(in srgb,var(--gc,var(--text)) 42%,transparent);background:color-mix(in srgb,var(--gc,var(--text)) 12%,transparent)}   /* 種類ごとの色（落ち着いた色） */
 .ev-v .inf-gn{font-size:13px;line-height:21px;padding:0 8px;margin-right:6px;vertical-align:1px}
-.inf-cap{flex:none;font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
-.inf-cap.big{background:rgba(180,140,255,.18);color:#C9AEFF}   /* 5,000人以上の大きい会場 */
+.inf-cap{flex:none;font-size:12px;font-weight:700;padding:0 8px;border-radius:999px;background:var(--surface-3);color:var(--muted);line-height:21px}
+.inf-cap.big{background:rgba(180,140,255,.16);color:#C9AEFF}   /* 5,000人以上の大きい会場 */
+.inf-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}   /* 種類・人数 → 題名 → 会場 */
 .inf-st{align-self:flex-start;margin-top:4px;font-size:13px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--surface-3);color:var(--text)}
 .inf-st.soon{background:var(--accent);color:var(--accent-ink)}
-.inf-n{font-size:17px;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.inf-n{font-size:17px;font-weight:700;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .inf-s{font-size:14px;color:var(--muted)}
 .inf-g{font-size:14px;color:var(--muted)}
 .inf-g b{color:var(--text);font-weight:700}
@@ -3953,7 +3957,7 @@ function renderInfo() {
     : e.start || e.end ? (e.start ? `<b>${e.start}</b>` : '') + wv + (e.end ? `<b class="end">${e.end}</b>` : '') : '<b class="na">時刻未定</b>';
   // 人の多さ：会場の収容人数（船は乗客の定員）
   const capTxt = c => c >= 10000 ? (c / 10000).toFixed(c % 10000 ? 1 : 0) + '万人' : c.toLocaleString() + '人';
-  const capChip = e => e.cap ? `<span class="inf-cap ${e.cap >= 5000 ? 'big' : ''}">${e.ship ? '乗客' : '最大'}${capTxt(e.cap)}</span>` : '';
+  const capChip = e => e.cap ? `<span class="inf-cap ${e.cap >= 5000 ? 'big' : ''}">${e.ship ? '乗客' : '最大'}${capTxt(e.cap)}</span>` : '';   // 種類のラベルの横に
   // 今日のもの：いまの状態（終わる・入港する時刻が近いほど迎えのタイミング）
   const hm2m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), nowM = now.getHours() * 60 + now.getMinutes();
   const state = (e, k) => {
@@ -3969,10 +3973,10 @@ function renderInfo() {
   const goods = e => goodsOk(e) ? `<span class="inf-g">グッズ販売 <b class="num">${goodsTxt(e)}</b></span>` : '';
   const sub = e => e.ship && e.depart ? `<span class="inf-s">出港 ${e.departDate ? md(e.departDate) + ' ' : ''}${e.depart}</span>` : '';
   body.innerHTML = [...byDay].map(([k, es]) => `<div class="inf-day" data-d="${k}">
-      <div class="inf-h ${new Date(k + 'T00:00:00').getDay() % 6 === 0 ? 'we' : ''}">${dayLbl(k)}</div>
+      <div class="inf-h ${new Date(k + 'T00:00:00').getDay() % 6 === 0 ? 'we' : ''}">${dayLbl(k)}<span class="inf-c num">${es.length}件</span></div>
       <ul class="inf-list">${es.sort((a, b) => (a.day ? 1 : 0) - (b.day ? 1 : 0) || ((a.ship ? a.start : a.end) || '99').localeCompare((b.ship ? b.start : b.end) || '99')).map(e => `<li class="${(e.cap || 0) >= 5000 ? 'big' : ''}" data-evi="${EVENTS.indexOf(e)}" role="button" tabindex="0">
         <span class="inf-t num">${tm(e)}</span>
-        <span class="inf-b"><span class="inf-v">${genreChip(e)}<span class="vn">${esc(e.venue)}</span>${capChip(e)}</span><span class="inf-n">${esc(evTitle(e))}</span>${sub(e)}${goods(e)}${state(e, k)}</span></li>`).join('')}</ul></div>`).join('');
+        <span class="inf-b">${genreChip(e) || capChip(e) ? `<span class="inf-tags">${genreChip(e)}${capChip(e)}</span>` : ''}<span class="inf-n">${esc(evTitle(e))}</span><span class="inf-v">${esc(e.venue)}</span>${sub(e)}${goods(e)}${state(e, k)}</span></li>`).join('')}</ul></div>`).join('');
 }
 // 何のイベントか（音楽・野球・バレー・客船など）：題名・出演・会場から見分ける。分からない時は出さない
 function genreOf(e) {
