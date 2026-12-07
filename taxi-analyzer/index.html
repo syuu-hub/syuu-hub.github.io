@@ -430,6 +430,8 @@ svg{display:block}
 .inf-t b{font-size:18px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
 .inf-t b.end{font-weight:800}
 .inf-t b.na{font-size:13px;color:var(--faint)}
+.inf-t b.past{color:var(--faint);font-weight:600}   /* もう過ぎた時刻 */
+.inf-g.past{opacity:.45}
 .inf-b{display:flex;flex-direction:column;gap:5px;min-width:0}
 .inf-v{font-size:14px;color:var(--muted);font-weight:600;min-width:0;overflow-wrap:anywhere;margin-top:-2px}
 .inf-v .vn{min-width:0;overflow-wrap:anywhere}   /* 会場名は省略せず、入らなければ次の行へ */
@@ -457,6 +459,8 @@ svg{display:block}
 .ev-times span{display:block;font-size:13px;color:var(--muted);font-weight:700}
 .ev-times b{font-size:clamp(19px,6.2vw,24px);font-weight:800}
 .ev-times .end b{color:var(--accent)}
+.ev-times .past{opacity:.45}   /* もう過ぎた時刻 */
+.ev-times .past b{color:var(--muted)}
 .ev-times small{display:block;font-size:13px;color:var(--muted);margin-top:1px}
 .ev-times b{white-space:nowrap}
 .ev-times span{white-space:nowrap}
@@ -3956,8 +3960,10 @@ function renderInfo() {
   const md = k => { const d = new Date(k + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}`; };
   // 時刻：開始・縦の「〜」・終了を縦に並べる（終わる時刻は迎えの目安なので太く）。終日は「〜」と終了だけ
   const wv = '<span class="wv">〜</span>';
-  const tm = e => e.ship ? `<i>入港</i><b class="end">${e.start || '—'}</b>`
-    : e.start || e.end ? (e.start ? `<b>${e.start}</b>` : '') + wv + (e.end ? `<b class="end">${e.end}</b>` : '') : '<b class="na">時刻未定</b>';
+  // もう過ぎた時刻は薄くする
+  const ps = (e, t) => evPast(e.date, t) ? ' past' : '';
+  const tm = e => e.ship ? `<i>入港</i><b class="end${ps(e, e.start)}">${e.start || '—'}</b>`
+    : e.start || e.end ? (e.start ? `<b class="${ps(e, e.start)}">${e.start}</b>` : '') + wv + (e.end ? `<b class="end${ps(e, e.end)}">${e.end}</b>` : '') : '<b class="na">時刻未定</b>';
   // 人の多さ：会場の収容人数（船は乗客の定員）
   const capTxt = c => c >= 10000 ? (c / 10000).toFixed(c % 10000 ? 1 : 0) + '万人' : c.toLocaleString() + '人';
   const capChip = e => e.cap ? `<span class="inf-cap ${e.cap >= 5000 ? 'big' : ''}">${e.ship ? '乗客' : '最大'}${capTxt(e.cap)}</span>` : '';   // 種類のラベルの横に
@@ -3973,7 +3979,7 @@ function renderInfo() {
   };
   // グッズ販売の時刻（ファンが開場より早く集まる目安）
   const goodsTxt = e => `${e.goodsStart}〜${e.goodsEnd || ''}`;
-  const goods = e => goodsOk(e) ? `<span class="inf-g">グッズ販売 <b class="num">${goodsTxt(e)}</b></span>` : '';
+  const goods = e => goodsOk(e) ? `<span class="inf-g${ps(e, e.goodsEnd || e.goodsStart)}">グッズ販売 <b class="num">${goodsTxt(e)}</b></span>` : '';
   const sub = e => e.ship && e.depart ? `<span class="inf-s">出港 ${e.departDate ? md(e.departDate) + ' ' : ''}${e.depart}</span>` : '';
   body.innerHTML = [...byDay].map(([k, es]) => `<div class="inf-day" data-d="${k}">
       <div class="inf-h ${new Date(k + 'T00:00:00').getDay() % 6 === 0 ? 'we' : ''}">${dayLbl(k)}<span class="inf-c num">${es.length}件</span></div>
@@ -4018,12 +4024,19 @@ const GENRE_C = { 野球: '#6FB58A', サッカー: '#5FAAA2', バスケ: '#CC8B5
 const GENRE_ORDER = ['野球', 'サッカー', 'バスケ', 'バレー', 'ラグビー', '格闘技', 'スポーツ', '音楽', 'クラシック', '演劇', 'お笑い・演芸', 'ダンス・バレエ', '客船',
   '学会', '展示会', '就職・進学', '講演・講座', '式典・発表会', '見学会', 'その他'];
 const genreChip = e => { const g = genreOf(e); return g ? `<span class="inf-gn" style="--gc:${GENRE_C[g] || '#7D8796'}">${g}</span>` : ''; };
+// その日のその時刻がもう過ぎたか（過ぎた時刻は薄く表示する）
+function evPast(date, t) {
+  if (!date || !t || !/^\d{1,2}:\d{2}/.test(t)) return false;
+  const n = new Date(), today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+  return date < today || (date === today && t.padStart(5, '0').slice(0, 5) <= `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`);
+}
 // グッズ販売の時刻は、開演（開始）の30分以上前のものだけ出す（不確かなものは出さない）
 const goodsOk = e => { const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); return !!(e.goodsStart && e.start && !e.ship && m(e.goodsStart) <= m(e.start) - 30); };
 // イベントの詳細（会場の公式サイトに載っている内容）
 function openEvent(i) {
   const e = EVENTS && EVENTS[i]; if (!e) return;
   const d = new Date(e.date + 'T00:00:00');
+  const pc = (t, dt) => evPast(dt || e.date, t) ? ' past' : '';   // 過ぎた時刻は薄く
   const row = (k, v) => v ? `<div class="evr"><span class="k">${k}</span><span class="v">${v}</span></div>` : '';
   const link = (u, l) => u ? `<a class="btn ev-link" href="${esc(u)}" target="_blank" rel="noopener">${l}</a>` : '';
   const official = e.official || (e.url && !/kih\.co\.jp|totteikobe|kobe-spokyo|kobe-bunka|kobe-cc|jleague|storks|npb\.jp|kobe-meriken/.test(e.url) ? e.url : '');
@@ -4032,11 +4045,11 @@ function openEvent(i) {
     <div class="ev-head"><div class="ev-v">${genreChip(e)}${esc(e.venue)}</div><h2 id="evTitle">${esc(evTitle(e))}</h2>
       <div class="ev-d num">${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）</div></div>
     <div class="ev-times num">
-      ${e.ship ? `<div><span>入港</span><b>${e.start || '—'}</b></div><div class="end"><span>出港${e.departDate ? ' ' + (new Date(e.departDate + 'T00:00:00').getMonth() + 1) + '/' + new Date(e.departDate + 'T00:00:00').getDate() : ''}</span><b>${e.depart || '—'}</b></div>` : e.day ? `<div><span>開催</span><b>〜${e.end}</b></div>` : `
-      ${goodsOk(e) ? `<div class="gd"><span>グッズ販売</span><b>${e.goodsStart}</b>${e.goodsEnd ? `<small>〜${e.goodsEnd}</small>` : ''}</div>` : ''}
-      ${e.open ? `<div><span>開場</span><b>${e.open}</b></div>` : ''}
-      <div><span>${e.sport ? '開始' : '開演'}</span><b>${e.start || '未定'}</b></div>
-      ${e.end ? `<div class="end"><span>終わる目安</span><b>${e.end}</b></div>` : ''}`}
+      ${e.ship ? `<div class="${pc(e.start)}"><span>入港</span><b>${e.start || '—'}</b></div><div class="end${pc(e.depart, e.departDate)}"><span>出港${e.departDate ? ' ' + (new Date(e.departDate + 'T00:00:00').getMonth() + 1) + '/' + new Date(e.departDate + 'T00:00:00').getDate() : ''}</span><b>${e.depart || '—'}</b></div>` : e.day ? `<div class="${pc(e.end)}"><span>開催</span><b>〜${e.end}</b></div>` : `
+      ${goodsOk(e) ? `<div class="gd${pc(e.goodsEnd || e.goodsStart)}"><span>グッズ販売</span><b>${e.goodsStart}</b>${e.goodsEnd ? `<small>〜${e.goodsEnd}</small>` : ''}</div>` : ''}
+      ${e.open ? `<div class="${pc(e.open)}"><span>開場</span><b>${e.open}</b></div>` : ''}
+      <div class="${pc(e.start)}"><span>${e.sport ? '開始' : '開演'}</span><b>${e.start || '未定'}</b></div>
+      ${e.end ? `<div class="end${pc(e.end)}"><span>終わる目安</span><b>${e.end}</b></div>` : ''}`}
     </div>
     <div class="ev-rows">
       ${row(e.sport ? '大会' : '出演', esc(e.performer || ''))}
