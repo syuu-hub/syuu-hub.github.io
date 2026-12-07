@@ -423,6 +423,8 @@ svg{display:block}
 .inf-v{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:700;min-width:0}
 .inf-v .vn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inf-gn{flex:none;font-size:10px;font-weight:800;padding:0 6px;border-radius:999px;border:1px solid var(--line-2);color:var(--text);line-height:16px}   /* 何のイベントか */
+.inf-gn{color:var(--gc,var(--text));border-color:color-mix(in srgb,var(--gc,var(--text)) 50%,transparent);background:color-mix(in srgb,var(--gc,var(--text)) 14%,transparent)}   /* 種類ごとの色 */
+.ev-v .inf-gn{font-size:11px;line-height:18px;margin-right:6px;vertical-align:1px}
 .inf-cap{flex:none;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
 .inf-cap.big{background:rgba(180,140,255,.18);color:#C9AEFF}   /* 5,000人以上の大きい会場 */
 .inf-st{align-self:flex-start;margin-top:3px;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--surface-3);color:var(--text)}
@@ -3983,7 +3985,10 @@ function genreOf(e) {
 }
 // 題名：客船はラベルに「客船」と出すので、題名の頭の「客船」は外す
 const evTitle = e => e.ship ? (e.title || '').replace(/^客船\s*/, '') : e.title || '';
-const genreChip = e => { const g = genreOf(e); return g ? `<span class="inf-gn">${g}</span>` : ''; };
+// 種類ごとの色（赤は注意の色なので使わない。学会・展示会など仕事・学びの催しはまとめて灰色）
+const GENRE_C = { 野球: '#4ADE80', サッカー: '#2DD4BF', バスケ: '#FB923C', バレー: '#FACC15', ラグビー: '#A3E635', 格闘技: '#E879F9', スポーツ: '#86EFAC',
+  音楽: '#F472B6', クラシック: '#A78BFA', 演劇: '#FDA4AF', 'お笑い・演芸': '#FDBA74', 'ダンス・バレエ': '#67E8F9', 客船: '#60A5FA' };
+const genreChip = e => { const g = genreOf(e); return g ? `<span class="inf-gn" style="--gc:${GENRE_C[g] || '#CBD5E1'}">${g}</span>` : ''; };
 // グッズ販売の時刻は、開演（開始）の30分以上前のものだけ出す（不確かなものは出さない）
 const goodsOk = e => { const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); return !!(e.goodsStart && e.start && !e.ship && m(e.goodsStart) <= m(e.start) - 30); };
 // イベントの詳細（会場の公式サイトに載っている内容）
@@ -3995,7 +4000,7 @@ function openEvent(i) {
   const official = e.official || (e.url && !/kih\.co\.jp|totteikobe|kobe-spokyo|kobe-bunka|kobe-cc|jleague|storks|npb\.jp|kobe-meriken/.test(e.url) ? e.url : '');
   const page = e.url && e.url !== official ? e.url : '';
   $('#evBody').innerHTML = `
-    <div class="ev-head"><div class="ev-v">${genreOf(e) ? esc(genreOf(e)) + ' ・ ' : ''}${esc(e.venue)}</div><h2 id="evTitle">${esc(evTitle(e))}</h2>
+    <div class="ev-head"><div class="ev-v">${genreChip(e)}${esc(e.venue)}</div><h2 id="evTitle">${esc(evTitle(e))}</h2>
       <div class="ev-d num">${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）</div></div>
     <div class="ev-times num">
       ${e.ship ? `<div><span>入港</span><b>${e.start || '—'}</b></div><div class="end"><span>出港${e.departDate ? ' ' + (new Date(e.departDate + 'T00:00:00').getMonth() + 1) + '/' + new Date(e.departDate + 'T00:00:00').getDate() : ''}</span><b>${e.depart || '—'}</b></div>` : e.day ? `<div><span>開催</span><b>〜${e.end}</b></div>` : `
