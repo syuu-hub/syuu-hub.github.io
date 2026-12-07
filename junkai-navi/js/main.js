@@ -1,18 +1,18 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=63';
-import { ValhallaClient } from './valhalla.js?v=63';
-import { LocalRouterClient, HybridRouter } from './router.js?v=63';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=63';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=63';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=63';
-import { dropCategory, LIFE_JA } from './life.js?v=63';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=63';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=63';
-import { profText, manualProf } from './profile.js?v=63';
-import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=63';
-import { isOffDay } from './calendar.js?v=63';
-import { isDark, sunTimes, mapColors } from './theme.js?v=63';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=63';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=63';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=65';
+import { ValhallaClient } from './valhalla.js?v=65';
+import { LocalRouterClient, HybridRouter } from './router.js?v=65';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=65';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=65';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=65';
+import { dropCategory, LIFE_JA } from './life.js?v=65';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=65';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=65';
+import { profText, manualProf } from './profile.js?v=65';
+import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=65';
+import { isOffDay } from './calendar.js?v=65';
+import { isDark, sunTimes, mapColors } from './theme.js?v=65';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=65';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=65';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -32,7 +32,7 @@ const cfg = Object.assign(
     commitSec: 30,
     replanMin: 3,
     switchGain: 1.3,
-    tourMax: 3, // 1回のルートで通る需要エリアの数
+    tourMax: 2, // 1回のルートで通る需要エリアの数（2か所目以降は、15分以内に着くエリアだけ）
     revisitMin: 60, // 一度通ったエリアに、また向かうまでの時間（分）
     pickMode: 'demand', // 行き先の選び方：demand＝需要の高さ優先（初期設定）、nearest＝今いる所から近い需要エリア
     sheetCollapsed: false, // 巡回中の表示エリアをたたんでいるか
@@ -65,6 +65,8 @@ function load() {
     // 行き先の選び方の初期設定を「需要の高さ優先」に変えた（一度だけ切り替える。その後に選んだ設定はそのまま）
     if (!c.pickDefault2) { c.pickMode = 'demand'; c.pickDefault2 = true; }
     // 使う乗車の種類の初期設定にアプリ配車・無線・予約を加えた（一度だけ切り替える。その後に選んだ設定はそのまま）
+    // 一度に決める需要エリアを少なく（3〜4 → 2。需要は時間とともに変わるので、先は近づいてから選ぶ。一度だけ切り替える）
+    if (!c.tourDefault2) { if (c.tourMax > 2) c.tourMax = 2; c.tourDefault2 = true; }
     if (!c.kindsDefault2) { if (c.csvKinds) c.csvKinds = { ...c.csvKinds, app: true }; c.kindsDefault2 = true; }
     if (Array.isArray(c.events) && c.events.some((e) => e.kind === 'event')) {
       c.oldEvents = (c.oldEvents || []).concat(c.events.filter((e) => e.kind === 'event'));
@@ -219,7 +221,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=63', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=65', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -521,7 +523,7 @@ function tourSpeech(tour) {
   return `${(tour && tour.length ? tour : [null]).map((a) => demand.areaName(a)).join('、')}を通ります`;
 }
 function settingsForNav() {
-  return { commitSec: +cfg.commitSec, replanMs: cfg.replanMin * 60e3, switchGain: +cfg.switchGain, radiusM: cfg.radiusKm * 1000, tourMax: Math.min(4, Math.max(1, +cfg.tourMax || 3)), revisitMin: Math.min(180, Math.max(15, +cfg.revisitMin || 60)), pickMode: cfg.pickMode === 'nearest' ? 'nearest' : 'demand' };
+  return { commitSec: +cfg.commitSec, replanMs: cfg.replanMin * 60e3, switchGain: +cfg.switchGain, radiusM: cfg.radiusKm * 1000, tourMax: Math.min(3, Math.max(1, +cfg.tourMax || 2)), revisitMin: Math.min(180, Math.max(15, +cfg.revisitMin || 60)), pickMode: cfg.pickMode === 'nearest' ? 'nearest' : 'demand' };
 }
 
 let running = false, riding = false, simulate = false, follow = true;
@@ -1371,7 +1373,7 @@ $('set-eco').addEventListener('change', () => {
 });
 document.body.classList.toggle('eco', !!cfg.eco);
 bind('set-revisit', 'revisitMin', (v) => Math.min(180, Math.max(15, Math.round(Number(v)) || 60)));
-bind('set-tour', 'tourMax', (v) => Math.min(4, Math.max(1, Math.round(Number(v)) || 3)));
+bind('set-tour', 'tourMax', (v) => Math.min(3, Math.max(1, Math.round(Number(v)) || 2)));
 // ルートの計算の状態（設定画面）
 function routeEngineInfo() {
   const el = $('set-engine-info');

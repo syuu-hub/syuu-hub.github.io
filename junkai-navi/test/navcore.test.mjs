@@ -64,6 +64,7 @@ for (let i = 0; i < 20 && !nav.route; i++) await sleep();
 assert(nav.route, '初期ルートが作られる');
 
 let switches = 0, extends_ = 0, reroutes = 0;
+const addedPerExtend = []; let beforeKeys = new Set();
 let snapshot = null; // 確定区間内の形状
 let minAhead = Infinity;
 const driven = []; // 走った位置（約40m四方のマス）
@@ -91,6 +92,7 @@ for (let step = 0; step < 3600; step++) {
   const aheadPts = [];
   for (let d = beforeAlong; d <= before.length; d += 100) aheadPts.push(pointAt(before, d).point);
 
+  beforeKeys = new Set(nav.tour.map((x) => x.area.key));
   const v = 12;
   let p = pointAt(nav.route, nav.along + v).point;
   if (step >= 2500 && step < 2504) p = destination(p, 90, 150); // ルート逸脱
@@ -101,6 +103,7 @@ for (let step = 0; step < 3600; step++) {
   if (nav.route !== before && lastRouteEvent && lastRouteEvent.mode === 'reroute') { reroutes++; lastRouteEvent = null; }
   if (nav.route !== before && lastRouteEvent && lastRouteEvent.mode !== 'reroute') {
     if (lastRouteEvent.mode === 'switch') switches++; else extends_++;
+    if (lastRouteEvent.mode === 'extend') addedPerExtend.push(nav.tour.filter((x) => !beforeKeys.has(x.area.key)).length);
     // 先へつなぐ時は、走る先のルートを1mも変えない（終わりに足すだけ）
     if (lastRouteEvent.mode === 'extend') {
       let dev = 0;
@@ -178,7 +181,7 @@ console.log(`ツアー：作成 ${tourSizes.length} 回・平均 ${(tourSizes.re
   [800, 1800, 2800].forEach((m, i) => { const p = destination(o, 90, m); d2.spots.push({ id: i, name: `A${i}`, lng: p[0], lat: p[1], cat: 'custom' }); });
   d2.update(new Date(clock), 1);
   const ps = [];
-  const n3 = new EndlessNavigator({ router: fakeRouter, demand: d2, now, settings: { pickMode: 'nearest' }, emit: (t, d) => { if (t === 'pass') ps.push(d.name); } });
+  const n3 = new EndlessNavigator({ router: fakeRouter, demand: d2, now, settings: { pickMode: 'nearest', tourMax: 3 }, emit: (t, d) => { if (t === 'pass') ps.push(d.name); } });
   n3.update({ point: o, speed: 0, heading: 90, t: clock });
   for (let i = 0; i < 20 && !n3.route; i++) await sleep();
   assert(n3.tour.map((x) => x.area.name).join('>') === 'A0>A1>A2', `近い順に3エリアを通る: ${n3.tour.map((x) => x.area.name).join('>')}`);
@@ -436,7 +439,21 @@ function ok(c, m) { assert(c, m); if (c) console.log('OK:', m); }
   assert(switched, '走っている位置に合わせて、もっと近い需要エリアに切り替える');
 }
 
-// 2か所目が通常の条件（1つ先まで2.5km）より遠くても、複数の候補地を通るルートにする
+// 初期設定では、一度に決めるのは2か所まで（一直線に3つ並んでいても）
+{
+  const d2 = new DemandEngine();
+  const o = [135.19, 34.69];
+  [800, 1800, 2800].forEach((m, i) => { const p = destination(o, 90, m); d2.spots.push({ id: i, name: `B${i}`, lng: p[0], lat: p[1], cat: 'custom' }); });
+  d2.update(new Date(clock), 1);
+  for (const pickMode of ['nearest', 'demand']) {
+    const nb = new EndlessNavigator({ router: fakeRouter, demand: d2, now, settings: { pickMode }, emit: () => {} });
+    nb.update({ point: o, speed: 0, heading: 90, t: clock });
+    for (let i = 0; i < 20 && !nb.route; i++) await sleep();
+    assert(nb.tour.length <= 2, `一度に決めるのは2か所まで（${pickMode}）: ${nb.tour.map((x) => x.area.name).join('>')}`);
+  }
+}
+
+// 先まで決めすぎない：2か所目が遠く（着くのが15分より先）なら、1か所だけ決めて、近づいてから選び直す
 {
   const d2 = new DemandEngine();
   const o = [135.19, 34.69];
@@ -445,7 +462,7 @@ function ok(c, m) { assert(c, m); if (c) console.log('OK:', m); }
   const nq = new EndlessNavigator({ router: fakeRouter, demand: d2, now, emit: () => {} });
   nq.update({ point: o, speed: 0, heading: 90, t: clock });
   for (let i = 0; i < 20 && !nq.route; i++) await sleep();
-  assert(nq.tour.length === 2, `候補地が離れていても2か所を通る: ${nq.tour.map((x) => x.area.name).join('>')}`);
+  assert(nq.tour.length === 1, `着くのが15分より先のエリア（4.2km）は今は決めない（近づいてから最新の需要で選ぶ）: ${nq.tour.map((x) => x.area.name).join('>')}`);
 }
 
 // 需要エリアが少ない（3か所だけ）場合も、止まらずに案内を続ける（他に行き先が無い時だけ、前に通ったエリアへ）
@@ -505,6 +522,8 @@ function ok(c, m) { assert(c, m); if (c) console.log('OK:', m); }
   process.off('unhandledRejection', onRej);
 }
 
+assert(addedPerExtend.length > 0 && addedPerExtend.every((k) => k <= 1), `近づくにつれて1か所ずつ増やす（先へつなぐたびに足したエリア：${addedPerExtend.slice(0, 12).join(',')}）`);
+console.log(`先へつなぐたびに足したエリアの数：${addedPerExtend.join(',')}`);
 console.log(`走行 3600秒 / 接続 ${extends_} 回 / 需要変化による切替 ${switches} 回 / 逸脱リルート ${reroutes} 回 / API呼び出し ${fakeRouter.calls} 回 / 音声 ${voices.length} 件`);
 console.log('音声例:', voices.slice(0, 4));
 console.log(fails ? `FAILED: ${fails}` : 'ALL PASS');
