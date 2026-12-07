@@ -432,7 +432,7 @@ svg{display:block}
 .inf-v .vn{min-width:0;overflow-wrap:anywhere}   /* 会場名は省略せず、入らなければ次の行へ */
 .inf-gn{flex:none;font-size:12px;font-weight:800;padding:0 7px;border-radius:999px;border:1px solid var(--line-2);color:var(--text);line-height:19px}   /* 何のイベントか */
 .inf-gn{color:color-mix(in srgb,var(--gc,var(--text)) 82%,#fff);border-color:color-mix(in srgb,var(--gc,var(--text)) 42%,transparent);background:color-mix(in srgb,var(--gc,var(--text)) 12%,transparent)}   /* 種類ごとの色（落ち着いた色） */
-.ev-v .inf-gn{font-size:11px;line-height:18px;margin-right:6px;vertical-align:1px}
+.ev-v .inf-gn{font-size:13px;line-height:21px;padding:0 8px;margin-right:6px;vertical-align:1px}
 .inf-cap{flex:none;font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
 .inf-cap.big{background:rgba(180,140,255,.18);color:#C9AEFF}   /* 5,000人以上の大きい会場 */
 .inf-st{align-self:flex-start;margin-top:4px;font-size:13px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--surface-3);color:var(--text)}
@@ -445,20 +445,20 @@ svg{display:block}
 .inf-list li:active{background:var(--surface-2)}
 .ev-li{cursor:pointer}
 .ev-head{margin:2px 0 14px}
-.ev-head .ev-v{font-size:13px;font-weight:700;color:#B48CFF;margin-bottom:4px}
-.ev-head h2{font-size:19px;line-height:1.4;overflow-wrap:anywhere}
-.ev-head .ev-d{font-size:14px;color:var(--muted);margin-top:4px;font-weight:700}
+.ev-head .ev-v{font-size:15px;font-weight:700;color:#B48CFF;margin-bottom:4px}
+.ev-head h2{font-size:23px;line-height:1.4;overflow-wrap:anywhere}
+.ev-head .ev-d{font-size:17px;color:var(--muted);margin-top:4px;font-weight:700}
 .ev-times{display:flex;gap:8px;margin-bottom:14px}
-.ev-times > div{flex:1;min-width:0;background:var(--surface-2);border-radius:var(--r-sm);padding:10px 8px;text-align:center}
-.ev-times span{display:block;font-size:11px;color:var(--muted);font-weight:700}
-.ev-times b{font-size:20px;font-weight:800}
+.ev-times > div{flex:1;min-width:0;background:var(--surface-2);border-radius:var(--r-sm);padding:12px 6px;text-align:center}
+.ev-times span{display:block;font-size:13px;color:var(--muted);font-weight:700}
+.ev-times b{font-size:clamp(19px,6.2vw,24px);font-weight:800}
 .ev-times .end b{color:var(--accent)}
-.ev-times small{display:block;font-size:11px;color:var(--muted);margin-top:1px}
+.ev-times small{display:block;font-size:13px;color:var(--muted);margin-top:1px}
 .ev-times b{white-space:nowrap}
 .ev-times span{white-space:nowrap}
 .ev-rows{display:grid}
-.evr{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.5}
-.evr .k{color:var(--muted);font-weight:700;font-size:13px}
+.evr{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;padding:12px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.5}
+.evr .k{color:var(--muted);font-weight:700;font-size:15px}
 .evr .v{overflow-wrap:anywhere}
 .ev-links{display:grid;gap:8px;margin-top:14px}
 .ev-link{width:100%;text-decoration:none;color:var(--text)}
