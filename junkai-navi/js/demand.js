@@ -1,13 +1,13 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=66';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=66';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=67';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=67';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=66';
-import { activeVenues, VENUES } from './events.js?v=66';
-import { returnWeight, LIFE_JA } from './life.js?v=66';
-import { HAIL_STREETS, streetAt, streetTime, streetPoints } from './streets.js?v=66';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=66';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=67';
+import { activeVenues, VENUES } from './events.js?v=67';
+import { returnWeight, LIFE_JA } from './life.js?v=67';
+import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=67';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=67';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -65,7 +65,7 @@ export function routeHailSegments(route, ratioAt, from = 0, step = 40, l2 = 2) {
 // （通り抜ける時間は移動の中に入っているので、別には足さない）
 // エリアが1つの時は f ÷（移動 ＋ 探す時間）になり、expectedRevenueRate と同じ
 export const BG_SHARE = 0.2;
-export const STREET_W = 0.6, STREET_GAIN = 1.5; // よく手上げがある通り：80mごとにほかの需要の中央値の0.6倍を足す。通りを走る間の乗車の起きやすさは最大2.5倍
+export const STREET_W = 0.6, STREET_GAIN = 1.5, STREET_AREA_MIN = 0.6; // よく手上げがある通り：80mごとにほかの需要の中央値の0.6倍を足す。通りを走る間の乗車の起きやすさは最大2.5倍
 export const HOT_RIDES = 1.5, HOT2 = 3, HOT_HS = 120; // ルートに色を付ける：流しの乗車が近く（約120m。市街地の1ブロックほど）に1.5件分以上（濃くするのは3件分以上）
 export const PASS_MIN = 1.5; // 1つのエリア（約450m）を通り抜ける時間（分）。市街地 20km/h で約1.4分
 export const passProb = (searchMin, passMin = PASS_MIN) => 1 - Math.exp(-passMin / Math.max(0.1, searchMin));
@@ -99,7 +99,7 @@ const cellCenter = (key) => {
 export const nearestUtility = (effM, share) => (0.85 + 0.15 * share) / (effM + 200);
 
 export class DemandEngine {
-  static streetAreas = false; // よく手上げがある通りを行き先の候補にもするか（しない：今のルート上の部分だけに効かせる）
+  static streetAreas = true; // よく手上げがある通りを、その時刻・曜日に需要がありそうなら行き先の候補にもする
   static useStreets = true; // テストでは、地点の並びだけで確かめるために切る
   constructor() {
     this.spots = []; // {id,name,lng,lat,cat}
@@ -282,16 +282,17 @@ export class DemandEngine {
       }
     }
 
-    // よく手上げがある通り（乗務員の経験）は、行き先の候補には入れない（通りへ寄せない）。
-    // 今のルートが通る部分だけ、乗車の起きやすさ（rateAt）と手上げの帯（hotRatioAt）に効かせる
+    // よく手上げがある通り（乗務員の経験）：その時刻・曜日（平日／休日）の手上げの強さが STREET_AREA_MIN 以上の時だけ、
+    // 通りに沿って80mごとに需要（ほかの需要の中央値の STREET_W 倍×強さ）を足し、行き先の候補にする。
+    // 弱い時間・曜日は行き先にはせず、ルートが通る部分だけ（乗車の起きやすさ・手上げの帯）に効かせる
     if (this.hailStreets && DemandEngine.streetAreas) {
       const vals = [...raw.values()].map((a) => a.score).sort((x, y) => x - y);
       const med = vals.length ? vals[vals.length >> 1] : 1;
       for (const st of HAIL_STREETS) {
-        const f = streetTime(st, now, this._off, this.hailRel);
-        if (f < 0.15) continue;
+        const g = streetDemand(st, now, this._off, this.hailRel);
+        if (g < STREET_AREA_MIN) continue;
         for (const p of streetPoints(st)) {
-          const a = add(p, STREET_W * f * (st.w || 1) * med, st.name.replace(/（.*$/, ''), 0.3, 'street');
+          const a = add(p, STREET_W * g * med, st.name.replace(/（.*$/, ''), 0.3, 'street');
           (a.why.streets || (a.why.streets = new Set())).add(st.name);
         }
       }
