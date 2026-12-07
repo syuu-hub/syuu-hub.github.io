@@ -3951,11 +3951,11 @@ function renderInfo() {
       <div class="inf-h ${new Date(k + 'T00:00:00').getDay() % 6 === 0 ? 'we' : ''}">${dayLbl(k)}</div>
       <ul class="inf-list">${es.sort((a, b) => (a.day ? 1 : 0) - (b.day ? 1 : 0) || ((a.ship ? a.start : a.end) || '99').localeCompare((b.ship ? b.start : b.end) || '99')).map(e => `<li class="${(e.cap || 0) >= 5000 ? 'big' : ''}" data-evi="${EVENTS.indexOf(e)}" role="button" tabindex="0">
         <span class="inf-t num">${tm(e)}</span>
-        <span class="inf-b"><span class="inf-v">${genreChip(e)}<span class="vn">${esc(e.venue)}</span>${capChip(e)}</span><span class="inf-n">${esc(e.title)}</span>${sub(e)}${goods(e)}${state(e, k)}</span></li>`).join('')}</ul></div>`).join('');
+        <span class="inf-b"><span class="inf-v">${genreChip(e)}<span class="vn">${esc(e.venue)}</span>${capChip(e)}</span><span class="inf-n">${esc(evTitle(e))}</span>${sub(e)}${goods(e)}${state(e, k)}</span></li>`).join('')}</ul></div>`).join('');
 }
-// 何のイベントか（音楽・野球・バレーなど）：題名・出演・会場から見分ける。分からない時は出さない（客船は題名で分かるので出さない）
+// 何のイベントか（音楽・野球・バレー・客船など）：題名・出演・会場から見分ける。分からない時は出さない
 function genreOf(e) {
-  if (e.ship) return '';
+  if (e.ship) return '客船';
   const t = e.title || '', p = e.performer || '', tp = t + ' ' + p;
   if (e.sport) return /野球|NPB|タイガース|バファローズ|オリックス/.test(tp) ? '野球'
     : /ヴィッセル|Ｊ[１２３]|J[123]\b|J\.?LEAGUE|サッカー|天皇杯|ルヴァン|ACL/i.test(tp) ? 'サッカー'
@@ -3981,6 +3981,8 @@ function genreOf(e) {
   if (p && /GLION|ワールド記念|国際会館/.test(e.venue)) return '音楽';   // アリーナ・大ホールで出演者がある＝ライブ
   return '';
 }
+// 題名：客船はラベルに「客船」と出すので、題名の頭の「客船」は外す
+const evTitle = e => e.ship ? (e.title || '').replace(/^客船\s*/, '') : e.title || '';
 const genreChip = e => { const g = genreOf(e); return g ? `<span class="inf-gn">${g}</span>` : ''; };
 // グッズ販売の時刻は、開演（開始）の30分以上前のものだけ出す（不確かなものは出さない）
 const goodsOk = e => { const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); return !!(e.goodsStart && e.start && !e.ship && m(e.goodsStart) <= m(e.start) - 30); };
@@ -3993,7 +3995,7 @@ function openEvent(i) {
   const official = e.official || (e.url && !/kih\.co\.jp|totteikobe|kobe-spokyo|kobe-bunka|kobe-cc|jleague|storks|npb\.jp|kobe-meriken/.test(e.url) ? e.url : '');
   const page = e.url && e.url !== official ? e.url : '';
   $('#evBody').innerHTML = `
-    <div class="ev-head"><div class="ev-v">${genreOf(e) ? esc(genreOf(e)) + ' ・ ' : ''}${esc(e.venue)}</div><h2 id="evTitle">${esc(e.title)}</h2>
+    <div class="ev-head"><div class="ev-v">${genreOf(e) ? esc(genreOf(e)) + ' ・ ' : ''}${esc(e.venue)}</div><h2 id="evTitle">${esc(evTitle(e))}</h2>
       <div class="ev-d num">${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）</div></div>
     <div class="ev-times num">
       ${e.ship ? `<div><span>入港</span><b>${e.start || '—'}</b></div><div class="end"><span>出港${e.departDate ? ' ' + (new Date(e.departDate + 'T00:00:00').getMonth() + 1) + '/' + new Date(e.departDate + 'T00:00:00').getDate() : ''}</span><b>${e.depart || '—'}</b></div>` : e.day ? `<div><span>開催</span><b>〜${e.end}</b></div>` : `
