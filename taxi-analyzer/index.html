@@ -423,8 +423,7 @@ svg{display:block}
 .inf-v{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:700;min-width:0}
 .inf-v .vn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .inf-gn{flex:none;font-size:10px;font-weight:800;padding:0 6px;border-radius:999px;border:1px solid var(--line-2);color:var(--text);line-height:16px}   /* 何のイベントか */
-.inf-gn{display:inline-flex;align-items:center;gap:5px;border:0;padding:0 7px 0 6px;border-radius:5px;background:var(--surface-3);color:var(--text);font-weight:700;letter-spacing:.02em}   /* 落ち着いた灰色の地に、種類の色の小さな印 */
-.inf-gn::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--gc,var(--muted));flex:none}
+.inf-gn{color:color-mix(in srgb,var(--gc,var(--text)) 82%,#fff);border-color:color-mix(in srgb,var(--gc,var(--text)) 42%,transparent);background:color-mix(in srgb,var(--gc,var(--text)) 12%,transparent)}   /* 種類ごとの色（落ち着いた色） */
 .ev-v .inf-gn{font-size:11px;line-height:18px;margin-right:6px;vertical-align:1px}
 .inf-cap{flex:none;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
 .inf-cap.big{background:rgba(180,140,255,.18);color:#C9AEFF}   /* 5,000人以上の大きい会場 */
