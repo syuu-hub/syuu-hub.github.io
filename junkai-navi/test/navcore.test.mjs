@@ -178,7 +178,7 @@ console.log(`ツアー：作成 ${tourSizes.length} 回・平均 ${(tourSizes.re
   [800, 1800, 2800].forEach((m, i) => { const p = destination(o, 90, m); d2.spots.push({ id: i, name: `A${i}`, lng: p[0], lat: p[1], cat: 'custom' }); });
   d2.update(new Date(clock), 1);
   const ps = [];
-  const n3 = new EndlessNavigator({ router: fakeRouter, demand: d2, now, settings: { pickMode: 'nearest' }, emit: (t, d) => { if (t === 'pass') ps.push(d.name); } });
+  const n3 = new EndlessNavigator({ router: fakeRouter, demand: d2, now, settings: { pickMode: 'nearest', tourMax: 3 }, emit: (t, d) => { if (t === 'pass') ps.push(d.name); } });
   n3.update({ point: o, speed: 0, heading: 90, t: clock });
   for (let i = 0; i < 20 && !n3.route; i++) await sleep();
   assert(n3.tour.map((x) => x.area.name).join('>') === 'A0>A1>A2', `近い順に3エリアを通る: ${n3.tour.map((x) => x.area.name).join('>')}`);
@@ -436,7 +436,21 @@ function ok(c, m) { assert(c, m); if (c) console.log('OK:', m); }
   assert(switched, '走っている位置に合わせて、もっと近い需要エリアに切り替える');
 }
 
-// 2か所目が通常の条件（1つ先まで2.5km）より遠くても、複数の候補地を通るルートにする
+// 初期設定では、一度に決めるのは2か所まで（一直線に3つ並んでいても）
+{
+  const d2 = new DemandEngine();
+  const o = [135.19, 34.69];
+  [800, 1800, 2800].forEach((m, i) => { const p = destination(o, 90, m); d2.spots.push({ id: i, name: `B${i}`, lng: p[0], lat: p[1], cat: 'custom' }); });
+  d2.update(new Date(clock), 1);
+  for (const pickMode of ['nearest', 'demand']) {
+    const nb = new EndlessNavigator({ router: fakeRouter, demand: d2, now, settings: { pickMode }, emit: () => {} });
+    nb.update({ point: o, speed: 0, heading: 90, t: clock });
+    for (let i = 0; i < 20 && !nb.route; i++) await sleep();
+    assert(nb.tour.length <= 2, `一度に決めるのは2か所まで（${pickMode}）: ${nb.tour.map((x) => x.area.name).join('>')}`);
+  }
+}
+
+// 先まで決めすぎない：2か所目が遠く（着くのが15分より先）なら、1か所だけ決めて、近づいてから選び直す
 {
   const d2 = new DemandEngine();
   const o = [135.19, 34.69];
@@ -445,7 +459,7 @@ function ok(c, m) { assert(c, m); if (c) console.log('OK:', m); }
   const nq = new EndlessNavigator({ router: fakeRouter, demand: d2, now, emit: () => {} });
   nq.update({ point: o, speed: 0, heading: 90, t: clock });
   for (let i = 0; i < 20 && !nq.route; i++) await sleep();
-  assert(nq.tour.length === 2, `候補地が離れていても2か所を通る: ${nq.tour.map((x) => x.area.name).join('>')}`);
+  assert(nq.tour.length === 1, `着くのが15分より先のエリア（4.2km）は今は決めない（近づいてから最新の需要で選ぶ）: ${nq.tour.map((x) => x.area.name).join('>')}`);
 }
 
 // 需要エリアが少ない（3か所だけ）場合も、止まらずに案内を続ける（他に行き先が無い時だけ、前に通ったエリアへ）

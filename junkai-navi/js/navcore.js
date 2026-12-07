@@ -5,8 +5,8 @@
 // ・需要の小さな変化では切り替えない（ヒステリシス＋最小間隔）
 // ・候補のエリアが複数あるときは、近くの需要エリアをつないで「通り抜ける」ルートにする（巡回ツアー）
 // ・ゴールは作らない：ルートの先が短くなる前に、今のルートの終わりから次のポイントを計算して後ろにつなぎ続ける
-import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=63';
-import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=63';
+import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=64';
+import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=64';
 
 export const DEFAULTS = {
   commitSec: 30, // 確定区間（秒）
@@ -20,7 +20,10 @@ export const DEFAULTS = {
   offRouteM: 40, // ルートからこれ以上離れたら「外れた」
   offRouteTurnM: 20, // これ以上離れて、進む向きがルートと50度以上違えば「外れた」（別の道へ曲がった）
   radiusM: 6000,
-  tourMax: 3, // 1回のルートで通るエリアの数（1なら1か所ずつ）
+  tourMax: 2, // 1回のルートで通るエリアの数（1なら1か所ずつ）
+  // 先まで決めすぎない：需要は時間とともに変わる（需要の見込みの時刻の幅は約1時間、30分先の予測は今の予測とかなり違う）。
+  // 2か所目以降は、今から（走る時間で）この分以内に着くエリアだけにする。その先は、近づいてから最新の需要で選び直す
+  tourHorizonMin: 15,
   tourHopM: 2500, // ツアーで次のエリアまでの直線距離の上限
   tourMaxM: 8000, // ツアー全体の直線距離の上限
   tourMinRatio: 0.3, // 2か所目以降は、1か所目の価値のこの割合以上のエリアだけ
@@ -279,6 +282,7 @@ export class EndlessNavigator {
       const r = this.demand.rank(cur, bearing(prev, cur), { ...base, exclude: used, minDistM: 400, minShare });
       const c = r.find((x) => x.dist <= hopM && !this.nearPlanned(x.area, plan));
       if (!c || c.utility < firstU * minRatio || total + c.dist > maxM) break;
+      if (travelMinutes(total + c.dist) > (this.s.tourHorizonMin || 15)) break; // 先まで決めすぎない（着くのが15分より先のエリアは、近づいてから選ぶ）
       tour.push(c.area);
       plan.push(c.area);
       used.add(c.area.key);
@@ -304,6 +308,7 @@ export class EndlessNavigator {
     const hopM = relax ? Math.max(this.s.tourHopM, 4000) : this.s.tourHopM, maxM = relax ? Math.max(this.s.tourMaxM, 10000) : this.s.tourMaxM;
     let best = null, bestMulti = null;
     const seq = [];
+    const horizon = this.s.tourHorizonMin || 15;
     const rec = (prevPt, prevBrg, legs, totalM) => {
       if (seq.length) {
         const stops = seq.map((c, i) => ({ legMin: legs[i], searchMin: c.search, fare: c.fare }));
@@ -322,6 +327,8 @@ export class EndlessNavigator {
           if (d > hopM || totalM + d > maxM) continue;
           const turn = prevBrg != null ? angleDiffDeg(prevBrg, bearing(prevPt, c.area.center)) : 0;
           leg = travelMinutes(d * (1 + 0.6 * (turn / 180)));
+          // 2か所目以降：着くまでの時間が先読みの範囲（tourHorizonMin）を超えるエリアは、今は決めない
+          if (legs.reduce((s, x) => s + x, 0) + leg > horizon) continue;
         }
         seq.push(c); legs.push(leg);
         rec(c.area.center, bearing(prevPt, c.area.center), legs, totalM + d);
