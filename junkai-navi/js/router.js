@@ -1,12 +1,12 @@
 // ルート計算の切り替え：スマホの中の計算（神戸市全域。js/localrouter.js）を先に使い、範囲の外・道が見つからない・
 // 道路網をまだ読み込めていない時は、ルートサーバー（Valhalla）に頼む
-import { RouterError } from './valhalla.js?v=69';
+import { RouterError } from './valhalla.js?v=71';
 
 export const GRAPH_URL = 'data/kobe-roads.bin.gz';
 
 // 画面の側：Web Worker に頼んで、答えを待つ
 export class LocalRouterClient {
-  constructor(url = GRAPH_URL, makeWorker = () => new Worker(new URL('./router-worker.js?v=69', import.meta.url), { type: 'module' })) {
+  constructor(url = GRAPH_URL, makeWorker = () => new Worker(new URL('./router-worker.js?v=71', import.meta.url), { type: 'module' })) {
     // Worker の中では、場所は Worker のファイル（js/）から数えられるので、画面の場所から数えた完全な URL にしておく
     this.url = typeof location !== 'undefined' ? new URL(url, location.href).href : url; this.makeWorker = makeWorker;
     this.worker = null; this.seq = 0; this.wait = new Map();
