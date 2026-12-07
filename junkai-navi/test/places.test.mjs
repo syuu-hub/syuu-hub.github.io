@@ -115,12 +115,27 @@ ok(mr.removed === 1 && mr.list.some((x) => x.id === 'm') && !mr.list.some((x) =>
   const orig = globalThis.fetch;
   const bodies = [];
   globalThis.fetch = async (url, opt) => { bodies.push(decodeURIComponent(opt.body)); const full = /tourism"~/.test(decodeURIComponent(opt.body)); return { ok: true, status: 200, text: async () => (full ? xml : '{"elements":[{"type":"node","id":1,"lat":34.69,"lon":135.19,"tags":{"railway":"station","name":"三宮"}}]}') }; };
-  const spots = await fetchSpots([135.19, 34.69], 3000);
+  const spots = await fetchSpots([135.19, 34.69], 3000, { local: null });
   ok(spots.length === 1 && spots[0].name === '三宮駅' && spots.full === false, `混雑でも軽い問い合わせで取れる（${bodies.length}回目で取得・観光地はあとで）`);
   globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => xml });
   let msg = '';
-  try { await fetchSpots([135.19, 34.69], 3000); } catch (e) { msg = e.message; }
+  try { await fetchSpots([135.19, 34.69], 3000, { local: null }); } catch (e) { msg = e.message; }
   ok(/時間切れ/.test(msg) && !/Unexpected token/.test(msg), `全部だめなら、わかる言葉で知らせる（${msg}）`);
+  // サイトに置いた需要スポット（範囲の中ならサーバーに問い合わせない。範囲の外・読めない時はサーバー）
+  const site = { bbox: [134.93, 34.58, 135.33, 34.89], elements: [
+    { type: 'node', id: 1, lat: 34.6950, lon: 135.1950, tags: { railway: 'station', name: '三宮' } },
+    { type: 'way', id: 2, lat: 34.6840, lon: 135.1960, tags: { tourism: 'aquarium', name: 'アトア' } },
+    { type: 'node', id: 3, lat: 34.7800, lon: 135.1000, tags: { amenity: 'hospital', name: '遠くの病院' } }] };
+  const calls = [];
+  globalThis.fetch = async (url, opt) => { calls.push(opt && opt.method === 'POST' ? 'overpass' : String(url)); if (opt && opt.method === 'POST') return { ok: true, status: 200, text: async () => '{"elements":[{"type":"node","id":9,"lat":34.9,"lon":135.4,"tags":{"railway":"station","name":"遠く"}}]}' }; return { ok: true, status: 200, json: async () => site }; };
+  const s1 = await fetchSpots([135.19, 34.69], 3000, { local: 'https://x/data/kobe-spots.json' });
+  ok(s1.source === 'site' && s1.full && s1.length === 2 && s1.some((x) => x.cat === 'sight') && !calls.includes('overpass'), `範囲の中はサイトの地点（${s1.map((x) => x.name).join('・')}・サーバーへの問い合わせ ${calls.filter((c) => c === 'overpass').length}回）`);
+  const s2 = await fetchSpots([135.40, 34.90], 3000, { local: 'https://x/data/kobe-spots.json' });
+  ok(s2.source === 'overpass' && s2[0].name === '遠く駅', '範囲の外はサーバーに問い合わせる');
+  globalThis.fetch = async (url, opt) => (opt && opt.method === 'POST' ? { ok: true, status: 200, text: async () => '<osm><remark> runtime error: open64: 2 No such file or directory /opt/osm/ </remark></osm>' } : { ok: false, status: 404 });
+  let m2 = '';
+  try { await fetchSpots([135.19, 34.69], 3000, { local: 'https://y/data/kobe-spots.json' }); } catch (e) { m2 = e.message; }
+  ok(/サイトの地点も読めません/.test(m2), `どちらもだめな時（${m2}）`);
   globalThis.fetch = orig;
 }
 

@@ -201,6 +201,7 @@ Cloudflare Pages や Netlify でも同じように無料で公開できます。
 ## ルートの計算：スマホの中（神戸市全域）
 公開のルートサーバーを使わずに、スマホの中でルートを計算します（設定 → 詳細 → ルートの計算。初期は「スマホの中 → できなければルートサーバー」）。
 - **道路網**：GitHub Actions（`.github/workflows/junkai-navi-roads.yml`）が毎週、OpenStreetMap の地図データから神戸市全域（少し広め）の道路網を作り、`data/kobe-roads.bin.gz` に保存します（`tools/build_graph.py`）。地図データは Geofabrik → OpenStreetMap France → Overpass API の順に取ります
+- **需要スポット**：同じ GitHub Actions で、駅・ホテル・病院・繁華街・商業施設・観光地を `data/kobe-spots.json` に保存します（`tools/build_spots.py`）。アプリは範囲（神戸市全域）の中ならこれを使い、公開の Overpass サーバーが混雑・故障していても地点を読めます。範囲の外だけ Overpass に問い合わせます
   - 流しで走れる道だけ：高速道路・有料道路・車の通れない道・私道・駐車場の中の通路は入れません
   - 一方通行・ロータリー・右左折禁止（「〜へは曲がれない」「〜へしか行けない」）を入れます
   - どこからでもどこへでも行ける一番大きなつながりだけを残すので、孤立した道に合わせて「道が見つからない」にはなりません
@@ -277,7 +278,8 @@ Cloudflare Pages や Netlify でも同じように無料で公開できます。
 - `js/poi.js`：街の成り立ち（駅・ホテル・病院・繁華街・商業施設・登録地点）の時間帯ごとの需要の見込み
 - `js/demand.js`：需要エンジン
 - `js/valhalla.js`：ルートサーバーとの通信
-- `js/sources.js`：OSM（Overpass）、天気、鉄道運行情報
+- `js/sources.js`：需要スポット（サイトの `data/kobe-spots.json`、範囲の外は Overpass）、天気、鉄道運行情報
+- `tools/build_spots.py`：OpenStreetMap から需要スポットを取り出す（GitHub Actions で週1回）
 - `js/csv.js`：タクシーアナライザの営業ログCSVの読み込み
 - `js/places.js`：登録地点（住所からの位置検索、CSVの書き出し・読み込み）
 - `js/profile.js`：登録地点の時間帯・曜日（営業ログの傾向、自分で指定）

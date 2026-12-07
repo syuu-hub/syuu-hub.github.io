@@ -1,18 +1,18 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=67';
-import { ValhallaClient } from './valhalla.js?v=67';
-import { LocalRouterClient, HybridRouter } from './router.js?v=67';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=67';
-import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=67';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=67';
-import { dropCategory, LIFE_JA } from './life.js?v=67';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=67';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=67';
-import { profText, manualProf } from './profile.js?v=67';
-import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=67';
-import { isOffDay } from './calendar.js?v=67';
-import { isDark, sunTimes, mapColors } from './theme.js?v=67';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=67';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=67';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=68';
+import { ValhallaClient } from './valhalla.js?v=68';
+import { LocalRouterClient, HybridRouter } from './router.js?v=68';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments } from './demand.js?v=68';
+import { fetchSpots, fetchWeather, fetchRailDisruption, fetchT } from './sources.js?v=68';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=68';
+import { dropCategory, LIFE_JA } from './life.js?v=68';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=68';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=68';
+import { profText, manualProf } from './profile.js?v=68';
+import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=68';
+import { isOffDay } from './calendar.js?v=68';
+import { isDark, sunTimes, mapColors } from './theme.js?v=68';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=68';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=68';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -221,7 +221,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=67', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=68', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });

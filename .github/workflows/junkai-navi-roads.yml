@@ -1,5 +1,7 @@
 # 巡回ナビ：スマホの中でルートを計算するための、神戸市全域の道路網を作る（OpenStreetMap から）
-# 週1回と、道路網の作り方を変えた時に作り直して junkai-navi/data/kobe-roads.bin.gz に保存する
+# 週1回と、作り方を変えた時に作り直して junkai-navi/data/kobe-roads.bin.gz に保存する
+# あわせて需要スポット（駅・ホテル・病院・繁華街・商業施設・観光地）を junkai-navi/data/kobe-spots.json に保存する
+# （公開の Overpass サーバーが止まっていても、アプリが地点を読めるように）
 name: junkai-navi-roads
 on:
   schedule:
@@ -8,6 +10,7 @@ on:
   push:
     paths:
       - 'junkai-navi/tools/build_graph.py'
+      - 'junkai-navi/tools/build_spots.py'
       - '.github/workflows/junkai-navi-roads.yml'
 permissions:
   contents: write
@@ -28,6 +31,7 @@ jobs:
              || get https://download.openstreetmap.fr/extracts/asia/japan/kansai/hyogo-latest.osm.pbf src.osm.pbf; then
             osmium extract -b $BBOX --strategy complete_ways src.osm.pbf -o kobe.osm.pbf
             osmium tags-filter kobe.osm.pbf w/highway r/type=restriction -o kobe-roads.osm.pbf
+            osmium tags-filter kobe.osm.pbf nw/railway=station,halt nw/tourism nw/amenity=hospital,bar,pub,nightclub,karaoke_box nw/shop=mall,department_store -o spots.osm.pbf
           else
             Q='[out:xml][timeout:900][maxsize:1073741824][bbox:34.58,134.93,34.89,135.33];(way[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$"];relation[type=restriction];);(._;>;);out meta;'
             for ep in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
@@ -36,6 +40,11 @@ jobs:
             done
             test -s roads.osm
             osmium cat roads.osm -o kobe-roads.osm.pbf
+            SQ='[out:json][timeout:300][bbox:34.58,134.93,34.89,135.33];(node["railway"~"^(station|halt)$"];nwr["tourism"~"^(hotel|attraction|museum|zoo|aquarium|theme_park)$"];nwr["amenity"="hospital"];node["amenity"~"^(bar|pub|nightclub|karaoke_box)$"];nwr["shop"~"^(mall|department_store)$"];);out center tags;'
+            for ep in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
+              curl -sSf --max-time 600 --data-urlencode "data=$SQ" -o spots.json "$ep" && head -c 50 spots.json | grep -q '{' && break
+              rm -f spots.json; sleep 30
+            done
           fi
           ls -la *.pbf
       - name: 道路網を作る
@@ -44,11 +53,20 @@ jobs:
           python3 junkai-navi/tools/build_graph.py kobe-roads.osm.pbf junkai-navi/data/kobe-roads.bin.gz 134.93,34.58,135.33,34.89 2>&1 | tee stats.txt
           ls -la junkai-navi/data
           echo "道路網：$(cat stats.txt)・$(du -h junkai-navi/data/kobe-roads.bin.gz | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+      - name: 需要スポットを作る
+        run: |
+          SRC=spots.osm.pbf; [ -f spots.osm.pbf ] || SRC=spots.json
+          if [ -f "$SRC" ]; then
+            python3 junkai-navi/tools/build_spots.py "$SRC" junkai-navi/data/kobe-spots.json 134.93,34.58,135.33,34.89 2>&1 | tee spots.txt
+            echo "需要スポット：$(cat spots.txt)・$(du -h junkai-navi/data/kobe-spots.json | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "需要スポット：地図データが取れなかったので前のまま" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: 変わっていれば保存
         run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add junkai-navi/data/kobe-roads.bin.gz
+          git add junkai-navi/data/kobe-roads.bin.gz junkai-navi/data/kobe-spots.json 2>/dev/null || git add junkai-navi/data/kobe-roads.bin.gz
           git diff --cached --quiet && exit 0
-          git commit -m "巡回ナビ：神戸市の道路網を更新（OpenStreetMap）"
+          git commit -m "巡回ナビ：神戸市の道路網・需要スポットを更新（OpenStreetMap）"
           for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done; exit 1
