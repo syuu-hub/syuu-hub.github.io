@@ -1,45 +1,17 @@
 {
- "updated": "2026-12-07",
+ "updated": "2026-12-08",
  "status": {
   "world": 11,
   "kih": 22,
   "bunka": 30,
   "kcc": 16,
   "vissel": 3,
-  "storks": 2,
+  "storks": 1,
   "glion": 21,
   "npb": 0,
-  "ships": 51
+  "ships": 47
  },
  "events": [
-  {
-   "date": "2026-12-07",
-   "start": "14:00",
-   "end": null,
-   "venue": "神戸ポートターミナル",
-   "cap": 3100,
-   "title": "客船 PACIFIC WORLD",
-   "ship": true,
-   "depart": "09:00",
-   "departDate": "2026-12-08",
-   "from": "横浜",
-   "to": "横浜",
-   "tons": 77441,
-   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
-   "src": "ships"
-  },
-  {
-   "date": "2026-12-07",
-   "start": "19:05",
-   "end": "21:05",
-   "venue": "GLION ARENA KOBE",
-   "cap": 10000,
-   "title": "神戸ストークス vs 茨城",
-   "sport": true,
-   "performer": "B.LEAGUE",
-   "url": "https://www.storks.jp/schedule/list/",
-   "src": "storks"
-  },
   {
    "date": "2026-12-08",
    "start": "09:00",
