@@ -30,6 +30,9 @@ node(910, 135.1900, 34.6898); node(911, 135.1933, 34.6898)
 way(21, [910, 911], highway='primary', name='有料道路', toll='yes')
 node(940, 135.1900, 34.6894); way(24, [120, 940], highway='primary', name='六甲有料道路')  # toll の印が無い有料道路
 node(920, 135.1940, 34.6920); way(22, [103, 920], highway='service', access='private')
+# 駐車場の中を斜めに抜ける道（名前の無い service）：道路ではないので使わない。名前のある路地は使う
+node(950, 135.19165, 34.69155); way(25, [101, 950, 112], highway='service')
+way(26, [111, 121], highway='service', service='alley', name='小路')
 node(930, 135.2000, 34.6800); node(931, 135.2010, 34.6800); way(23, [930, 931], highway='residential', name='離れ小道')
 rels.append((1, [('way', 12, 'from'), ('node', 112, 'via'), ('way', 2, 'to')], {'type': 'restriction', 'restriction': 'no_left_turn'}))
 out = ['<?xml version="1.0" encoding="UTF-8"?>', '<osm version="0.6" generator="fixture">']

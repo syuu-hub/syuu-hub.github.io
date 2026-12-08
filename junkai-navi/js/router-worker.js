@@ -1,6 +1,6 @@
 // スマホの中のルート計算（js/localrouter.js）を、画面とは別の処理（Web Worker）で行う（地図の動きが止まらないように）
-import { loadGraph } from './roadgraph.js?v=72';
-import { LocalRouter } from './localrouter.js?v=72';
+import { loadGraph } from './roadgraph.js?v=74';
+import { LocalRouter } from './localrouter.js?v=74';
 
 let router = null, loading = null;
 async function ensure(url) {

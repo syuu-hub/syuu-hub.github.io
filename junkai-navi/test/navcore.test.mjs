@@ -305,7 +305,8 @@ function ok(c, m) { assert(c, m); if (c) console.log('OK:', m); }
   await vc.route({ point: [135.19, 34.69] }, [135.2, 34.7]);
   globalThis.fetch = realFetch;
   ok(/"exclude_highways":true/.test(url) && /"exclude_tolls":true/.test(url) && /"use_highways":0[,}]/.test(url) && /"use_tolls":0[,}]/.test(url), 'ルートサーバーに高速道路・有料道路を外すように頼む');
-  ok(/"search_filter":\{"max_road_class":"trunk","exclude_ramp":true\}/.test(url), '地点を道に合わせる時、高速道路・ランプには合わせない（高架の下の道の点が高速道路に合わないように）');
+  ok(/"search_filter":\{"max_road_class":"trunk","exclude_ramp":true,"min_road_class":"residential"\}/.test(url), '地点を道に合わせる時、高速道路・ランプ・敷地の中の道には合わせない（高架の下の道の点が高速道路に合わないように）');
+  ok(/"service_factor":4/.test(url) && /"private_access_penalty":3600/.test(url) && /"exclude_unpaved":true/.test(url), 'ルートサーバーに、敷地の中の道・私道・未舗装の道を通らないように頼む');
   // 「道が見つからない（442）」の時は、条件をゆるめて頼み直す。ゆるめても高速道路を外す代わりに「使わない」にする
   {
     const urls = [];

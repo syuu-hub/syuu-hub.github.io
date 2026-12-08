@@ -22,10 +22,11 @@ CLASSES = {
     'trunk': 0, 'trunk_link': 0, 'primary': 1, 'primary_link': 1, 'secondary': 2, 'secondary_link': 2,
     'tertiary': 3, 'tertiary_link': 3, 'unclassified': 4, 'residential': 5, 'living_street': 6, 'service': 7,
 }
-NO_ACCESS = {'no', 'private', 'agricultural', 'forestry', 'delivery', 'destination_only'}
+NO_ACCESS = {'no', 'private', 'agricultural', 'forestry', 'delivery', 'destination_only', 'customers', 'permit', 'military'}
 F_LINK, F_ROUNDABOUT, F_SERVICE_MINOR = 1, 2, 4
 MAX_SEG_M = 6000.0
 VERSION = 1
+# 2: 敷地の中の道（名前の無い service）を外した
 
 
 def hav(a, b):
@@ -45,7 +46,18 @@ def drivable(t):
     # 有料なのに toll の印が無い道がある（六甲有料道路など）。名前でも外す
     if any('有料道路' in (t.get(k) or '') for k in ('name', 'name:ja', 'official_name', 'alt_name')):
         return None
-    if hw == 'service' and t.get('service') in ('parking_aisle', 'emergency_access'):
+    # 敷地の中の道（駐車場・ガソリンスタンド・病院やホテルの構内・車寄せ・ドライブスルー）は道路ではないので使わない。
+    # 名前の無い「service」の道はほとんどが敷地の中の道。路地（alley）と、名前のある service の道（通りとして使われている）だけ残す
+    if hw == 'service':
+        sv = t.get('service')
+        if sv in ('parking_aisle', 'parking', 'driveway', 'drive-through', 'emergency_access', 'bus', 'yes'):
+            return None
+        if sv != 'alley' and not (t.get('name') or t.get('name:ja')):
+            return None
+    # 工事中・使われていない・地下の駐車場への道など
+    if t.get('construction') or t.get('disused') == 'yes' or t.get('abandoned') == 'yes':
+        return None
+    if t.get('parking') or t.get('amenity') == 'parking':
         return None
     for k in ('motor_vehicle', 'motorcar', 'vehicle'):
         v = t.get(k)
