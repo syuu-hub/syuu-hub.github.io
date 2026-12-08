@@ -23,37 +23,74 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y osmium-tool
       - run: pip install osmium==4.3.2
       - name: 地図データを取り、神戸市全域（少し広め）の道路と右左折禁止だけにする
+        id: fetch
         run: |
+          set +e
           BBOX=134.93,34.58,135.33,34.89
           get() { curl -sSfL --retry 4 --retry-all-errors --retry-delay 30 --max-time 1200 -o "$2" "$1"; }
-          # ① Geofabrik（関西）② OpenStreetMap France（兵庫県）③ Overpass API（神戸の範囲の道路だけ）の順に試す
-          if get https://download.geofabrik.de/asia/japan/kansai-latest.osm.pbf src.osm.pbf \
-             || get https://download.openstreetmap.fr/extracts/asia/japan/kansai/hyogo-latest.osm.pbf src.osm.pbf; then
-            osmium extract -b $BBOX --strategy complete_ways src.osm.pbf -o kobe.osm.pbf
-            osmium tags-filter kobe.osm.pbf w/highway r/type=restriction -o kobe-roads.osm.pbf
-            osmium tags-filter kobe.osm.pbf nw/railway=station,halt nw/tourism nw/amenity=hospital,bar,pub,nightclub,karaoke_box nw/shop=mall,department_store -o spots.osm.pbf
-          else
+          # OpenStreetMap France の兵庫県のファイルの場所（置き場所が変わることがあるので、候補と一覧から探す）
+          frurl() {
+            local base=https://download.openstreetmap.fr/extracts/asia/japan u d
+            for d in kansai/ kinki/ ''; do
+              u=$base/${d}hyogo-latest.osm.pbf
+              curl -sfL -r 0-0 --max-time 30 -o /dev/null "$u" && { echo "$u"; return; }
+            done
+            for d in $(curl -sfL --max-time 60 "$base/" | grep -o 'href="[A-Za-z_-]*/"' | cut -d'"' -f2); do
+              u=$base/${d}hyogo-latest.osm.pbf
+              curl -sfL -r 0-0 --max-time 30 -o /dev/null "$u" && { echo "$u"; return; }
+            done
+          }
+          # ① Geofabrik（関西）② OpenStreetMap France（兵庫県）
+          pbf() {
+            get https://download.geofabrik.de/asia/japan/kansai-latest.osm.pbf src.osm.pbf && return 0
+            local u; u=$(frurl); echo "OpenStreetMap France：${u:-見つからない}"
+            [ -n "$u" ] && get "$u" src.osm.pbf
+          }
+          # ③ Overpass API（神戸の範囲の道路・需要スポットだけ）
+          overpass() {
+            local Q SQ ep
             Q='[out:xml][timeout:900][maxsize:1073741824][bbox:34.58,134.93,34.89,135.33];(way[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$"];relation[type=restriction];);(._;>;);out meta;'
             for ep in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
               curl -sSf --max-time 1200 --data-urlencode "data=$Q" -o roads.osm "$ep" && head -c 200 roads.osm | grep -q '<osm' && break
               rm -f roads.osm; sleep 30
             done
-            test -s roads.osm
-            osmium cat roads.osm -o kobe-roads.osm.pbf
+            [ -s roads.osm ] || return 1
+            osmium cat roads.osm -o kobe-roads.osm.pbf || return 1
             SQ='[out:json][timeout:300][bbox:34.58,134.93,34.89,135.33];(node["railway"~"^(station|halt)$"];nwr["tourism"~"^(hotel|attraction|museum|zoo|aquarium|theme_park)$"];nwr["amenity"="hospital"];node["amenity"~"^(bar|pub|nightclub|karaoke_box)$"];nwr["shop"~"^(mall|department_store)$"];);out center tags;'
             for ep in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
               curl -sSf --max-time 600 --data-urlencode "data=$SQ" -o spots.json "$ep" && head -c 50 spots.json | grep -q '{' && break
               rm -f spots.json; sleep 30
             done
+            return 0
+          }
+          got=no
+          # どこもつながらない時は、10分待ってもう一度試す（地図データのサーバーが一時的に止まっていることがある）
+          for round in 1 2; do
+            if pbf; then
+              osmium extract -b $BBOX --strategy complete_ways src.osm.pbf -o kobe.osm.pbf \
+                && osmium tags-filter kobe.osm.pbf w/highway r/type=restriction -o kobe-roads.osm.pbf \
+                && osmium tags-filter kobe.osm.pbf nw/railway=station,halt nw/tourism nw/amenity=hospital,bar,pub,nightclub,karaoke_box nw/shop=mall,department_store -o spots.osm.pbf \
+                && { got=yes; break; }
+            fi
+            overpass && { got=yes; break; }
+            [ $round = 1 ] && { echo "地図データをどこからも取れないので、10分待って試し直します"; sleep 600; }
+          done
+          echo "got=$got" >> "$GITHUB_OUTPUT"
+          if [ $got = no ]; then
+            echo "::warning::地図データを取れませんでした（Geofabrik・OpenStreetMap France・Overpass API がつながらない）。道路網・需要スポットは前のままです。次の定期実行（毎週月曜）か、手動の再実行で作り直します"
+            echo "地図データを取れなかったので、道路網・需要スポットは前のまま" >> "$GITHUB_STEP_SUMMARY"
           fi
-          ls -la *.pbf
+          ls -la *.pbf 2>/dev/null
+          exit 0
       - name: 道路網を作る
+        if: steps.fetch.outputs.got == 'yes'
         run: |
           mkdir -p junkai-navi/data
           python3 junkai-navi/tools/build_graph.py kobe-roads.osm.pbf junkai-navi/data/kobe-roads.bin.gz 134.93,34.58,135.33,34.89 2>&1 | tee stats.txt
           ls -la junkai-navi/data
           echo "道路網：$(cat stats.txt)・$(du -h junkai-navi/data/kobe-roads.bin.gz | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
       - name: 需要スポットを作る
+        if: steps.fetch.outputs.got == 'yes'
         run: |
           SRC=spots.osm.pbf; [ -f spots.osm.pbf ] || SRC=spots.json
           if [ -f "$SRC" ]; then
@@ -63,6 +100,7 @@ jobs:
             echo "需要スポット：地図データが取れなかったので前のまま" >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: 変わっていれば保存
+        if: steps.fetch.outputs.got == 'yes'
         run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
