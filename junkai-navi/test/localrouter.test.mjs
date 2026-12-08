@@ -11,11 +11,21 @@ const load = (p) => { const b = gunzipSync(readFileSync(new URL(p, import.meta.u
 // ===== テスト用の格子（tools/make_fixture.py）=====
 // 北通 y0=34.6920・中通 y1=34.6911（東向きの一方通行）・南通 y2=34.6902、一丁目筋 x0=135.1900 〜 四丁目筋 x3=135.1933（約100m間隔）
 const G = load('./fixtures/grid.bin.gz');
-ok(G.nV === 12 && G.nE === 31 && G.nR === 1, `道路網：交差点 ${G.nV}・辺 ${G.nE}・右左折禁止 ${G.nR}（高速道路・有料道路・私道・孤立した道は入らない）`);
+ok(G.nV === 12 && G.nE === 33 && G.nR === 1, `道路網：交差点 ${G.nV}・辺 ${G.nE}・右左折禁止 ${G.nR}（高速道路・有料道路・私道・駐車場の中の道・孤立した道は入らない。名前のある路地は入る）`);
 ok(G.names.includes('中通') && !G.names.includes('阪神高速') && !G.names.includes('有料道路') && !G.names.includes('離れ小道') && !G.names.includes('六甲有料道路'), '名前：中通はある、高速道路・有料道路（印が無くても名前で）・孤立した道は無い');
 const rt = new LocalRouter(G);
 const X = [135.1900, 135.1911, 135.1922, 135.1933], Y = [34.6920, 34.6911, 34.6902];
 const streetsOf = (r) => r.maneuvers.map((m) => `${m.ja}:${m.street}`).join(' > ');
+
+// 駐車場の中を斜めに抜ける道（名前の無い service）は使わない：北通（二丁目筋の角）から中通（三丁目筋の角の先）へ
+{
+  const P950 = [135.19165, 34.69155];
+  const near = (r) => r.coords.some((c) => Math.hypot((c[0] - P950[0]) * 91600, (c[1] - P950[1]) * 110540) < 20);
+  const [r] = await rt.route({ point: [X[1], Y[0]], heading: 90 }, [X[2] + 0.0004, Y[1]], { alternates: 0 });
+  ok(!near(r) && r.length > 150, `敷地の中の道を通らない（${r.length.toFixed(0)}m：${streetsOf(r)}）`);
+  const [a] = await rt.route({ point: [X[1], Y[1] + 0.0001], heading: 180 }, [X[1], Y[2] - 0.0001], { alternates: 0 });
+  ok(a.length < 150, `名前のある路地（小路）は使う（${a.length.toFixed(0)}m）`);
+}
 
 // 一方通行：中通を東へは通れるが、西へは通れない
 {
