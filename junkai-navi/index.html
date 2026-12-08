@@ -93,6 +93,7 @@
           <p class="hint" style="margin-top:12px">タクシーアナライザの「出力・設定 → CSV出力 → 営業ログ（全期間）」で保存したCSVを選んでください。乗車した場所と時刻から、今の時間帯に乗車が多いエリアを需要エリアにします。</p>
           <p class="hint" id="set-csv"></p>
           <p class="hint" id="set-csv-model"></p>
+          <p class="hint" id="set-calib"></p>
           <div class="row">
             <label class="btn file-btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>CSVを選択<input id="csv-file" type="file" accept=".csv,text/csv" hidden></label>
             <button id="btn-clear-csv" class="btn danger">消去</button>
@@ -263,6 +264,6 @@ window.addEventListener('error', function (e) { var b = document.getElementById(
 window.addEventListener('unhandledrejection', function (e) { var b = document.getElementById('toast'); if (b) { b.textContent = 'エラー: ' + (e.reason && e.reason.message || e.reason); b.classList.remove('hidden'); } });
 </script>
 <!-- 画面やプログラムを変えたら ?v= の番号を全ファイル（index.html・sw.js・js/*.js・diag.html）でそろえて上げる。古いJSが残ると起動時にエラーになる -->
-<script type="module" src="js/main.js?v=71"></script>
+<script type="module" src="js/main.js?v=72"></script>
 </body>
 </html>
