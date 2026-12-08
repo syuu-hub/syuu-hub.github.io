@@ -5,8 +5,8 @@
 // ・需要の小さな変化では切り替えない（ヒステリシス＋最小間隔）
 // ・候補のエリアが複数あるときは、近くの需要エリアをつないで「通り抜ける」ルートにする（巡回ツアー）
 // ・ゴールは作らない：ルートの先が短くなる前に、今のルートの終わりから次のポイントを計算して後ろにつなぎ続ける
-import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=72';
-import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=72';
+import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=73';
+import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=73';
 
 export const DEFAULTS = {
   commitSec: 30, // 確定区間（秒）
@@ -94,9 +94,12 @@ export class EndlessNavigator {
   }
 
   // ===== 位置更新 =====
-  update(fix) {
+  // gap：前の位置から間があいた（アプリをバックグラウンドから戻した時など。js/fixgate.js）。
+  // その時は前の位置からの向き・速さを使わず、ルートの上の位置も前の位置にとらわれずに合わせ直す
+  update(fix, gap = false) {
     const t = fix.t || this.now();
-    const prev = this.track[this.track.length - 1];
+    const prev = gap ? null : this.track[this.track.length - 1];
+    if (gap) this.offCount = 0;
     if (prev && haversine(prev.p, fix.point) < 3 && fix.speed == null) return;
     // 速度・方位の推定
     if (fix.speed != null && fix.speed >= 0) this.speed = fix.speed;
@@ -110,7 +113,7 @@ export class EndlessNavigator {
     this.markDriveBy(fix.point, t);
 
     if (this.route) {
-      const snap = snapToRoute(this.route, fix.point, this.along);
+      const snap = snapToRoute(this.route, fix.point, gap ? null : this.along);
       const acc = fix.accuracy == null ? 10 : fix.accuracy;
       // 外れた：ルートから離れた、または別の道へ曲がった（少し離れて、進む向きがルートと大きく違う）
       const routeDir = pointAt(this.route, snap.along).bearing;
@@ -119,7 +122,7 @@ export class EndlessNavigator {
         // 精度の悪い位置（ビル街・トンネル）では「外れた」と数えない（位置が跳んでも計算し直さない）
         if (acc <= this.s.poorAccuracyM) this.offCount++;
         this.onRoute = false;
-      } else { this.offCount = 0; this.onRoute = true; this.along = Math.max(this.along - 20, snap.along); }
+      } else { this.offCount = 0; this.onRoute = true; this.along = gap ? snap.along : Math.max(this.along - 20, snap.along); }
       this.snapDist = snap.dist;
       this.checkPassed();
       // 外れたら、元のルートへ戻す案内はせず、今いる所・進んでいる向きから行き先を選び直して計算し直す

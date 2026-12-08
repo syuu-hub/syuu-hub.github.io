@@ -1,19 +1,20 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=72';
-import { ValhallaClient } from './valhalla.js?v=72';
-import { LocalRouterClient, HybridRouter } from './router.js?v=72';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=72';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=72';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=72';
-import { dropCategory, LIFE_JA } from './life.js?v=72';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=72';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=72';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=72';
-import { profText, manualProf } from './profile.js?v=72';
-import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=72';
-import { isOffDay } from './calendar.js?v=72';
-import { isDark, sunTimes, mapColors } from './theme.js?v=72';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=72';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=72';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=73';
+import { ValhallaClient } from './valhalla.js?v=73';
+import { LocalRouterClient, HybridRouter } from './router.js?v=73';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=73';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=73';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=73';
+import { dropCategory, LIFE_JA } from './life.js?v=73';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=73';
+import { FixGate } from './fixgate.js?v=73';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=73';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=73';
+import { profText, manualProf } from './profile.js?v=73';
+import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=73';
+import { isOffDay } from './calendar.js?v=73';
+import { isDark, sunTimes, mapColors } from './theme.js?v=73';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=73';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=73';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -224,7 +225,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=72', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=73', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -549,17 +550,33 @@ function recordCalib(prev, fix) {
   if (!recordCalib.saved || fix.t - recordCalib.saved > 60e3) { recordCalib.saved = fix.t; save(); }
 }
 
+// GPSの位置の選別（バックグラウンドから戻した時の古い位置・精度の悪い位置・跳んだ位置を使わない。js/fixgate.js）
+const fixGate = new FixGate();
 function onFix(fix) {
-  recordCalib(lastFix, fix);
+  let gap = false;
+  if (!simulate) {
+    const g = fixGate.accept(fix);
+    if (!g.ok) return;
+    gap = g.gap;
+  }
+  if (gap) {
+    // 間があいた：現在地の印は前の位置から動かさず、新しい位置へそのまま置き直す。地図も今の位置へ
+    if (puckAnim.raf) { cancelAnimationFrame(puckAnim.raf); puckAnim.raf = 0; }
+    puckAnim.route = null; puckAnim.along = null; puckAnim.point = null;
+    render.cam = null; render.jump = true;
+  }
+  if (!gap) recordCalib(lastFix, fix);
   if (!onFix.warned && !inRegion(fix.point[0], fix.point[1])) { onFix.warned = true; toast(`現在地が${REGION_NAME}の外です。地図は${REGION_NAME}だけを読み込みます`, 6000); }
   lastFix = fix;
   cfg.lastCenter = fix.point;
-  if (!riding) nav.update(fix);
+  if (!riding) nav.update(fix, gap);
   render();
 }
 
-function startGPS() {
+// fresh：端末にたまった位置を使わず、新しく測った位置だけを受け取る（バックグラウンドから戻した時）
+function startGPS(fresh = false) {
   if (!('geolocation' in navigator)) { toast('この端末は位置情報に対応していません'); return; }
+  if (watchId != null) navigator.geolocation.clearWatch(watchId);
   watchId = navigator.geolocation.watchPosition(
     (p) => onFix({
       point: [p.coords.longitude, p.coords.latitude],
@@ -569,7 +586,7 @@ function startGPS() {
       t: p.timestamp,
     }),
     (e) => toast(e.code === 1 ? '位置情報の利用を許可してください' : '現在地を取得できません'),
-    { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+    { enableHighAccuracy: true, maximumAge: fresh ? 0 : 1000, timeout: 15000 }
   );
 }
 
@@ -597,7 +614,15 @@ async function requestWakeLock() {
   if (isNative()) { nativeCall('NaviDevice', 'keepAwake', { on: true }).catch(() => {}); return; }
   try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch { /* noop */ }
 }
-document.addEventListener('visibilitychange', () => { if (running && document.visibilityState === 'visible') { requestWakeLock(); render.cam = null; render(); } });
+// バックグラウンドから戻った時：GPSを測り直し（たまった古い位置は使わない）、戻した直後の精度の悪い位置・古い位置を選別する
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') { document.hiddenAt = Date.now(); return; }
+  fixGate.resume(Date.now());
+  if (running && !simulate && watchId != null) startGPS(true);
+  if (running) { requestWakeLock(); render.cam = null; render(); }
+});
+// 画面を閉じずに端末を戻した時（ページの復元）も同じ
+window.addEventListener('pageshow', (e) => { if (e.persisted) { fixGate.resume(Date.now()); if (running && !simulate && watchId != null) startGPS(true); } });
 
 const SPOTS_VER = 2;
 async function ensureSpots(center) {
@@ -859,8 +884,9 @@ function render() {
         map.easeTo({
           center: dp.point, bearing: hd, pitch, zoom,
           padding: { top: window.innerHeight * (cfg.eco ? 0.3 : 0.38), bottom: cfg.sheetCollapsed ? 60 : 170 },
-          duration: dur, easing: (t) => t,
+          duration: render.jump ? 0 : dur, easing: (t) => t,
         });
+        render.jump = false;
       }
     }
   }
