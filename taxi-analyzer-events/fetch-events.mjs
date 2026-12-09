@@ -80,6 +80,8 @@ const goodsSane = e => {
   if (e.start && m(e.goodsStart) <= m(e.start) - 30) return e;
   const { goodsStart, goodsEnd, ...rest } = e; return rest;
 };
+// 1日に何回も公演がある時：開演の一覧を持ち、終わる目安は最後の公演から（迎えに大事なのは最後の終演）
+const withShows = (e, shows, dur) => { if (shows && shows.length > 1) { e.shows = shows; e.end = addMin(shows[shows.length - 1], dur || 150); } return e; };
 const info = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
 const ev = (v, date, start, title, extra = {}) => ({ date, start: start || null, end: start ? addMin(start, V[v].dur || 150) : extra.end || null, venue: V[v].venue, cap: V[v].cap, title, ...extra });
 
@@ -128,7 +130,7 @@ async function kih() {
       } catch (err) { console.warn('kih detail', err.message); }
     }
     if (!times.length) for (let d = e.from; d <= e.to; d = next(d)) times.push([d, null, null, null]);
-    for (const [d, t, o, en] of times) { const x = ev('kih', d, t, e.title, info({ ...det, open: o })); if (en) x.end = en; out.push(x); }
+    for (const [d, t, o, en, sh] of times) { const x = ev('kih', d, t, e.title, info({ ...det, open: o })); withShows(x, sh, V.kih.dur); if (en) x.end = en; out.push(x); }
   }
   return out;
 }
@@ -138,7 +140,7 @@ const next = d => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCD
 //   「2026年11月19日(木) OPEN/18:00 START/19:00」「2026/11/22(日) OPEN 16:30 / START 17:30」「2026/11/29(日) 16:30」
 //   「…18:30開演（17:30開場）」「2026年11月3日（火祝）開場 17:00 / 開演 18:00」（2日目以降は年が省かれることがある）
 //   「14:00～19:00」（開始〜終了）「開場 11:00 / 終演 20:30」「12月21日・12月22日 各日14:00～15:00 / 16:00～17:00」も読む
-//   返すのは [日付, 開演, 開場, 終演（書いてある時だけ）]
+//   返すのは [日付, 開演, 開場, 終演（書いてある時だけ）, 開演が何回もある時はその全部]
 const TM = '\\d{1,2}[:：]\\d{2}';
 function timesFrom(lines, from, to) {
   const times = [];
@@ -170,7 +172,9 @@ function timesFrom(lines, from, to) {
     const end = en ? en[1] : rangeOk ? ranges[ranges.length - 1][2] : null;
     const opv = op && op[1] !== tm ? hm(op[1]) : null;
     // 日付の書いてない行は、前の行の日付（1日だけの催しならその日）
-    if (tm || opv || end) for (const d of dates.length ? dates : lastDates.length ? lastDates : from === to ? [from] : []) times.push([d, tm ? hm(tm) : null, opv, end && end !== tm ? hm(end) : null]);
+    // 1日に何回も公演がある時（①11:00開演 ②15:00開演）は、すべての開演時刻
+    const shows = st ? [...new Set([...rest.matchAll(timeFirst ? new RegExp(`(${TM})\\s*開演`, 'g') : new RegExp(`(?:開演|START)\\s*[\\/／:：]?\\s*(${TM})`, 'gi'))].map(x => hm(x[1])))].sort() : [];
+    if (tm || opv || end) for (const d of dates.length ? dates : lastDates.length ? lastDates : from === to ? [from] : []) times.push([d, tm ? hm(tm) : null, opv, end && end !== tm ? hm(end) : null, shows.length > 1 ? shows : null]);
   }
   // 日付の無い「18:30開演」だけの時は、公演日すべてに
   if (!times.length) { const j = lines.join(' '), t1 = /(\d{1,2}[:：]\d{2})\s*開演/.exec(j), o1 = /(\d{1,2}[:：]\d{2})\s*開場/.exec(j); if (t1) for (let d = from; d <= to; d = next(d)) times.push([d, hm(t1[1]), o1 ? hm(o1[1]) : null]); }
@@ -292,6 +296,7 @@ async function glion() {
     const hit = times.find(([d]) => d === day);
     const e = ev('glion', day, hit ? hit[1] : null, x.title, info({ ...det, open: hit && hit[2], sport: x.cat === 'SPORTS' }));
     if (x.cat !== 'SPORTS' && e.start) e.end = addMin(e.start, 150);   // コンサートなどは試合より長め
+    if (hit) withShows(e, hit[4], x.cat !== 'SPORTS' ? 150 : V.glion.dur);
     if (hit && hit[3]) e.end = hit[3];   // 終演・終了の時刻が書いてあればそれを使う
     out.push(e);
   }

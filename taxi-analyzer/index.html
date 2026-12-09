@@ -431,6 +431,8 @@ svg{display:block}
 .inf-t b.end{font-weight:800}
 .inf-t b.na{font-size:13px;color:var(--faint)}
 .inf-t b.past{color:var(--faint);font-weight:600}   /* もう過ぎた時刻 */
+.inf-t i.sh{font-size:12px;font-weight:700;color:var(--muted);margin-top:1px}   /* 2回目以降の開演 */
+.inf-t i.sh.past{color:var(--faint)}
 .inf-g.past{opacity:.45}
 .inf-list li.done{opacity:.4}   /* もう終わったイベント（客船は出港した）は全体を薄く */
 .inf-b{display:flex;flex-direction:column;gap:5px;min-width:0}
@@ -3964,10 +3966,12 @@ function renderInfo() {
   const md = k => { const d = new Date(k + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}`; };
   // 時刻：開始・縦の「〜」・終了を縦に並べる（終わる時刻は迎えの目安なので太く）。終日は「〜」と終了だけ
   const wv = '<span class="wv">〜</span>';
+  // 1日に何回も公演がある時は、2回目以降の開演を小さく（終わる時刻は最後の公演のもの）
+  const more = e => e.shows && e.shows.length > 1 ? `<i class="sh${ps(e, e.shows[e.shows.length - 1])}">${e.shows.length > 2 ? `ほか${e.shows.length - 1}回` : e.shows[1]}</i>` : '';
   // もう過ぎた時刻は薄くする
   const ps = (e, t) => evPast(e.date, t) ? ' past' : '';
   const tm = e => e.ship ? `<i>入港</i><b class="end${ps(e, e.start)}">${e.start || '—'}</b>`
-    : e.start || e.end ? (e.start ? `<b class="${ps(e, e.start)}">${e.start}</b>` : '') + wv + (e.end ? `<b class="end${ps(e, e.end)}">${e.end}</b>` : '') : '<b class="na">時刻未定</b>';
+    : e.start || e.end ? (e.start ? `<b class="${ps(e, e.start)}">${e.start}</b>` : '') + more(e) + wv + (e.end ? `<b class="end${ps(e, e.end)}">${e.end}</b>` : '') : '<b class="na">時刻未定</b>';
   // 人の多さ：会場の収容人数（船は乗客の定員）
   const capTxt = c => c >= 10000 ? (c / 10000).toFixed(c % 10000 ? 1 : 0) + '万人' : c.toLocaleString() + '人';
   const capChip = e => e.cap ? `<span class="inf-cap ${e.cap >= 5000 ? 'big' : ''}">${e.ship ? '乗客' : '最大'}${capTxt(e.cap)}</span>` : '';   // 種類のラベルの横に
@@ -4054,7 +4058,7 @@ function openEvent(i) {
       ${e.ship ? `<div class="${pc(e.start)}"><span>入港</span><b>${e.start || '—'}</b></div><div class="end${pc(e.depart, e.departDate)}"><span>出港${e.departDate ? ' ' + (new Date(e.departDate + 'T00:00:00').getMonth() + 1) + '/' + new Date(e.departDate + 'T00:00:00').getDate() : ''}</span><b>${e.depart || '—'}</b></div>` : e.day ? `<div class="${pc(e.end)}"><span>開催</span><b>〜${e.end}</b></div>` : `
       ${goodsOk(e) ? `<div class="gd${pc(e.goodsEnd || e.goodsStart)}"><span>グッズ販売</span><b>${e.goodsStart}</b>${e.goodsEnd ? `<small>〜${e.goodsEnd}</small>` : ''}</div>` : ''}
       ${e.open ? `<div class="${pc(e.open)}"><span>開場</span><b>${e.open}</b></div>` : ''}
-      <div class="${pc(e.start)}"><span>${e.sport ? '開始' : '開演'}</span><b>${e.start || '未定'}</b></div>
+      <div class="${pc(e.shows ? e.shows[e.shows.length - 1] : e.start)}"><span>${e.sport ? '開始' : '開演'}${e.shows && e.shows.length > 1 ? `（${e.shows.length}回）` : ''}</span><b>${e.start || '未定'}</b>${e.shows && e.shows.length > 1 ? `<small>${e.shows.slice(1).map((t, i) => `${i + 2}回目 ${t}`).join('・')}</small>` : ''}</div>
       ${e.end ? `<div class="end${pc(e.end)}"><span>終わる目安</span><b>${e.end}</b></div>` : ''}`}
     </div>
     <div class="ev-rows">
