@@ -2450,6 +2450,9 @@ const placeOpt = pl => ({ v: pl.name, label: pl.name, sub: pl.kind + (pl.info ? 
 // OpenStreetMapのタグ → 施設の種類
 const OSM_KIND = {
   'railway:station': '駅', 'railway:halt': '駅', 'public_transport:station': '駅', 'railway:subway_entrance': '駅出入口',
+  // 建物として登録されている施設（駅ビル・ホテルなど）は、建物の種類で表す
+  'building:train_station': '駅', 'building:hotel': 'ホテル', 'building:hospital': '病院', 'building:university': '大学', 'building:school': '学校',
+  'building:stadium': 'スタジアム', 'building:temple': '寺社', 'building:shrine': '寺社', 'building:church': '教会',
   'aeroway:aerodrome': '空港', 'amenity:ferry_terminal': 'フェリー乗り場', 'amenity:bus_station': 'バスターミナル', 'highway:bus_stop': 'バス停',
   'amenity:hospital': '病院', 'amenity:clinic': 'クリニック', 'amenity:doctors': '医院', 'amenity:dentist': '歯科', 'amenity:pharmacy': '薬局', 'healthcare:hospital': '病院',
   'amenity:nursing_home': '介護施設', 'social_facility:nursing_home': '介護施設',
