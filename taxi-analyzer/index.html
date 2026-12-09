@@ -535,6 +535,11 @@ svg{display:block}
 /* 縦棒（時間帯）・推移 */
 .axis{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;font-size:10px;color:var(--faint);margin-top:4px;font-variant-numeric:tabular-nums}
 .axis span{text-align:left;white-space:nowrap}
+/* 降車地：クリックで開く詳細は無い。遅い場所は灰色の棒、早い・遅いの間に見出し */
+.prank.drop li{cursor:default}
+.prank.drop li.sep{display:block;padding:12px 0 2px;font-size:12px;font-weight:700;color:var(--muted)}
+.prank.drop li.sep + li .n{background:var(--surface-2);color:var(--muted)}
+.prank.drop .bar i.slow{background:#6B7584}
 .prank .a small{font-size:11px;color:var(--muted);margin-left:1px;font-weight:600}
 .heat-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}   /* 1時間ごとなど列が多い時は横にスクロール */
 .heat{display:grid;grid-template-columns:1.5em repeat(8,minmax(0,1fr));gap:3px}
@@ -4292,6 +4297,44 @@ function renderAnalysis() {
     .filter(c => { const k = placeName(c); if (plSeen.has(k)) return false; plSeen.add(k); return true; }).slice(0, 6);
   const plMax = Math.max(...plRows.map(c => ps.v(c)), 1e-9);
 
+  // ── 降車地：降ろしてから次に乗せるまでの空車時間（降ろした場所で次の乗車の早さが変わる）
+  //    同じ出庫の中の次の乗車まで。出庫の最後の乗車は数えない。食事などの長い待機に引っぱられないよう中央値で、
+  //    回数の少ない場所は全体の中央値へ寄せる（推定＝（回数×その場所の中央値＋3×全体）÷（回数＋3））
+  const afterOf = new Map(), nextOf = new Map();
+  { const by = new Map();
+    for (const r of A.rides) (by.get(r.shiftId) || by.set(r.shiftId, []).get(r.shiftId)).push(r);
+    for (const rs of by.values()) {
+      rs.sort((a, b) => (a.start || a.ts) - (b.start || b.ts));
+      for (let i = 0; i + 1 < rs.length; i++) {
+        const nx = rs[i + 1], st = nx.start || nx.ts;
+        if (!nx.start && !nx.startEst) continue;   // 次の乗車時刻がわからなければ数えない
+        afterOf.set(rs[i].id, Math.min(120, Math.max(0, (st - rs[i].ts) / 60000))); nextOf.set(rs[i].id, nx);
+      }
+    } }
+  const afterAll = quant([...afterOf.values()], .5);
+  const drops = afterOf.size >= 6 ? demandPlaces(A.rides.filter(r => r.to && afterOf.has(r.id)).map(r => ({ ...r, from: r.to, start: r.ts })))
+    .filter(c => c.name && c.n >= 3).map(c => {
+      const g = c.ids.map(id => afterOf.get(id)), med = quant(g, .5);
+      // 次に乗せた場所で一番多いもの（2回以上の時だけ）
+      const nm = {}; for (const id of c.ids) { const nx = nextOf.get(id), f = nx && nx.from; const k = f && ((f.place && f.place.name) || shortAddr(f.addr)); if (k) nm[k] = (nm[k] || 0) + 1; }
+      const top = Object.entries(nm).sort((a, b) => b[1] - a[1])[0];
+      return { ...c, med, est: (c.n * med + 3 * afterAll) / (c.n + 3), next: top && top[1] >= 2 ? top[0] : '' };
+    }) : [];
+  const dropSeen = new Set();
+  const dropRows = drops.sort((a, b) => a.est - b.est).filter(c => { const k = placeName(c); if (dropSeen.has(k)) return false; dropSeen.add(k); return true; });
+  // 早い順に4か所。全体より15%以上遅い場所は「次が遅い場所」として遅い順に3か所まで
+  const isSlow = c => c.est >= afterAll * 1.15;
+  const dropSlow = dropRows.filter(isSlow).toReversed().slice(0, 3), dropShow = [...dropRows.filter(c => !isSlow(c)).slice(0, 4), ...dropSlow];
+  const dropMax = Math.max(...dropShow.map(c => c.est), 1);
+  const dropHtml = dropShow.length >= 2 ? `<ol class="prank drop">${dropShow.map((c, i) => `${dropSlow.length && c === dropSlow[0] ? '<li class="sep" aria-hidden="true"><span>次が遅い場所（全体より15%以上）</span></li>' : ''}<li>
+        <span class="n num">${dropRows.indexOf(c) + 1}</span>
+        <span class="b"><span class="nm">${esc(placeShort(c))}</span><span class="bar"><i class="${isSlow(c) ? 'slow' : ''}" style="width:${(c.est / dropMax * 100).toFixed(1)}%"></i></span>
+          <span class="sb num">${[`${c.n}回`, `中央値${Math.round(c.med)}分`, c.next ? `次は${esc(c.next)}が多い` : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('・')}</span></span>
+        <span class="a num">${Math.round(c.est)}<small>分</small></span></li>`).join('')}</ol>
+      <div class="ana-note wrap">降ろしてから次に乗せるまでの空車の時間（推定）。全体では ${Math.round(afterAll)}分。出庫の最後の乗車は数えません</div>`
+    : '<div class="ana-empty">降車地のある記録が少ないです</div>';
+  const dropTake = dropRows.length >= 2 ? `次が早いのは ${esc(placeShort(dropRows[0]))}（${Math.round(dropRows[0].est)}分）` : '';
+
   const plan = nextPlan(A, D, { perHour, hiFrom, effOf, shrink });
   const pct0 = v => Math.round(v * 100) + '<small>%</small>';
   const dayOfShift = new Map(A.shifts.map(sh => [sh.id, dayKey(new Date(sh.start))]));
@@ -4376,6 +4419,7 @@ function renderAnalysis() {
         <span class="a num">${ps.fmt(c)}</span>${placeDetail(c, rideOf)}</li>`).join('')}</ol>`
         : `<div class="ana-empty">該当なし</div>`}
 `)}
+    ${fold('drop', 'どこで降ろすと次が早いか', dropTake, dropHtml)}
     `;
   // 時間割がスクロールする時は「走る」時間が見える位置へ
   const pw = body.querySelector('.pstrip-wrap'), top = pw && pw.querySelector('.top');
