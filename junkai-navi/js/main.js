@@ -1,21 +1,21 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=76';
-import { ValhallaClient } from './valhalla.js?v=76';
-import { LocalRouterClient, HybridRouter } from './router.js?v=76';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=76';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=76';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=76';
-import { dropCategory, LIFE_JA } from './life.js?v=76';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=76';
-import { FixGate } from './fixgate.js?v=76';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=76';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=76';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=76';
-import { profText, manualProf } from './profile.js?v=76';
-import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=76';
-import { isOffDay } from './calendar.js?v=76';
-import { isDark, sunTimes, mapColors } from './theme.js?v=76';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=76';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=76';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=77';
+import { ValhallaClient } from './valhalla.js?v=77';
+import { LocalRouterClient, HybridRouter } from './router.js?v=77';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=77';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=77';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=77';
+import { dropCategory, LIFE_JA } from './life.js?v=77';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=77';
+import { FixGate } from './fixgate.js?v=77';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=77';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=77';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=77';
+import { profText, manualProf } from './profile.js?v=77';
+import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=77';
+import { isOffDay } from './calendar.js?v=77';
+import { isDark, sunTimes, mapColors } from './theme.js?v=77';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=77';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=77';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -227,7 +227,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=76', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=77', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -375,25 +375,26 @@ map.on('load', () => {
   // 手上げの需要が多い所（ルートの先の、ひとかたまりごとの一番高い所。近い3か所）に手のマーク
   map.addLayer({ id: 'hail-hand', type: 'symbol', source: 'hailroute', filter: ['==', ['geometry-type'], 'Point'],
     layout: { visibility: hailVis, 'icon-image': 'hail-hand', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 17, ['match', ['get', 'level'], 2, 1.4, 1.15]], 'icon-allow-overlap': true } });
-  // タクシー乗り場・バス停（地図に出すだけ。巡回の行き先・需要には入れない）。ルートの線の下に描く
+  // タクシー乗り場・バス停（地図に出すだけ。巡回の行き先・需要には入れない）。地図の地名・お店のマークより上、右左折の矢印の下に描く
+  // （地名より下に置くと、地名・お店のマークが先に場所を取って乗り場が隠れる）
   // タクシー乗り場は広く見た時から（ズーム12〜）、数の多いバス停は近づいた時だけ（ズーム15〜）。乗り場の名前はズーム15〜
-  // 乗り場の色は今の需要度（低い：薄い灰・ふつう：黄・高い：橙）。夜間の乗り場は右上に月
+  // 乗り場の色は今の需要度（低い：白・ふつう：黄・高い：橙）。夜間の乗り場は右上に月
   // 重なり：巡回の番号・手上げの手・右左折の矢じりの所には乗り場・バス停を出さない（そちらを優先）。
   //   乗り場どうし・バス停と重なる時は需要の高い乗り場を残す
   const stopsVis = cfg.stopsOn === false ? 'none' : 'visible';
   // 文字の書体は地図（ベースの地図）の地名と同じものを使う（日本語が出るように）
   const stopFont = ((map.getStyle().layers.find((l) => l.layout && Array.isArray(l.layout['text-font'])) || {}).layout || {})['text-font'] || ['Noto Sans Regular'];
   map.addSource('stops', { type: 'geojson', data: empty });
+  // バス停を先に（下に）置き、乗り場をその上に（上の層から場所を取るので、重なる時は乗り場が残る）
+  map.addLayer({ id: 'stops-bus', type: 'symbol', source: 'stops', minzoom: 15, filter: ['==', ['get', 'kind'], 'bus'],
+    layout: { visibility: stopsVis, 'icon-image': 'stop-bus', 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.6, 18, 0.9], 'icon-padding': 1 },
+    paint: { 'icon-opacity': 0.85 } }, 'turn-casing');
   map.addLayer({ id: 'stops-taxi', type: 'symbol', source: 'stops', minzoom: 12, filter: ['!=', ['get', 'kind'], 'bus'],
     layout: { visibility: stopsVis, 'symbol-sort-key': ['get', 'sort'], 'icon-padding': 1,
       'icon-image': ['concat', ['match', ['get', 'kind'], 'taxi-night', 'stop-taxi-night-', 'stop-taxi-'], ['to-string', ['get', 'lv']]],
-      'icon-size': ['interpolate', ['linear'], ['zoom'], 12, ['match', ['get', 'lv'], 2, 0.7, 0.55], 17, ['match', ['get', 'lv'], 2, 1.1, 0.95]],
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 12, ['match', ['get', 'lv'], 2, 0.85, 0.7], 17, ['match', ['get', 'lv'], 2, 1.3, 1.1]],
       'text-field': ['step', ['zoom'], '', 15, ['get', 'name']], 'text-size': 12, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-optional': true, 'text-font': stopFont },
-    paint: { 'icon-opacity': ['match', ['get', 'lv'], 0, 0.75, 1], 'text-color': '#3a2c00', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } }, 'route-later-casing');
-  // バス停は乗り場の後に置く（重なる時は乗り場を残す）
-  map.addLayer({ id: 'stops-bus', type: 'symbol', source: 'stops', minzoom: 15, filter: ['==', ['get', 'kind'], 'bus'],
-    layout: { visibility: stopsVis, 'icon-image': 'stop-bus', 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.6, 18, 0.9], 'icon-padding': 1 },
-    paint: { 'icon-opacity': 0.85 } }, 'route-later-casing');
+    paint: { 'text-color': '#3a2c00', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } }, 'turn-casing');
   for (const id of ['stops-taxi', 'stops-bus']) {
     map.on('click', id, (e) => { const f = e.features && e.features[0]; if (f) toast(stopText(f.properties), 5000); });
   }
@@ -441,10 +442,11 @@ function addArrowImages() {
   const box = (x, s, bg, line) => {
     const u = s / 64, rr = 12 * u, a = 3 * u, b = s - 3 * u;
     x.beginPath(); x.moveTo(a + rr, a); x.arcTo(b, a, b, b, rr); x.arcTo(b, b, a, b, rr); x.arcTo(a, b, a, a, rr); x.arcTo(a, a, b, a, rr); x.closePath();
+    x.lineWidth = 6 * u; x.strokeStyle = 'rgba(255,255,255,.95)'; x.stroke(); // 外側に白い縁（地図に埋もれないように）
     x.fillStyle = bg; x.fill(); x.lineWidth = 3 * u; x.strokeStyle = line; x.stroke();
   };
-  // 需要度ごとの色（色の見分けにくい人にも分かる組み合わせ）：低い＝薄い灰、ふつう＝黄、高い＝橙
-  const LV = [['#dcd8cc', '#6b6656', '#4a463a'], ['#f5c400', '#3a2c00', '#1f1a00'], ['#d55e00', '#ffffff', '#ffffff']];
+  // 需要度ごとの色（色の見分けにくい人にも分かる組み合わせ）：低い＝白、ふつう＝黄、高い＝橙
+  const LV = [['#ffffff', '#3a3a3a', '#3a3a3a'], ['#f5c400', '#3a2c00', '#1f1a00'], ['#d55e00', '#ffffff', '#ffffff']];
   const taxiImgs = LV.map(([bg, line, fg]) => make((x, s) => { box(x, s, bg, line); car(x, s, fg); }, 64));
   const taxiNightImgs = LV.map(([bg, line, fg]) => make((x, s) => {
     box(x, s, bg, line); car(x, s, fg);
