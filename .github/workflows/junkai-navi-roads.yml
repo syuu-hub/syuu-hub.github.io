@@ -15,6 +15,8 @@ on:
       - 'junkai-navi/tools/build_spots.py'
       - 'junkai-navi/tools/build_stops.py'
       - 'junkai-navi/tools/zone.py'
+      - 'junkai-navi/tools/split_graph.mjs'
+      - 'junkai-navi/js/roadgraph.js'
       - 'junkai-navi/data/kobe-area.json'
       - '.github/workflows/junkai-navi-roads.yml'
 permissions:
@@ -96,10 +98,13 @@ jobs:
       - name: 道路網を作る
         if: steps.fetch.outputs.got == 'yes'
         run: |
+          set -o pipefail
           mkdir -p junkai-navi/data
           python3 junkai-navi/tools/build_graph.py kobe-roads.osm.pbf junkai-navi/data/kobe-roads.bin.gz junkai-navi/data/kobe-area.json 2>&1 | tee stats.txt
+          # スマホはGPSのまわりとルートが通る所だけ読むので、約3.5km四方のタイルに分ける（junkai-navi/data/roads/）
+          node junkai-navi/tools/split_graph.mjs junkai-navi/data/kobe-roads.bin.gz junkai-navi/data/roads 2>&1 | tee tiles.txt
           ls -la junkai-navi/data
-          echo "道路網：$(cat stats.txt)・$(du -h junkai-navi/data/kobe-roads.bin.gz | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "道路網：$(cat stats.txt)・$(du -h junkai-navi/data/kobe-roads.bin.gz | cut -f1)・$(cat tiles.txt)" >> "$GITHUB_STEP_SUMMARY"
       - name: 需要スポットを作る
         if: steps.fetch.outputs.got == 'yes'
         run: |
@@ -126,6 +131,7 @@ jobs:
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
           for f in kobe-roads.bin.gz kobe-spots.json kobe-stops.json; do if [ -f junkai-navi/data/$f ]; then git add junkai-navi/data/$f; fi; done
+          if [ -d junkai-navi/data/roads ]; then git add -A junkai-navi/data/roads; fi
           git diff --cached --quiet && exit 0
           git commit -m "巡回ナビ：神戸市の道路網・需要スポット・乗り場とバス停を更新（OpenStreetMap）"
           for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done; exit 1

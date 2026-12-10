@@ -1,21 +1,21 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=80';
-import { LocalRouterClient, HybridRouter } from './router.js?v=80';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=80';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=80';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=80';
-import { dropCategory, LIFE_JA } from './life.js?v=80';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=80';
-import { FixGate } from './fixgate.js?v=80';
-import { loadArea, HOME_MODES } from './zone.js?v=80';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=80';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=80';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=80';
-import { profText, manualProf } from './profile.js?v=80';
-import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=80';
-import { isOffDay } from './calendar.js?v=80';
-import { isDark, sunTimes, mapColors } from './theme.js?v=80';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=80';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=80';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=81';
+import { LocalRouterClient, HybridRouter } from './router.js?v=81';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=81';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=81';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=81';
+import { dropCategory, LIFE_JA } from './life.js?v=81';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=81';
+import { FixGate } from './fixgate.js?v=81';
+import { loadArea, HOME_MODES } from './zone.js?v=81';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=81';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=81';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=81';
+import { profText, manualProf } from './profile.js?v=81';
+import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=81';
+import { isOffDay } from './calendar.js?v=81';
+import { isDark, sunTimes, mapColors } from './theme.js?v=81';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=81';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=81';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -227,7 +227,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=80', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=81', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -597,7 +597,8 @@ function setBannerDist(m) {
 }
 
 // ===== ナビ =====
-// ルートの計算：スマホの中だけ（道路網 data/kobe-roads.bin.gz。GitHub Actions で週1回 OpenStreetMap から作る）。ルートサーバーには接続しない
+// ルートの計算：スマホの中だけ（道路網 data/roads/ のタイル。GitHub Actions で週1回 OpenStreetMap から作る）。ルートサーバーには接続しない
+// GPSのまわりと、ルートが通る範囲のタイルだけを読む（js/router-worker.js）
 const localRouter = new LocalRouterClient();
 const makeRouter = () => new HybridRouter(localRouter, null, { mode: 'local' });
 let router = makeRouter();
@@ -676,6 +677,7 @@ function onFix(fix) {
   cfg.lastCenter = fix.point;
   if (!riding) nav.update(fix, gap);
   checkHomeArrival(fix.point);
+  aroundGPS(fix);
   render();
 }
 
@@ -730,6 +732,31 @@ document.addEventListener('visibilitychange', () => {
 // 画面を閉じずに端末を戻した時（ページの復元）も同じ
 window.addEventListener('pageshow', (e) => { if (e.persisted) { fixGate.resume(Date.now()); if (running && !simulate && watchId != null) startGPS(true); } });
 
+// ===== GPSのまわりだけを読む（道路網のタイル・需要スポット） =====
+// 道路網：500m 進むか向きが大きく変わるたびに、まわり4km と進む先（4km 先のまわり4km）のタイルを Worker に先読みさせる
+//   （時速60kmなら 4km は4分。先読みは Worker の中なので、画面は止まらない）
+// 需要スポット：巡回を始めた所からではなく、今いる所のまわり（営業エリア半径＋1.5km）。2km 進んだら取り直す（サイトのファイルから。重い計算は少し後で）
+const AROUND = { FOCUS_M: 500, FOCUS_DEG: 60, SPOTS_M: 2000 };
+function aroundGPS(fix) {
+  const p = fix.point, h = fix.heading != null && Number.isFinite(fix.heading) ? fix.heading : nav.heading;
+  const f = aroundGPS.focus;
+  if (!f || haversine(f.p, p) > AROUND.FOCUS_M || (h != null && f.h != null && Math.abs(((h - f.h + 540) % 360) - 180) > AROUND.FOCUS_DEG)) {
+    aroundGPS.focus = { p, h };
+    localRouter.focus(p, h);
+  }
+  if (running && cfg.spotsCenter && !aroundGPS.busy && haversine(cfg.spotsCenter, p) > AROUND.SPOTS_M) {
+    aroundGPS.busy = true;
+    ensureSpots(p, { quiet: true }).then(() => new Promise((r) => setTimeout(r, 50))).then(() => {
+      // 地点だけを入れ替える（営業ログのモデルなどは作り直さない。1分ごとの需要の更新と同じ重さ）
+      const manual = cfg.demandSource !== 'csv';
+      demand.spots = manual ? cfg.spots.concat(cfg.events.filter((e) => e.kind === 'custom').map((e) => ({ ...e, cat: 'custom' }))) : [];
+      demand.poiSpots = manual ? [] : poiList();
+      demand.update(demandTime()); refreshHeat();
+    })
+      .catch(() => {}).finally(() => { aroundGPS.busy = false; });
+  }
+}
+
 // ===== 営業区域（神戸市域交通圏・A地域）と拠点エリア =====
 // 行き先は営業区域の中だけ。拠点エリアを選ぶと、そこへ向かって帰りながら巡回する／その中だけで巡回する（js/zone.js・demand.js の evalArea）
 let areaData = null;
@@ -766,25 +793,20 @@ function checkHomeArrival(p) {
 }
 loadArea().then((d) => { areaData = d; applyArea(); });
 
-// 需要スポットを取る範囲：拠点エリアを使う時は、今いる所と拠点エリア全体が入る円（サイトのファイルから。最大40km）
+// 需要スポットを取る範囲：今いる所のまわり（営業エリア半径＋1.5km）。拠点エリアの中の需要は、近づいてから読む
+//   （それまでは拠点エリアそのものへ向かう：demand.js の homeAnchor）
 function spotsCircle(center) {
-  const h = homeOn() ? homeShape() : null;
-  if (!h) return { c: center, r: cfg.radiusKm * 1000 + 1500, key: '' };
-  const [w, s2, e, n] = h.bbox;
-  const hc = [(w + e) / 2, (s2 + n) / 2], hr = haversine(hc, [w, s2]);
-  const c = cfg.homeMode === 'stay' ? hc : [(center[0] + hc[0]) / 2, (center[1] + hc[1]) / 2];
-  const r = cfg.homeMode === 'stay' ? hr + 1500 : haversine(center, hc) / 2 + hr + 1500;
-  return { c, r: Math.min(40000, r), key: `${cfg.homeMode}:${h.name}` };
+  return { c: center, r: cfg.radiusKm * 1000 + 1500, key: '' };
 }
 
 const SPOTS_VER = 2;
-async function ensureSpots(center) {
+async function ensureSpots(center, { quiet = false } = {}) {
   const sc = spotsCircle(center);
-  const near = cfg.spots.length && cfg.spotsCenter && (cfg.spotsKey || '') === sc.key && haversine(cfg.spotsCenter, sc.c) < Math.max(cfg.radiusKm * 500, sc.r / 4);
+  const near = cfg.spots.length && cfg.spotsCenter && (cfg.spotsKey || '') === sc.key && haversine(cfg.spotsCenter, sc.c) < (quiet ? AROUND.SPOTS_M : cfg.radiusKm * 500);
   if (near && cfg.spotsVer === SPOTS_VER) return;
   // 取り直し（種類が増えた・観光地が取れなかった）は、前の地点があれば急がない：失敗したら30分は試さない
   if (near && cfg.spotsTried && Date.now() - cfg.spotsTried < 30 * 60e3) return;
-  if (!near) toast('周辺の需要スポットを取得しています…', 8000);
+  if (!near && !quiet) toast('周辺の需要スポットを取得しています…', 8000);
   try {
     const spots = await fetchSpots(sc.c, sc.r);
     cfg.spots = spots.slice();
@@ -794,12 +816,12 @@ async function ensureSpots(center) {
     cfg.spotsVer = spots.full ? SPOTS_VER : 1;
     cfg.spotsTried = spots.full ? null : Date.now();
     save();
-    if (!near) toast(`需要スポットを ${cfg.spots.length} 件取得しました${spots.full ? '' : '（地図データのサーバーが混雑しているため、観光地はあとで取得します）'}`);
+    if (!near && !quiet) toast(`需要スポットを ${cfg.spots.length} 件取得しました${spots.full ? '' : '（地図データのサーバーが混雑しているため、観光地はあとで取得します）'}`);
   } catch (e) {
     cfg.spotsTried = Date.now();
     save();
     // 前に取った地点があれば、それを使い続ける（取り直しの失敗は、運転のじゃまにならないよう知らせない）
-    if (!near) toast(e.message + (cfg.spots.length ? '。前に取得した地点を使います' : '。地図の長押しで地点を追加できます'), 6000);
+    if (!near && !quiet) toast(e.message + (cfg.spots.length ? '。前に取得した地点を使います' : '。地図の長押しで地点を追加できます'), 6000);
   }
 }
 
@@ -849,6 +871,8 @@ async function start(sim) {
   syncDemand();
   demand.update(demandTime(), 1);
   nav.serviceCenter = center;
+  aroundGPS.focus = { p: center, h: null };
+  localRouter.focus(center, null); // 道路網：今いる所のまわりのタイルを先に読む
   // 位置の追跡はすぐ始め、需要スポット・天気の取得は裏で行う
   if (sim) startSim(); else startGPS();
   render();
@@ -1602,8 +1626,8 @@ bind('set-tour', 'tourMax', (v) => Math.min(3, Math.max(1, Math.round(Number(v))
 function routeEngineInfo() {
   const el = $('set-engine-info');
   if (!el) return;
-  const i = localRouter.info;
-  el.textContent = i ? `道路網：営業区域（神戸市域交通圏）とまわり1.5km（交差点 ${i.vertices.toLocaleString()}）を読み込み済み。営業区域から離れた所ではルートを出せません${router.lastFallback ? `（直近の計算できなかった理由：${router.lastFallback}）` : ''}`
+  const i = localRouter.info, l = localRouter.loaded;
+  el.textContent = i ? `道路網：営業区域（神戸市域交通圏）とまわり1.5km（交差点 ${i.vertices.toLocaleString()}・${i.tiles}タイル）。GPSのまわりとルートが通る所だけ読みます${l ? `（今は ${l.tiles}タイル・交差点 ${l.vertices.toLocaleString()}）` : ''}${router.lastFallback ? `。直近の計算できなかった理由：${router.lastFallback}` : ''}`
     : localRouter.failed ? `道路網を読み込めませんでした（${localRouter.failed}）。次のルート計算でもう一度読み込みます` : '道路網を読み込んでいます…';
   if (!i && !localRouter.failed) localRouter.load().then(routeEngineInfo, routeEngineInfo);
 }

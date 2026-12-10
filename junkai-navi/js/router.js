@@ -1,12 +1,13 @@
 // ルート計算：スマホの中の計算（営業区域＝神戸市域交通圏。js/localrouter.js）だけを使う（ルートサーバーには接続しない）
 // HybridRouter は remote（ルートサーバー）を渡した時だけ、範囲の外などをそちらに頼む（テスト・将来用）
-import { RouterError } from './valhalla.js?v=80';
+import { RouterError } from './valhalla.js?v=81';
 
-export const GRAPH_URL = 'data/kobe-roads.bin.gz';
+// 道路網はタイルに分けてある（tools/split_graph.mjs）。GPSのまわりとルートが通る範囲だけを読む（js/router-worker.js）
+export const GRAPH_URL = 'data/roads/index.json';
 
 // 画面の側：Web Worker に頼んで、答えを待つ
 export class LocalRouterClient {
-  constructor(url = GRAPH_URL, makeWorker = () => new Worker(new URL('./router-worker.js?v=80', import.meta.url), { type: 'module' })) {
+  constructor(url = GRAPH_URL, makeWorker = () => new Worker(new URL('./router-worker.js?v=81', import.meta.url), { type: 'module' })) {
     // Worker の中では、場所は Worker のファイル（js/）から数えられるので、画面の場所から数えた完全な URL にしておく
     this.url = typeof location !== 'undefined' ? new URL(url, location.href).href : url; this.makeWorker = makeWorker;
     this.worker = null; this.seq = 0; this.wait = new Map();
@@ -36,6 +37,11 @@ export class LocalRouterClient {
     if (!this.info) return false;
     const [w, s, e, n] = this.info.bbox, d = marginM / 111000;
     return p[0] >= w - d && p[0] <= e + d && p[1] >= s - d && p[1] <= n + d;
+  }
+  // GPSのまわり（と進む向きの先）のタイルを前もって読ませる（答えは待たない）
+  focus(p, heading = null) {
+    if (!p) return;
+    this.call('focus', [p, heading]).then((r) => { if (r && !r.skipped) this.loaded = r; }, () => {});
   }
   route(from, to, opts) { return this.call('route', [from, to, opts || {}]); }
   matrix(from, targets) { return this.call('matrix', [from, targets]); }
