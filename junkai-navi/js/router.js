@@ -1,12 +1,12 @@
-// ルート計算の切り替え：スマホの中の計算（神戸市全域。js/localrouter.js）を先に使い、範囲の外・道が見つからない・
-// 道路網をまだ読み込めていない時は、ルートサーバー（Valhalla）に頼む
-import { RouterError } from './valhalla.js?v=78';
+// ルート計算：スマホの中の計算（神戸市全域。js/localrouter.js）だけを使う（ルートサーバーには接続しない）
+// HybridRouter は remote（ルートサーバー）を渡した時だけ、範囲の外などをそちらに頼む（テスト・将来用）
+import { RouterError } from './valhalla.js?v=79';
 
 export const GRAPH_URL = 'data/kobe-roads.bin.gz';
 
 // 画面の側：Web Worker に頼んで、答えを待つ
 export class LocalRouterClient {
-  constructor(url = GRAPH_URL, makeWorker = () => new Worker(new URL('./router-worker.js?v=78', import.meta.url), { type: 'module' })) {
+  constructor(url = GRAPH_URL, makeWorker = () => new Worker(new URL('./router-worker.js?v=79', import.meta.url), { type: 'module' })) {
     // Worker の中では、場所は Worker のファイル（js/）から数えられるので、画面の場所から数えた完全な URL にしておく
     this.url = typeof location !== 'undefined' ? new URL(url, location.href).href : url; this.makeWorker = makeWorker;
     this.worker = null; this.seq = 0; this.wait = new Map();
@@ -51,8 +51,13 @@ export class HybridRouter {
     return this.mode !== 'server' && this.local && this.local.info && points.every((p) => this.local.covers(p));
   }
   async run(op, points, args) {
-    if (this.mode !== 'server' && this.local && !this.local.info && !this.local.failed) {
-      try { await Promise.race([this.local.load(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]); } catch { /* ルートサーバーへ */ }
+    if (this.mode !== 'server' && this.local && !this.local.info) {
+      if (this.remote) {
+        if (!this.local.failed) try { await Promise.race([this.local.load(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]); } catch { /* ルートサーバーへ */ }
+      } else {
+        // ルートサーバーが無い時は、読み込み終わるまで待つ（読めなかった時は理由を出す。次の計算でもう一度読む）
+        try { await this.local.load(); } catch (e) { throw Object.assign(new RouterError(`道路網を読み込めません（${e.message}）`), { code: 0 }); }
+      }
     }
     if (this.useLocal(points)) {
       try {
@@ -61,9 +66,9 @@ export class HybridRouter {
         return r;
       } catch (e) {
         this.lastFallback = e.message;
-        if (this.mode === 'local') throw e;
+        if (this.mode === 'local' || !this.remote) throw e;
       }
-    } else if (this.mode === 'local') {
+    } else if (this.mode === 'local' || !this.remote) {
       throw Object.assign(new RouterError('スマホの中の道路網（神戸市）の範囲の外です'), { code: 171 });
     }
     const r = await this.remote[op](...args);
