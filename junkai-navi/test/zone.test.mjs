@@ -37,5 +37,11 @@ ok(e1.effM < e1.dist * 0.6, `西宮北口は帰り道の途中なので近い扱
 const inK = dm.explain(P.三宮, 0, { minDistM: 300, zone: A.zone, home: kobe, homeMode: 'return' }).list;
 ok(inK.find((e) => e.area.key === '西宮北口').skip === 'home', '着いた後は拠点の外へは出ない');
 ok(rank({ zone: A.zone, home: kobe, homeMode: 'return' }).length >= 1, '帰りながらでも行き先がある');
+// 拠点エリアの中の需要がまだ無い時（需要はGPSのまわりだけ読む）：拠点エリアそのものへ向かう
+const far = new DemandEngine();
+far.areas = new Map([['尼崎近く', mk('尼崎近く', [135.43, 34.718])]]);
+const st2 = far.rank(P.尼崎駅, 270, { minDistM: 300, zone: A.zone, home: kobe, homeMode: 'stay' });
+ok(st2.length === 1 && st2[0].area.home && kobe.contains(st2[0].area.center) && kobe.dist(P.尼崎駅) - 1 < st2[0].dist && st2[0].dist < kobe.dist(P.尼崎駅) + 1500, `拠点の中の需要が無ければ、拠点エリアの一番近い所へ（${Math.round(st2[0] && st2[0].dist)}m・${far.areaName(st2[0] && st2[0].area)}）`);
+ok(far.rank(P.尼崎駅, 270, { minDistM: 300, zone: A.zone }).length === 1 && !far.rank(P.尼崎駅, 270, { minDistM: 300, zone: A.zone })[0].area.home, '拠点エリアを使わない時は、ふだんの行き先');
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS');
 process.exit(fails ? 1 : 0);

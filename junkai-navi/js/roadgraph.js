@@ -32,7 +32,7 @@ export function parseGraph(buf) {
 }
 
 // 読み込んだあとに1回だけ作る表：辺の始点、区間ごとの順向き・逆向きの辺、辺の向き（始め・終わり）、右左折禁止、近くの道を探す格子
-function prepare(G) {
+export function prepare(G) {
   const { nV, nE, nG, first, egeom } = G;
   G.esource = new Uint32Array(nE);
   for (let v = 0; v < nV; v++) for (let e = first[v]; e < first[v + 1]; e++) G.esource[e] = v;

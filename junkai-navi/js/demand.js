@@ -1,15 +1,15 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=80';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=80';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=81';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=81';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=80';
-import { activeVenues, VENUES } from './events.js?v=80';
-import { returnWeight, LIFE_JA } from './life.js?v=80';
-import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=80';
-import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=80';
-import { calibFactor } from './calib.js?v=80';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=80';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=81';
+import { activeVenues, VENUES } from './events.js?v=81';
+import { returnWeight, LIFE_JA } from './life.js?v=81';
+import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=81';
+import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=81';
+import { calibFactor } from './calib.js?v=81';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=81';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 export const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -514,7 +514,23 @@ export class DemandEngine {
       if (!e.skip) list.push(e);
     }
     list.sort((x, y) => y.utility - x.utility);
+    // 拠点エリアの外にいて、行ける需要エリアが無い時（需要はGPSのまわりだけ読むので、遠い拠点の中の需要はまだ無い）：拠点エリアそのものへ
+    if (!list.length && ctx.home && ctx.homeMode && ctx.homeMode !== 'off' && this.homeDist(ctx.home, from) > 0) {
+      const a = this.homeAnchor(ctx.home, from);
+      const d = haversine(from, a.center);
+      if (d >= (ctx.minDistM || 0) * 0.5) list.push({ area: a, dist: d, diff: 0, effM: d, skip: null, lastMin: null, utility: 1e-6, travelMin: travelMinutes(d), searchMin: this.searchMin });
+    }
     return list;
+  }
+
+  // 拠点エリアへ向かう行き先：一番近い境い目から、拠点の中心の方へ500m入った所（入れなければ境い目）
+  homeAnchor(home, from) {
+    const nb = home.nearest(from).point || home.center;
+    const c = home.center || nb, d = haversine(nb, c);
+    const t = d > 0 ? Math.min(1, 500 / d) : 0;
+    let p = [nb[0] + (c[0] - nb[0]) * t, nb[1] + (c[1] - nb[1]) * t];
+    if (!home.contains(p)) p = nb;
+    return { key: `home:${home.name}`, center: p, score: 0, dens: 0, fare: 1, name: home.name, home: true, why: {} };
   }
 
   // 候補のエリアの画面用：すべてのエリアを、候補になっているか・なっていない理由・点数つきで返す（点数の高い順）
@@ -531,6 +547,7 @@ export class DemandEngine {
   }
 
   areaName(a) {
+    if (a && a.home) return `拠点エリア（${a.name}）`;
     return a && a.name ? `${a.name}周辺${a.event ? `（${a.event}のイベント前）` : ''}` : '需要エリア';
   }
 
