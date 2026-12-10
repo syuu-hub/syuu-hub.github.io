@@ -1,15 +1,15 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=79';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=79';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=80';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=80';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=79';
-import { activeVenues, VENUES } from './events.js?v=79';
-import { returnWeight, LIFE_JA } from './life.js?v=79';
-import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=79';
-import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=79';
-import { calibFactor } from './calib.js?v=79';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=79';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=80';
+import { activeVenues, VENUES } from './events.js?v=80';
+import { returnWeight, LIFE_JA } from './life.js?v=80';
+import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=80';
+import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=80';
+import { calibFactor } from './calib.js?v=80';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=80';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 export const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -68,6 +68,7 @@ export function routeHailSegments(route, ratioAt, from = 0, step = 40, l2 = 2) {
 // エリアが1つの時は f ÷（移動 ＋ 探す時間）になり、expectedRevenueRate と同じ
 export const BG_SHARE = 0.2;
 export const STREET_W = 0.6, STREET_GAIN = 1.5, STREET_AREA_MIN = 0.6;
+export const HOME_PROGRESS_M = 300; // 拠点に向かって帰りながら：行き先は今より300m以上、拠点に近づく所だけ
 export const SEASON_W = 1.0; // 季節の需要（初詣・ルミナリエ）：ほかの需要の中央値の何倍か（地点ごとの w を掛ける） // よく手上げがある通り：80mごとにほかの需要の中央値の0.6倍を足す。通りを走る間の乗車の起きやすさは最大2.5倍
 export const HOT_RIDES = 1.5, HOT2 = 3, HOT_HS = 120; // ルートに色を付ける：流しの乗車が近く（約120m。市街地の1ブロックほど）に1.5件分以上（濃くするのは3件分以上）
 export const PASS_MIN = 1.5; // 1つのエリア（約450m）を通り抜ける時間（分）。市街地 20km/h で約1.4分
@@ -444,14 +445,25 @@ export class DemandEngine {
   // pick：'nearest'＝需要のあるエリア（一番高いエリアの minShare 以上）のうち、近い順（後ろのエリアは遠い扱い）
   //       'demand' ＝需要の高さと距離のかね合い（需要が高ければ少し遠くても選ぶ）
   // 1つのエリアを行き先の候補として評価する（rank と、候補のエリアの画面の explain で同じ判定を使う）
-  // skip：候補にしない理由（small＝需要が小さい、excluded＝ルートを計算できなかった、near＝近すぎる、outside＝営業エリアの外、visited＝回ったばかり）
+  // skip：候補にしない理由（small＝需要が小さい、excluded＝ルートを計算できなかった、near＝近すぎる、outside＝営業エリアの外、visited＝回ったばかり、
+  //       zone＝営業区域（神戸市域交通圏）の外、home＝拠点エリアの外、away＝拠点エリアに近づかない）
+  // 拠点エリア（ctx.home。js/zone.js の Shape）：homeMode 'stay' ＝拠点の中だけ。'return' ＝拠点の外にいる間は、拠点に PROGRESS_M 以上
+  //   近づくエリアだけを行き先にし、距離は「まっすぐ拠点へ帰るより余分に走る分」で測る（帰り道の途中のエリアは近い扱い）。拠点に着いたら 'stay' と同じ
   evalArea(a, from, heading, ctx) {
-    const { center, radiusM, exclude, now, minDistM, revisitMin, nearM, strict, pick, minShare, maxScore, refDens, recent } = ctx;
+    const { center, radiusM, exclude, now, minDistM, revisitMin, nearM, strict, pick, minShare, maxScore, refDens, recent, zone, home, homeMode } = ctx;
     const d = haversine(from, a.center);
     const diff = heading != null ? angleDiff(heading, bearing(from, a.center)) : 0;
-    const effM = d * (1 + 0.6 * (diff / 180)); // 後ろの行き先はUターン・回り込みの分だけ遠い扱い
+    let effM = d * (1 + 0.6 * (diff / 180)); // 後ろの行き先はUターン・回り込みの分だけ遠い扱い
+    let homeSkip = null;
+    if (home && homeMode && homeMode !== 'off') {
+      const hFrom = this.homeDist(home, from), hA = this.homeDist(home, a.center);
+      if (homeMode === 'stay' || hFrom === 0) { if (hA > 0) homeSkip = 'home'; } else if (hA > 0 && hA > hFrom - HOME_PROGRESS_M) homeSkip = 'away';
+      else effM = Math.max(minDistM || 300, d + hA - hFrom) * (1 + 0.6 * (diff / 180));
+    }
     const out = { area: a, dist: d, diff, effM, skip: null, lastMin: null };
-    if (pick === 'nearest' && a.score < maxScore * minShare) out.skip = 'small'; // 需要が小さいエリアは行き先にしない
+    if (zone && !zone.contains(a.center)) out.skip = 'zone'; // 営業区域の外では乗せられない
+    else if (homeSkip) out.skip = homeSkip;
+    else if (pick === 'nearest' && a.score < maxScore * minShare) out.skip = 'small'; // 需要が小さいエリアは行き先にしない
     else if (exclude.has(a.key)) out.skip = 'excluded';
     else if (d < minDistM) out.skip = 'near';
     else if (center && haversine(center, a.center) > radiusM) out.skip = 'outside';
@@ -477,10 +489,21 @@ export class DemandEngine {
     return out;
   }
 
-  rankCtx({ center, radiusM = 6000, exclude = new Set(), now = Date.now(), minDistM = 700, revisitMin = 60, nearM = 500, strict = true, pick = 'demand', minShare = 0.25 } = {}) {
+  rankCtx({ center, radiusM = 6000, exclude = new Set(), now = Date.now(), minDistM = 700, revisitMin = 60, nearM = 500, strict = true, pick = 'demand', minShare = 0.25, zone = null, home = null, homeMode = 'off' } = {}) {
     let maxScore = 0;
     for (const a of this.areas.values()) maxScore = Math.max(maxScore, a.score);
-    return { center, radiusM, exclude, now, minDistM, revisitMin, nearM, strict, pick, minShare, maxScore, refDens: this.refDens(), recent: this.recentVisited(now, revisitMin) };
+    // 拠点エリアを使う時は、巡回を始めた所からの距離（営業エリアの円）では絞らない
+    if (home && homeMode && homeMode !== 'off') center = null;
+    return { center, radiusM, exclude, now, minDistM, revisitMin, nearM, strict, pick, minShare, maxScore, refDens: this.refDens(), recent: this.recentVisited(now, revisitMin), zone, home, homeMode };
+  }
+
+  // 拠点エリアまでの距離（m。中なら0）。エリアの中心は変わらないので覚えておく
+  homeDist(home, p) {
+    if (!this._hd || this._hd.home !== home) this._hd = { home, m: new Map() };
+    const k = `${p[0].toFixed(5)},${p[1].toFixed(5)}`;
+    let v = this._hd.m.get(k);
+    if (v == null) { v = home.dist(p); if (this._hd.m.size > 20000) this._hd.m.clear(); this._hd.m.set(k, v); }
+    return v;
   }
 
   rank(from, heading, opts = {}) {

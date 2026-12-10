@@ -1,12 +1,12 @@
-// ルート計算：スマホの中の計算（神戸市全域。js/localrouter.js）だけを使う（ルートサーバーには接続しない）
+// ルート計算：スマホの中の計算（営業区域＝神戸市域交通圏。js/localrouter.js）だけを使う（ルートサーバーには接続しない）
 // HybridRouter は remote（ルートサーバー）を渡した時だけ、範囲の外などをそちらに頼む（テスト・将来用）
-import { RouterError } from './valhalla.js?v=79';
+import { RouterError } from './valhalla.js?v=80';
 
 export const GRAPH_URL = 'data/kobe-roads.bin.gz';
 
 // 画面の側：Web Worker に頼んで、答えを待つ
 export class LocalRouterClient {
-  constructor(url = GRAPH_URL, makeWorker = () => new Worker(new URL('./router-worker.js?v=79', import.meta.url), { type: 'module' })) {
+  constructor(url = GRAPH_URL, makeWorker = () => new Worker(new URL('./router-worker.js?v=80', import.meta.url), { type: 'module' })) {
     // Worker の中では、場所は Worker のファイル（js/）から数えられるので、画面の場所から数えた完全な URL にしておく
     this.url = typeof location !== 'undefined' ? new URL(url, location.href).href : url; this.makeWorker = makeWorker;
     this.worker = null; this.seq = 0; this.wait = new Map();
@@ -69,7 +69,7 @@ export class HybridRouter {
         if (this.mode === 'local' || !this.remote) throw e;
       }
     } else if (this.mode === 'local' || !this.remote) {
-      throw Object.assign(new RouterError('スマホの中の道路網（神戸市）の範囲の外です'), { code: 171 });
+      throw Object.assign(new RouterError('スマホの中の道路網（神戸市域交通圏）の範囲の外です'), { code: 171 });
     }
     const r = await this.remote[op](...args);
     this.last = 'remote'; this.stats.remote++;

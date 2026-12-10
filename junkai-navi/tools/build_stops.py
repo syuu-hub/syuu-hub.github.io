@@ -13,6 +13,8 @@ import sys
 
 NIGHT_WORDS = re.compile(r'夜間|深夜|ナイト|night', re.I)
 
+from zone import parse as parse_area
+
 
 def is_night(t):
     """夜間の乗り場か：名前・説明に「夜間」など、または営業時間が夕方以降に始まる・日をまたぐ"""
@@ -75,11 +77,13 @@ def from_json(path):
 
 def main():
     src, dst = sys.argv[1], sys.argv[2]
-    bbox = [float(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
+    bbox, zone = parse_area(sys.argv[3] if len(sys.argv) > 3 else None)
     items = from_json(src) if src.endswith('.json') else from_osm(src)
     if bbox:
         w, s, e, n = bbox
         items = [x for x in items if w <= x[1] <= e and s <= x[2] <= n]
+    if zone:  # 営業区域の中だけ
+        items = [x for x in items if zone.contains(x[1], x[2])]
     taxi, bus, seen = [], [], set()
     for k, lon, lat, t in items:
         p = (round(lon, 5), round(lat, 5))

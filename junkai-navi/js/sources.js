@@ -94,13 +94,15 @@ function inBox([w, s, e, n], [lng, lat], r) {
 
 // local：サイトに置いた需要スポットの URL（null で使わない）
 export async function fetchSpots(center, radiusM = 6000, { local = LOCAL_SPOTS_URL } = {}) {
-  const r = Math.min(10000, Math.round(radiusM));
+  // サイトのファイル（営業区域）からは広く取れる（拠点エリアまで。最大40km）。公開の Overpass サーバーには10kmまで
+  const rl = Math.min(40000, Math.round(radiusM)), r = Math.min(10000, rl);
   const [lng, lat] = center;
   let json = null, full = true, localErr = '', source = 'site';
   if (local) {
     try {
       const j = await loadLocalSpots(local);
-      if (inBox(j.bbox, center, r)) json = { elements: j.elements.filter((el) => within(el, center, r)) };
+      // 中心が範囲の中ならサイトのファイルを使う（範囲の外の地点は営業区域の外なので、行き先にならない）
+      if (inBox(j.bbox, center, 0)) json = { elements: j.elements.filter((el) => within(el, center, rl)) };
     } catch (e) { localErr = e.message; }
   }
   if (!json) {

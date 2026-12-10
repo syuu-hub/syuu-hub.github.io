@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """巡回ナビ：スマホの中でルートを計算するための道路網を作る（GitHub Actions で週1回）
 
-  python3 tools/build_graph.py 入力.osm.pbf（または .osm） 出力.bin.gz [西,南,東,北]
+  python3 tools/build_graph.py 入力.osm.pbf（または .osm） 出力.bin.gz [西,南,東,北 または data/kobe-area.json]
+  （区域のファイルを渡すと、営業区域から1.5km外までの道を残す。tools/zone.py）
 
 ・OpenStreetMap の道路のうち、タクシーが流しで走れる道だけを使う
   （高速道路・有料道路・車の通れない道・私道・駐車場の中の通路は入れない）
@@ -16,6 +17,8 @@ import struct
 import sys
 
 import osmium
+
+from zone import parse as parse_area
 
 # 道の種類（0 が一番太い）。速さ・曲がりにくさは js/localrouter.js で決める
 CLASSES = {
@@ -71,9 +74,10 @@ def drivable(t):
 
 
 class Reader(osmium.SimpleHandler):
-    def __init__(self, bbox):
+    def __init__(self, bbox, zone=None):
         super().__init__()
         self.bbox = bbox
+        self.zone = zone
         self.ways = []  # (way id, [(node id, lon, lat)], class, oneway(1/-1/0), name, flags)
         self.restr = []  # (from way, via node, to way, only)
         self.rstat = {'relations': 0, 'via_way': 0, 'other': 0}
@@ -94,6 +98,8 @@ class Reader(osmium.SimpleHandler):
             w0, s0, e0, n0 = self.bbox
             if not any(w0 <= p[1] <= e0 and s0 <= p[2] <= n0 for p in pts):
                 return
+        if self.zone and not any(self.zone.near(p[1], p[2]) for p in pts):
+            return
         ow = t.get('oneway', '')
         if ow in ('yes', 'true', '1'):
             one = 1
@@ -139,8 +145,8 @@ class Reader(osmium.SimpleHandler):
             self.rstat['other'] += 1
 
 
-def build(src, bbox=None):
-    rd = Reader(bbox)
+def build(src, bbox=None, zone=None):
+    rd = Reader(bbox, zone)
     rd.apply_file(src, locations=True)
     # 交差点（2本以上の道が出会う点）・道の端・右左折禁止の交差点を、道路網の点にする
     use = {}
@@ -340,8 +346,8 @@ def write(G, path):
 
 def main():
     src, dst = sys.argv[1], sys.argv[2]
-    bbox = [float(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
-    print(write(build(src, bbox), dst))
+    bbox, zone = parse_area(sys.argv[3] if len(sys.argv) > 3 else None)
+    print(write(build(src, bbox, zone), dst))
 
 
 if __name__ == '__main__':

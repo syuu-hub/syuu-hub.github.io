@@ -1,7 +1,7 @@
 // 同じサイトの他アプリのキャッシュには触れない
 // アプリ本体のみキャッシュ（地図タイル・ルート・需要データは常に最新を取得）
-const CACHE = 'endless-navi-v79';
-const SHELL = ['./', 'index.html', 'css/app.css', 'js/main.js?v=79', 'js/navcore.js?v=79', 'js/geo.js?v=79', 'js/valhalla.js?v=79', 'js/demand.js?v=79', 'js/sources.js?v=79', 'js/csv.js?v=79', 'js/places.js?v=79', 'js/profile.js?v=79', 'js/region.js?v=79', 'js/calendar.js?v=79', 'js/model.js?v=79', 'js/fit-worker.js?v=79', 'js/poi.js?v=79', 'js/life.js?v=79', 'js/streets.js?v=79', 'js/season.js?v=79', 'js/calib.js?v=79', 'js/fixgate.js?v=79', 'js/stops.js?v=79', 'js/events.js?v=79', 'js/theme.js?v=79', 'js/roadgraph.js?v=79', 'js/localrouter.js?v=79', 'js/router.js?v=79', 'js/router-worker.js?v=79', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'endless-navi-v80';
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/main.js?v=80', 'js/navcore.js?v=80', 'js/geo.js?v=80', 'js/valhalla.js?v=80', 'js/demand.js?v=80', 'js/sources.js?v=80', 'js/csv.js?v=80', 'js/places.js?v=80', 'js/profile.js?v=80', 'js/region.js?v=80', 'js/calendar.js?v=80', 'js/model.js?v=80', 'js/fit-worker.js?v=80', 'js/poi.js?v=80', 'js/life.js?v=80', 'js/streets.js?v=80', 'js/season.js?v=80', 'js/calib.js?v=80', 'js/fixgate.js?v=80', 'js/stops.js?v=80', 'js/zone.js?v=80', 'js/events.js?v=80', 'js/theme.js?v=80', 'js/roadgraph.js?v=80', 'js/localrouter.js?v=80', 'js/router.js?v=80', 'js/router-worker.js?v=80', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('endless-navi-') && k !== CACHE).map((k) => caches.delete(k)))));
