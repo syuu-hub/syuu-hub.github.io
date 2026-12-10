@@ -101,6 +101,14 @@
           </div>
         </div>
         <label>営業エリア半径（km）<input id="set-radius" type="number" min="1" max="15" step="1"></label>
+        <p class="hint">行き先は営業区域（神戸市域交通圏：神戸市・尼崎市・西宮市・芦屋市・伊丹市・宝塚市・川西市・明石市（瀬戸川以東）・猪名川町・大阪国際空港）の中だけにします。</p>
+        <label>拠点エリア<select id="set-home"><option value="">使わない</option></select></label>
+        <div class="seg" role="radiogroup" aria-label="拠点エリアの使い方">
+          <label><input type="radio" name="set-home-mode" value="off">使わない</label>
+          <label><input type="radio" name="set-home-mode" value="return">帰りながら巡回</label>
+          <label><input type="radio" name="set-home-mode" value="stay">拠点の中で巡回</label>
+        </div>
+        <p class="hint" id="set-home-info"></p>
       </section>
 
       <section class="group">
@@ -170,7 +178,7 @@
       <section class="group">
         <h3>詳細</h3>
         <p class="hint" id="set-engine-info"></p>
-        <p class="hint">ルートはスマホの中だけで計算します（ルートサーバーには接続しません）。OpenStreetMap の道路（高速道路・有料道路を除く）・一方通行・右左折禁止を使い、通信も回数の制限もありません。道路網（神戸市全域）は毎週作り直します。神戸市の外ではルートを出せません。</p>
+        <p class="hint">ルートはスマホの中だけで計算します（ルートサーバーには接続しません）。OpenStreetMap の道路（高速道路・有料道路を除く）・一方通行・右左折禁止を使い、通信も回数の制限もありません。道路網（営業区域＝神戸市域交通圏と、そのまわり1.5km）は毎週作り直します。そこから離れた所ではルートを出せません。</p>
         <label>シミュレーション速度（km/h）<input id="set-sim" type="number" min="10" max="80" step="5"></label>
       </section>
 
@@ -258,6 +266,6 @@ window.addEventListener('error', function (e) { var b = document.getElementById(
 window.addEventListener('unhandledrejection', function (e) { var b = document.getElementById('toast'); if (b) { b.textContent = 'エラー: ' + (e.reason && e.reason.message || e.reason); b.classList.remove('hidden'); } });
 </script>
 <!-- 画面やプログラムを変えたら ?v= の番号を全ファイル（index.html・sw.js・js/*.js・diag.html）でそろえて上げる。古いJSが残ると起動時にエラーになる -->
-<script type="module" src="js/main.js?v=79"></script>
+<script type="module" src="js/main.js?v=80"></script>
 </body>
 </html>

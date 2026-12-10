@@ -1,4 +1,5 @@
-# 巡回ナビ：スマホの中でルートを計算するための、神戸市全域の道路網を作る（OpenStreetMap から）
+# 巡回ナビ：スマホの中でルートを計算するための、営業区域（神戸市域交通圏・A地域）の道路網を作る（OpenStreetMap から）
+# 区域の形は junkai-navi/data/kobe-area.json（tools/make_area.py で作ってリポジトリに入れてある）。道路網は区域から1.5km外まで
 # 週1回と、作り方を変えた時に作り直して junkai-navi/data/kobe-roads.bin.gz に保存する
 # あわせて需要スポット（駅・ホテル・病院・繁華街・商業施設・観光地）を junkai-navi/data/kobe-spots.json に保存する
 # （公開の Overpass サーバーが止まっていても、アプリが地点を読めるように）
@@ -13,6 +14,8 @@ on:
       - 'junkai-navi/tools/build_graph.py'
       - 'junkai-navi/tools/build_spots.py'
       - 'junkai-navi/tools/build_stops.py'
+      - 'junkai-navi/tools/zone.py'
+      - 'junkai-navi/data/kobe-area.json'
       - '.github/workflows/junkai-navi-roads.yml'
 permissions:
   contents: write
@@ -24,11 +27,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y osmium-tool
       - run: pip install osmium==4.3.2
-      - name: 地図データを取り、神戸市全域（少し広め）の道路と右左折禁止だけにする
+      - name: 地図データを取り、営業区域（神戸市域交通圏。少し広め）の道路と右左折禁止だけにする
         id: fetch
         run: |
           set +e
-          BBOX=134.93,34.58,135.33,34.89
+          BBOX=134.86,34.51,135.50,35.05
           get() { curl -sSfL --retry 4 --retry-all-errors --retry-delay 30 --max-time 1200 -o "$2" "$1"; }
           # OpenStreetMap France の兵庫県のファイルの場所（置き場所が変わることがあるので、候補と一覧から探す）
           frurl() {
@@ -48,22 +51,22 @@ jobs:
             local u; u=$(frurl); echo "OpenStreetMap France：${u:-見つからない}"
             [ -n "$u" ] && get "$u" src.osm.pbf
           }
-          # ③ Overpass API（神戸の範囲の道路・需要スポットだけ）
+          # ③ Overpass API（営業区域のまわりの道路・需要スポットだけ）
           overpass() {
             local Q SQ ep
-            Q='[out:xml][timeout:900][maxsize:1073741824][bbox:34.58,134.93,34.89,135.33];(way[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$"];relation[type=restriction];);(._;>;);out meta;'
+            Q='[out:xml][timeout:900][maxsize:1073741824][bbox:34.51,134.86,35.05,135.50];(way[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$"];relation[type=restriction];);(._;>;);out meta;'
             for ep in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
-              curl -sSf --max-time 1200 --data-urlencode "data=$Q" -o roads.osm "$ep" && head -c 200 roads.osm | grep -q '<osm' && break
+              curl -sSf --max-time 1800 --data-urlencode "data=$Q" -o roads.osm "$ep" && head -c 200 roads.osm | grep -q '<osm' && break
               rm -f roads.osm; sleep 30
             done
             [ -s roads.osm ] || return 1
             osmium cat roads.osm -o kobe-roads.osm.pbf || return 1
-            SQ='[out:json][timeout:300][bbox:34.58,134.93,34.89,135.33];(node["railway"~"^(station|halt)$"];nwr["tourism"~"^(hotel|attraction|museum|zoo|aquarium|theme_park)$"];nwr["amenity"="hospital"];node["amenity"~"^(bar|pub|nightclub|karaoke_box)$"];nwr["shop"~"^(mall|department_store)$"];);out center tags;'
+            SQ='[out:json][timeout:300][bbox:34.51,134.86,35.05,135.50];(node["railway"~"^(station|halt)$"];nwr["tourism"~"^(hotel|attraction|museum|zoo|aquarium|theme_park)$"];nwr["amenity"="hospital"];node["amenity"~"^(bar|pub|nightclub|karaoke_box)$"];nwr["shop"~"^(mall|department_store)$"];);out center tags;'
             for ep in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
               curl -sSf --max-time 600 --data-urlencode "data=$SQ" -o spots.json "$ep" && head -c 50 spots.json | grep -q '{' && break
               rm -f spots.json; sleep 30
             done
-            TQ='[out:json][timeout:300][bbox:34.58,134.93,34.89,135.33];(nwr["amenity"="taxi"];node["highway"="bus_stop"];nwr["public_transport"="platform"]["bus"="yes"];);out center tags;'
+            TQ='[out:json][timeout:300][bbox:34.51,134.86,35.05,135.50];(nwr["amenity"="taxi"];node["highway"="bus_stop"];nwr["public_transport"="platform"]["bus"="yes"];);out center tags;'
             for ep in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
               curl -sSf --max-time 600 --data-urlencode "data=$TQ" -o stops.json "$ep" && head -c 50 stops.json | grep -q '{' && break
               rm -f stops.json; sleep 30
@@ -94,7 +97,7 @@ jobs:
         if: steps.fetch.outputs.got == 'yes'
         run: |
           mkdir -p junkai-navi/data
-          python3 junkai-navi/tools/build_graph.py kobe-roads.osm.pbf junkai-navi/data/kobe-roads.bin.gz 134.93,34.58,135.33,34.89 2>&1 | tee stats.txt
+          python3 junkai-navi/tools/build_graph.py kobe-roads.osm.pbf junkai-navi/data/kobe-roads.bin.gz junkai-navi/data/kobe-area.json 2>&1 | tee stats.txt
           ls -la junkai-navi/data
           echo "道路網：$(cat stats.txt)・$(du -h junkai-navi/data/kobe-roads.bin.gz | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
       - name: 需要スポットを作る
@@ -102,7 +105,7 @@ jobs:
         run: |
           SRC=spots.osm.pbf; [ -f spots.osm.pbf ] || SRC=spots.json
           if [ -f "$SRC" ]; then
-            python3 junkai-navi/tools/build_spots.py "$SRC" junkai-navi/data/kobe-spots.json 134.93,34.58,135.33,34.89 2>&1 | tee spots.txt
+            python3 junkai-navi/tools/build_spots.py "$SRC" junkai-navi/data/kobe-spots.json junkai-navi/data/kobe-area.json 2>&1 | tee spots.txt
             echo "需要スポット：$(cat spots.txt)・$(du -h junkai-navi/data/kobe-spots.json | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "需要スポット：地図データが取れなかったので前のまま" >> "$GITHUB_STEP_SUMMARY"
@@ -112,7 +115,7 @@ jobs:
         run: |
           SRC=stops.osm.pbf; [ -f stops.osm.pbf ] || SRC=stops.json
           if [ -f "$SRC" ]; then
-            python3 junkai-navi/tools/build_stops.py "$SRC" junkai-navi/data/kobe-stops.json 134.93,34.58,135.33,34.89 2>&1 | tee stops.txt
+            python3 junkai-navi/tools/build_stops.py "$SRC" junkai-navi/data/kobe-stops.json junkai-navi/data/kobe-area.json 2>&1 | tee stops.txt
             echo "乗り場・バス停：$(cat stops.txt)・$(du -h junkai-navi/data/kobe-stops.json | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "乗り場・バス停：地図データが取れなかったので前のまま" >> "$GITHUB_STEP_SUMMARY"

@@ -5,8 +5,8 @@
 // ・需要の小さな変化では切り替えない（ヒステリシス＋最小間隔）
 // ・候補のエリアが複数あるときは、近くの需要エリアをつないで「通り抜ける」ルートにする（巡回ツアー）
 // ・ゴールは作らない：ルートの先が短くなる前に、今のルートの終わりから次のポイントを計算して後ろにつなぎ続ける
-import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=79';
-import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=79';
+import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=80';
+import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=80';
 
 export const DEFAULTS = {
   commitSec: 30, // 確定区間（秒）
@@ -235,7 +235,8 @@ export class EndlessNavigator {
     const now = this.now();
     const exclude = new Set();
     for (const [k, until] of this.badTargets) if (until > now) exclude.add(k);
-    return { center: this.serviceCenter, radiusM: this.s.radiusM, exclude, now, revisitMin: this.s.revisitMin, pick: this.s.pickMode };
+    // areaOpts：営業区域（zone）・拠点エリア（home・homeMode）。画面の側（main.js）が設定から入れる
+    return { center: this.serviceCenter, radiusM: this.s.radiusM, exclude, now, revisitMin: this.s.revisitMin, pick: this.s.pickMode, ...(this.areaOpts || {}) };
   }
 
   // まだ回っていないエリア → 営業エリアの外も → それでも無ければ、一番前に回ったエリア（点数を下げて）

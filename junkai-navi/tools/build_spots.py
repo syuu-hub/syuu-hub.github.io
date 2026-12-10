@@ -13,6 +13,8 @@ import sys
 
 KEEP = ('railway', 'tourism', 'amenity', 'shop', 'name', 'name:ja')
 
+from zone import parse as parse_area
+
 
 def wanted(t):
     """アプリ（js/sources.js の SPOT_LINES）と同じ条件"""
@@ -70,11 +72,13 @@ def from_json(path):
 
 def main():
     src, dst = sys.argv[1], sys.argv[2]
-    bbox = [float(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
+    bbox, zone = parse_area(sys.argv[3] if len(sys.argv) > 3 else None)
     els = from_json(src) if src.endswith('.json') else from_osm(src)
     if bbox:
         w, s, e, n = bbox
         els = [x for x in els if w <= x['lon'] <= e and s <= x['lat'] <= n]
+    if zone:  # 営業区域の中だけ
+        els = [x for x in els if zone.contains(x['lon'], x['lat'])]
     els.sort(key=lambda x: (x['type'], x['id']))
     if len(els) < 50:
         sys.exit(f'需要スポットが少なすぎます（{len(els)}件）。地図データを確かめてください')

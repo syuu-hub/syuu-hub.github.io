@@ -1,20 +1,21 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=79';
-import { LocalRouterClient, HybridRouter } from './router.js?v=79';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=79';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=79';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=79';
-import { dropCategory, LIFE_JA } from './life.js?v=79';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=79';
-import { FixGate } from './fixgate.js?v=79';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=79';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=79';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=79';
-import { profText, manualProf } from './profile.js?v=79';
-import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=79';
-import { isOffDay } from './calendar.js?v=79';
-import { isDark, sunTimes, mapColors } from './theme.js?v=79';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=79';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=79';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=80';
+import { LocalRouterClient, HybridRouter } from './router.js?v=80';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=80';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=80';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=80';
+import { dropCategory, LIFE_JA } from './life.js?v=80';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=80';
+import { FixGate } from './fixgate.js?v=80';
+import { loadArea, HOME_MODES } from './zone.js?v=80';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=80';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=80';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=80';
+import { profText, manualProf } from './profile.js?v=80';
+import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=80';
+import { isOffDay } from './calendar.js?v=80';
+import { isDark, sunTimes, mapColors } from './theme.js?v=80';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=80';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=80';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -34,6 +35,8 @@ const cfg = Object.assign(
     switchGain: 1.3,
     tourMax: 2, // 1回のルートで通る需要エリアの数（2か所目以降は、15分以内に着くエリアだけ）
     revisitMin: 60, // 一度通ったエリアに、また向かうまでの時間（分）
+    homeArea: '', // 拠点エリア（神戸市・各区・各市。data/kobe-area.json の名前）。空＝使わない
+    homeMode: 'off', // 拠点エリアの使い方：off／return＝拠点に向かって帰りながら巡回／stay＝拠点の中で巡回
     pickMode: 'demand', // 行き先の選び方：demand＝需要の高さ優先（初期設定）、nearest＝今いる所から近い需要エリア
     sheetCollapsed: false, // 巡回中の表示エリアをたたんでいるか
     stopsOn: true, // タクシー乗り場・バス停を地図に出すか（出すだけ。巡回の行き先には入れない）
@@ -224,7 +227,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=79', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=80', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -672,6 +675,7 @@ function onFix(fix) {
   lastFix = fix;
   cfg.lastCenter = fix.point;
   if (!riding) nav.update(fix, gap);
+  checkHomeArrival(fix.point);
   render();
 }
 
@@ -726,17 +730,66 @@ document.addEventListener('visibilitychange', () => {
 // 画面を閉じずに端末を戻した時（ページの復元）も同じ
 window.addEventListener('pageshow', (e) => { if (e.persisted) { fixGate.resume(Date.now()); if (running && !simulate && watchId != null) startGPS(true); } });
 
+// ===== 営業区域（神戸市域交通圏・A地域）と拠点エリア =====
+// 行き先は営業区域の中だけ。拠点エリアを選ぶと、そこへ向かって帰りながら巡回する／その中だけで巡回する（js/zone.js・demand.js の evalArea）
+let areaData = null;
+const homeShape = () => (areaData && cfg.homeArea && areaData.areas.find((a) => a.name === cfg.homeArea)) || null;
+const homeOn = () => !!homeShape() && (cfg.homeMode === 'return' || cfg.homeMode === 'stay');
+function applyArea() {
+  const home = homeShape();
+  nav.areaOpts = { zone: areaData ? areaData.zone : null, home, homeMode: home ? cfg.homeMode || 'off' : 'off' };
+  homeArrived = home ? home.contains((lastFix && lastFix.point) || cfg.lastCenter || [0, 0]) : false;
+  const sel = $('set-home');
+  if (sel && areaData && sel.options.length <= 1) {
+    for (const a of areaData.areas) { const o = document.createElement('option'); o.value = a.name; o.textContent = a.name; sel.appendChild(o); }
+    sel.value = cfg.homeArea || '';
+  }
+  homeInfo();
+}
+function homeInfo() {
+  const el = $('set-home-info');
+  if (!el) return;
+  const h = homeShape();
+  el.textContent = !areaData ? '区域を読み込んでいます…'
+    : !h || cfg.homeMode === 'off' ? `行き先は${areaData.zone.name}の中だけ。拠点エリアは使っていません`
+    : cfg.homeMode === 'return' ? `${h.name}へ向かって帰りながら、途中の需要エリアを回ります（拠点に近づく所だけ）。着いたら${h.name}の中で巡回します`
+    : `${h.name}の中だけで巡回します（外にいる時は、まず${h.name}の中の需要エリアへ）`;
+}
+let homeArrived = false;
+// 帰りながら巡回で拠点エリアに着いた時に知らせる
+function checkHomeArrival(p) {
+  const h = homeShape();
+  if (!h || cfg.homeMode !== 'return') return;
+  const inside = h.contains(p);
+  if (inside && !homeArrived) { toast(`${h.name}に着きました。この中で巡回します`, 6000); if (cfg.voice) speak(`${h.name}に着きました`); }
+  homeArrived = inside;
+}
+loadArea().then((d) => { areaData = d; applyArea(); });
+
+// 需要スポットを取る範囲：拠点エリアを使う時は、今いる所と拠点エリア全体が入る円（サイトのファイルから。最大40km）
+function spotsCircle(center) {
+  const h = homeOn() ? homeShape() : null;
+  if (!h) return { c: center, r: cfg.radiusKm * 1000 + 1500, key: '' };
+  const [w, s2, e, n] = h.bbox;
+  const hc = [(w + e) / 2, (s2 + n) / 2], hr = haversine(hc, [w, s2]);
+  const c = cfg.homeMode === 'stay' ? hc : [(center[0] + hc[0]) / 2, (center[1] + hc[1]) / 2];
+  const r = cfg.homeMode === 'stay' ? hr + 1500 : haversine(center, hc) / 2 + hr + 1500;
+  return { c, r: Math.min(40000, r), key: `${cfg.homeMode}:${h.name}` };
+}
+
 const SPOTS_VER = 2;
 async function ensureSpots(center) {
-  const near = cfg.spots.length && cfg.spotsCenter && haversine(cfg.spotsCenter, center) < cfg.radiusKm * 500;
+  const sc = spotsCircle(center);
+  const near = cfg.spots.length && cfg.spotsCenter && (cfg.spotsKey || '') === sc.key && haversine(cfg.spotsCenter, sc.c) < Math.max(cfg.radiusKm * 500, sc.r / 4);
   if (near && cfg.spotsVer === SPOTS_VER) return;
   // 取り直し（種類が増えた・観光地が取れなかった）は、前の地点があれば急がない：失敗したら30分は試さない
   if (near && cfg.spotsTried && Date.now() - cfg.spotsTried < 30 * 60e3) return;
   if (!near) toast('周辺の需要スポットを取得しています…', 8000);
   try {
-    const spots = await fetchSpots(center, cfg.radiusKm * 1000 + 1500);
+    const spots = await fetchSpots(sc.c, sc.r);
     cfg.spots = spots.slice();
-    cfg.spotsCenter = center;
+    cfg.spotsCenter = sc.c;
+    cfg.spotsKey = sc.key;
     // 混雑で観光地を外した軽い問い合わせになった時は、あとで（30分後）取り直す
     cfg.spotsVer = spots.full ? SPOTS_VER : 1;
     cfg.spotsTried = spots.full ? null : Date.now();
@@ -1113,6 +1166,9 @@ function openSettings() {
   document.querySelectorAll('input[name=set-kind]').forEach((c) => (c.checked = !!cfg.csvKinds[c.value]));
   showSourcePanels();
   $('set-radius').value = cfg.radiusKm;
+  $('set-home').value = cfg.homeArea || '';
+  document.querySelectorAll('input[name=set-home-mode]').forEach((r) => (r.checked = r.value === (cfg.homeMode || 'off')));
+  homeInfo();
   $('set-weather').value = cfg.weatherMode;
   $('set-rail').checked = cfg.railManual;
   $('set-odpt').value = cfg.odptKey;
@@ -1288,6 +1344,9 @@ const SKIP_JA = {
   excluded: () => 'ルートを計算できなかったので、しばらく外しています',
   near: () => '今いる所から700m以内（近すぎる）',
   outside: () => `営業エリア（巡回を始めた所から${cfg.radiusKm}km）の外`,
+  zone: () => `${areaData ? areaData.zone.name : '営業区域'}の外（乗せられない）`,
+  home: () => `拠点エリア（${cfg.homeArea}）の外`,
+  away: () => `拠点エリア（${cfg.homeArea}）に近づかない（帰りながら巡回）`,
   visited: (e) => `${e.lastMin}分前に通った（${settingsForNav().revisitMin}分は戻らない）`,
 };
 const fmtMin = (m) => (m >= 90 ? `${(m / 60).toFixed(1).replace('.0', '')}時間` : `${Math.max(1, Math.round(m))}分`);
@@ -1370,7 +1429,7 @@ function renderCands() {
   if (!running) { syncDemand(); demand.update(demandTime()); }
   const from = (lastFix && lastFix.point) || cfg.lastCenter || DEFAULT_CENTER;
   const ns = settingsForNav();
-  const opts = { center: nav.serviceCenter || from, radiusM: ns.radiusM, exclude: nav.rankOpts().exclude, now: Date.now(), revisitMin: ns.revisitMin, pick: ns.pickMode };
+  const opts = { center: nav.serviceCenter || from, radiusM: ns.radiusM, exclude: nav.rankOpts().exclude, now: Date.now(), revisitMin: ns.revisitMin, pick: ns.pickMode, ...(nav.areaOpts || {}) };
   const ex = demand.explain(from, nav.heading, opts);
   const on = ex.list.filter((e) => !e.skip), off = ex.list.filter((e) => e.skip);
   const best = on.length ? on[0].utility : 0;
@@ -1460,6 +1519,16 @@ const bind = (id, key, conv = (v) => v, prop = 'value') => $(id).addEventListene
   if (key === 'odptKey') refreshDemand.rAt = 0;
 });
 bind('set-radius', 'radiusKm', Number);
+// 拠点エリア：変えたらすぐ行き先の選び方に入れ、需要スポットも取り直す（巡回中なら行き先も選び直す）
+function homeChanged() {
+  save(); applyArea();
+  if (running) {
+    const c = (lastFix && lastFix.point) || cfg.lastCenter;
+    if (c) ensureSpots(c).then(() => { syncDemand(); demand.update(demandTime(), 1); refreshHeat(); if (nav.pos && !riding) nav.plan('initial'); });
+  }
+}
+$('set-home').addEventListener('change', () => { cfg.homeArea = $('set-home').value; if (cfg.homeArea && cfg.homeMode === 'off') { cfg.homeMode = 'return'; document.querySelectorAll('input[name=set-home-mode]').forEach((r) => (r.checked = r.value === 'return')); } homeChanged(); });
+document.querySelectorAll('input[name=set-home-mode]').forEach((r) => r.addEventListener('change', () => { if (r.checked) { cfg.homeMode = r.value; homeChanged(); } }));
 bind('set-weather', 'weatherMode');
 bind('set-rail', 'railManual', Boolean, 'checked');
 bind('set-odpt', 'odptKey', (v) => v.trim());
@@ -1534,7 +1603,7 @@ function routeEngineInfo() {
   const el = $('set-engine-info');
   if (!el) return;
   const i = localRouter.info;
-  el.textContent = i ? `道路網：神戸市全域（交差点 ${i.vertices.toLocaleString()}）を読み込み済み。神戸市の外ではルートを出せません${router.lastFallback ? `（直近の計算できなかった理由：${router.lastFallback}）` : ''}`
+  el.textContent = i ? `道路網：営業区域（神戸市域交通圏）とまわり1.5km（交差点 ${i.vertices.toLocaleString()}）を読み込み済み。営業区域から離れた所ではルートを出せません${router.lastFallback ? `（直近の計算できなかった理由：${router.lastFallback}）` : ''}`
     : localRouter.failed ? `道路網を読み込めませんでした（${localRouter.failed}）。次のルート計算でもう一度読み込みます` : '道路網を読み込んでいます…';
   if (!i && !localRouter.failed) localRouter.load().then(routeEngineInfo, routeEngineInfo);
 }
