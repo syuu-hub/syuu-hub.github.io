@@ -6,7 +6,7 @@
 // 調整の倍率 = (O + A) / (E + A)（ガンマ・ポアソンの経験ベイズ。A は見込みの乗車 A 件分の事前の重み）。
 // 1回（1日）だけの記録では変えない：記録が MIN_DAYS 日以上あるエリアだけ調整し、少ないうちは A の重みで1倍に近く保つ。
 // 倍率は 0.5〜2 の範囲に収める。答え合わせは日ごとに1回だけ（同じ日報を何度読み込んでも数え直さない）
-import { serviceDay } from './calendar.js?v=74';
+import { serviceDay } from './calendar.js?v=75';
 
 export const CALIB = { A: 3, MIN_DAYS: 2, LO: 0.5, HI: 2, TOL_MS: 3 * 60e3, R_M: 350, GAP_MS: 3 * 60e3, KEEP_DAYS: 45 };
 
