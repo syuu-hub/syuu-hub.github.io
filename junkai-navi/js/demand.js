@@ -1,15 +1,15 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=81';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=81';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=82';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=82';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=81';
-import { activeVenues, VENUES } from './events.js?v=81';
-import { returnWeight, LIFE_JA } from './life.js?v=81';
-import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=81';
-import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=81';
-import { calibFactor } from './calib.js?v=81';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid } from './model.js?v=81';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=82';
+import { activeVenues, VENUES } from './events.js?v=82';
+import { returnWeight, LIFE_JA } from './life.js?v=82';
+import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=82';
+import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=82';
+import { calibFactor } from './calib.js?v=82';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid, ageWeight } from './model.js?v=82';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 export const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -173,7 +173,7 @@ export class DemandEngine {
       // 地区の時刻の傾向（1回だけの場所も、まわりの地区で乗せた時刻の傾向を借りる）
       const w = P.map((r, i) => timeWeight(r, nw, prm.st, nLoc[i] / (nLoc[i] + prm.K), prm.dayPen, prm.dowPen ?? DEFAULT_PARAMS.dowPen, prm.pre ?? DEFAULT_PARAMS.pre,
         K2 ? regionBlend(RH.cnt[i], K2, regionFactor(RH.hist, RH.cnt, i, nw.tod, prm.st)) : 1)
-        * calWeight(nShare[i], nw.cal, calOn) * Math.exp(-Math.max(0, (now - this.csvRides[i].t) / 864e5) / 200));
+        * calWeight(nShare[i], nw.cal, calOn) * ageWeight(Math.max(0, now - this.csvRides[i].t), prm.tau ?? DEFAULT_PARAMS.tau)); // 古さの効き方は営業ログで選んだもの（初期は200日）
       // その地点の需要を細かく（エリアの区切りではなく、乗車の位置から幅 hs で）調べるための値。ルート上の手上げの色付けに使う
       this.kde = { P, w, hs: prm.hs, origin, g: null };
       // 「流しで何度も乗せた所」かを数える重み（1件は最大1件）：今の時刻の前後（幅 st）の乗車は1件、時刻が離れた乗車も0.3件
