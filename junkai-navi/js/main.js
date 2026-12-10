@@ -1,21 +1,22 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=81';
-import { LocalRouterClient, HybridRouter } from './router.js?v=81';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=81';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=81';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=81';
-import { dropCategory, LIFE_JA } from './life.js?v=81';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=81';
-import { FixGate } from './fixgate.js?v=81';
-import { loadArea, HOME_MODES } from './zone.js?v=81';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=81';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=81';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=81';
-import { profText, manualProf } from './profile.js?v=81';
-import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=81';
-import { isOffDay } from './calendar.js?v=81';
-import { isDark, sunTimes, mapColors } from './theme.js?v=81';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=81';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=81';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=82';
+import { LocalRouterClient, HybridRouter } from './router.js?v=82';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=82';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=82';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=82';
+import { dropCategory, LIFE_JA } from './life.js?v=82';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=82';
+import { FixGate } from './fixgate.js?v=82';
+import { loadArea, HOME_MODES } from './zone.js?v=82';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=82';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=82';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=82';
+import { profText, manualProf } from './profile.js?v=82';
+import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=82';
+import { rideKey, mergeRides, addHours } from './learn.js?v=82';
+import { isOffDay } from './calendar.js?v=82';
+import { isDark, sunTimes, mapColors } from './theme.js?v=82';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=82';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=82';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -227,7 +228,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=81', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=82', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -1661,12 +1662,12 @@ function modelText() {
   const m = cfg.csvModel, rate = pickupRate(cfg.csvRides.filter(rideFilter(cfg.csvKinds)), cfg.csvEmptyMin);
   const r = rate ? `空車1時間あたりの乗車 ${rate.toFixed(2)} 件（乗車まで平均 約${Math.round(60 / rate)}分）。` : '';
   if (fitState.key) return `${r}営業ログに合わせて需要の見方を選んでいます…（その間は前の設定で案内します）`;
-  if (!m || !m.fitted) return `${r}乗車の日数が少ないので、需要の見方は初期の設定です（4日分・12件以上で、営業ログに合わせて選びます）`;
+  if (!m || !m.fitted) return `${learnText() ? learnText() + '。' : ''}${r}乗車の日数が少ないので、需要の見方は初期の設定です（4日分・12件以上で、営業ログに合わせて選びます）`;
   const t = m.gainTime >= 1.05 ? `時刻・曜日の傾向を使うと、実際に乗せた場所に付く確率が ${m.gainTime.toFixed(2)} 倍` : '時刻・曜日の傾向ははっきりせず、場所の傾向を中心に見ます';
   const poiT = m.spots ? `街の成り立ち（駅・ホテルなど ${m.spots}か所）を${Math.round((m.params.lam || 0) * 100)}%混ぜる${m.gainPoi > 1.005 ? `（当たる確率 ${m.gainPoi.toFixed(2)}倍）` : m.params.lam ? '' : '（営業ログでは当たりやすくならないので使わない）'}。` : '街の地点（駅・ホテルなど）を取得すると、乗車の需要に混ぜるかを確かめます。';
   const lifeT = m.drops ? `お客様の1日（降ろした場所 ${m.drops}件）を${Math.round((m.params.mu || 0) * 100)}%混ぜる${m.gainLife > 1.005 ? `（当たる確率 ${m.gainLife.toFixed(2)}倍）` : m.params.mu ? '' : '（営業ログでは当たりやすくならないので使わない）'}。` : '';
   const regT = m.gainRegion > 1.005 ? `地区の時刻の傾向を使う（当たる確率 ${m.gainRegion.toFixed(2)}倍）。` : '';
-  return `${r}営業ログ ${m.days} 日分で検証：${t}。乗車のまわり ${m.params.hs}m・時刻の前後 ${m.params.st}分で見ます。${regT}${lifeT}${poiT}${socialText(m)}`;
+  return `${learnText()}。${r}営業ログ ${m.days} 日分で検証：${t}。乗車のまわり ${m.params.hs}m・時刻の前後 ${m.params.st}分で見ます。${regT}${lifeT}${poiT}${socialText(m)}`;
 }
 // 暮らしのリズムの要素（曜日の周期・休みの前の夜・社会の暦）を営業ログで確かめた結果
 const SOCIAL_JA = { dowPen: '同じ曜日の乗車を重く見る（1週間の周期）', pre: '休みの前の夜（金曜・祝前日の夜）を別の日として見る', cal: '給料日のあと・忘年会・新年会の夜に、夜に乗せることが多いエリアを高く見る' };
@@ -1730,14 +1731,22 @@ $('csv-file').addEventListener('change', async () => {
       for (const g of dgroups.values()) if (g.lat != null) g.rides.forEach((r) => { r.dlat = g.lat; r.dlng = g.lng; });
     }
     const d = (t) => new Date(t).toLocaleDateString('ja-JP');
-    cfg.csvRides = rides.map((r) => {
+    const incoming = rides.map((r) => {
       const o = { lng: +r.lng.toFixed(6), lat: +r.lat.toFixed(6), t: r.t, name: r.name, fare: r.fare, kind: r.kind, app: r.app, venue: venueKey(r.dropFac, r.dropAddr) || undefined };
       if (r.dropFac && r.dlat != null && inJapanPos(r.dlat, r.dlng)) Object.assign(o, { dlat: +r.dlat.toFixed(6), dlng: +r.dlng.toFixed(6), dname: r.dropFac, dcat: dropCategory(r.dropFac), te: r.te });
       return o;
     });
-    cfg.csvInfo = { file: f.name, from: d(rides[0].t), to: d(rides[rides.length - 1].t), skipped };
-    cfg.csvEmptyMin = parsed.emptyMin || 0;
-    cfg.csvEmptyHours = parsed.emptyHours || null; // 時間帯ごとの空車で走った時間（乗車の起きやすさを時間帯ごとに）
+    // ① 予測の答え合わせ：前回までの乗車で学んだ見方で、今回はじめて入った（前回より後の）乗車の場所を当てられたか
+    const fwd = learnCheck(cfg.csvRides, incoming);
+    // ② 前回までの乗車に、今回の乗車を足す（同じ乗車は今回の物に置き換え）。読み込むたびに学ぶ材料が増える
+    const mg = mergeRides(cfg.csvRides, incoming);
+    cfg.csvRides = mg.rides;
+    cfg.csvInfo = { file: f.name, from: d(cfg.csvRides[0].t), to: d(cfg.csvRides[cfg.csvRides.length - 1].t), skipped, imports: ((cfg.csvInfo && cfg.csvInfo.imports) || 0) + 1, added: mg.added };
+    // 空車で走った時間：今回のファイルが前回の乗車をすべて含む（全期間の出力）なら今回の値、そうでなければ新しく入った分だけ足す
+    const share = incoming.length ? mg.added / incoming.length : 0;
+    cfg.csvEmptyMin = mg.superset ? parsed.emptyMin || 0 : (cfg.csvEmptyMin || 0) + (parsed.emptyMin || 0) * share;
+    cfg.csvEmptyHours = mg.superset ? parsed.emptyHours || null : addHours(cfg.csvEmptyHours, parsed.emptyHours, share); // 時間帯ごとの空車で走った時間（乗車の起きやすさを時間帯ごとに）
+    if (fwd) { cfg.learnHist = [...(cfg.learnHist || []), fwd].slice(-20); }
     // 需要の見込みの答え合わせ：記録した日のうち、この日報に入っている日の分を比べる
     const ev = evaluateCalib(calibLog(), cfg.csvRides.filter(rideFilter(cfg.csvKinds)));
     pruneLog(calibLog());
@@ -1749,15 +1758,39 @@ $('csv-file').addEventListener('change', async () => {
     applyDemandChange();
     showSourcePanels();
     const calT = ev.days ? `。需要の見込みの答え合わせ ${ev.days}日分（見込み ${ev.E.toFixed(1)}件・実際 ${ev.O}件）` : '';
-    toast(save() ? `乗車実績 ${rides.length} 件を読み込みました${calT}` : `乗車実績 ${rides.length} 件を読み込みました${calT}（件数が多く端末に保存できないため、次回起動時は読み込み直しが必要です）`, 7000);
+    const fwdT = fwd ? `。前回までの学習で新しい乗車 ${fwd.n}件の場所を予測：上位${fwd.top}エリアに ${Math.round(fwd.hit * 100)}%` : '';
+    const msg = `乗車実績 ${rides.length} 件を読み込みました（新しく ${mg.added}件・合わせて ${cfg.csvRides.length}件で学習）${fwdT}${calT}`;
+    toast(save() ? msg : `${msg}（件数が多く端末に保存できないため、次回起動時は読み込み直しが必要です）`, 8000);
   } catch (e) {
     toast(e.message, 6000);
   }
 });
+// ===== 記録を読み込むたびに学ぶ =====
+// 予測の答え合わせ（前向き）：前回までの乗車（使う種類だけ）で学んだ見方で、今回はじめて入った、前回の最後より後の乗車を当てる
+function learnCheck(old, incoming) {
+  const use = rideFilter(cfg.csvKinds);
+  const train = (old || []).filter(use);
+  if (train.length < 12) return null;
+  const last = train[train.length - 1].t;
+  const have = new Set(train.map(rideKey));
+  const test = incoming.filter(use).filter((r) => r.t > last && !have.has(rideKey(r)));
+  if (test.length < 5) return null;
+  const e = forwardEval(train, test, (cfg.csvModel && cfg.csvModel.params) || undefined);
+  return e ? { at: Date.now(), from: test[0].t, to: test[test.length - 1].t, ...e } : null;
+}
+function learnText() {
+  const info = cfg.csvInfo, H = cfg.learnHist || [], m = cfg.csvModel;
+  if (!info) return '';
+  const head = `学習：乗車 ${cfg.csvRides.length}件（${info.from}〜${info.to}）。日報を読み込むたびに乗車を足して学び直します（読み込み ${info.imports || 1}回）。`;
+  const tau = m && m.tau ? (m.tau.verdict === 'better' ? `古さの効き方：${m.params.tau ? `${m.params.tau}日で約3分の1に弱める` : '古さを見ない'}（営業ログで選んだ）。` : m.tau.verdict === 'few' ? `古さの効き方：営業ログが${MIN_TAU_DAYS}日以上たまったら選びます（今は${m.tau.span}日。初期値の${m.params.tau}日）。` : `古さの効き方：初期値の${m.params.tau}日（営業ログでは差が出ない）。`) : '';
+  if (!H.length) return head + tau + '予測の答え合わせ：次に日報を読み込んだ時、前回までの学習で新しい乗車の場所を当てられたかを調べます';
+  const fmt = (h) => `${new Date(h.from).toLocaleDateString('ja-JP')}〜 ${h.n}件：${Math.round(h.hit * 100)}%（時刻を見ない時 ${Math.round(h.base * 100)}%・初めての場所 ${Math.round(h.fresh * 100)}%）`;
+  return head + tau + `予測の答え合わせ（前回までの学習で、次に入った乗車の場所が上位${H[H.length - 1].top}エリアに入った割合）：` + H.slice(-5).map(fmt).join('、');
+}
 let clearCsvArmed = 0;
 $('btn-clear-csv').onclick = () => {
   if (Date.now() - clearCsvArmed > 4000) { clearCsvArmed = Date.now(); toast('もう一度押すと読み込んだCSVを消去します'); return; }
-  cfg.csvRides = []; cfg.csvInfo = null; cfg.csvModel = null; cfg.csvEmptyMin = 0; cfg.csvEmptyHours = null; applyDemandChange(); showSourcePanels(); toast('CSVのデータを消去しました');
+  cfg.csvRides = []; cfg.csvInfo = null; cfg.csvModel = null; cfg.csvEmptyMin = 0; cfg.csvEmptyHours = null; cfg.learnHist = []; applyDemandChange(); showSourcePanels(); toast('CSVのデータを消去しました（学んだ乗車も消えます）');
 };
 
 $('btn-fetch').onclick = async () => {
@@ -1782,7 +1815,7 @@ function resetInfo() {
 }
 $('btn-reset-demand').onclick = () => {
   if (!confirmTwice('demand', 'もう一度押すと、需要データ（営業ログ・需要スポット・イベント情報など）を消します')) return;
-  Object.assign(cfg, { csvRides: [], csvInfo: null, csvEmptyMin: 0, csvEmptyHours: null, csvModel: null, spots: [], spotsCenter: null, eventFeed: null, eventLearn: null, calib: emptyLog(), calibLast: null });
+  Object.assign(cfg, { csvRides: [], csvInfo: null, csvEmptyMin: 0, csvEmptyHours: null, csvModel: null, learnHist: [], spots: [], spotsCenter: null, eventFeed: null, eventLearn: null, calib: emptyLog(), calibLast: null });
   fitState.key = null; fitState.id++; // 計算中の需要の見方は使わない
   demand.visited = new Map(); demand.areas = new Map(); hailDemand.areas = new Map();
   applyDemandChange(); showSourcePanels(); resetInfo(); drawHail.key = null; drawHail();

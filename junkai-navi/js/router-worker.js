@@ -1,8 +1,8 @@
 // スマホの中のルート計算（js/localrouter.js）を、画面とは別の処理（Web Worker）で行う（地図の動きが止まらないように）
 // 道路網は全部は読まない：GPSのまわり（と進む向きの先）・ルートが通る範囲のタイルだけを読み（js/roadtiles.js）、1つにまとめて使う
 // 時速60kmでも先のタイルを前もって読む（focus）。読むのも、まとめ直すのも、この Worker の中なので画面は止まらない
-import { LocalRouter } from './localrouter.js?v=81';
-import { parseTile, mergeTiles, focusTiles, routeTiles, TILES } from './roadtiles.js?v=81';
+import { LocalRouter } from './localrouter.js?v=82';
+import { parseTile, mergeTiles, focusTiles, routeTiles, TILES } from './roadtiles.js?v=82';
 
 let base = '', idx = null, idxLoading = null;
 const cache = new Map(); // タイル → { T（読んだタイル）, used（最後に使った時刻） }

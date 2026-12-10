@@ -10,9 +10,9 @@
 // ■ 設定（hs, st, K, dayPen）は決め打ちせず、営業ログで「1日ずつ抜いて、その日の乗車場所を他の日から当てる」
 //   交差検証をして、対数予測スコア（正しい確率予報ほど高くなる、厳密に適正なスコア。Gneiting & Raftery 2007）が
 //   一番高い組み合わせを選ぶ
-import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=81';
-import { poiWeight } from './poi.js?v=81';
-import { returnWeight } from './life.js?v=81';
+import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=82';
+import { poiWeight } from './poi.js?v=82';
+import { returnWeight } from './life.js?v=82';
 
 // 人の暮らしのリズムの要素（営業ログで確かめる。確かめられない時はこの初期値＝理論からの値）
 //   dowPen：同じ曜日でない乗車を弱める（人の動きは1週間の周期でくり返す。González ほか 2008、Song ほか 2010）
@@ -20,7 +20,12 @@ import { returnWeight } from './life.js?v=81';
 //   cal：社会の暦（給料日のあと・忘年会・新年会の夜）に、夜に乗せることが多いエリアを高く見る
 // lam：街の成り立ち（駅・ホテル・病院・繁華街・商業施設・登録地点）からの見込みを混ぜる割合（混合モデル）
 // mu：お客様の1日（降ろした場所の次の需要。life.js）を混ぜる割合
-export const DEFAULT_PARAMS = { hs: 250, st: 60, K: 8, dayPen: 0.5, dowPen: 0.3, pre: 1, cal: 1, K2: 10, lam: 0.3, mu: 0.15 };
+// tau：新しい乗車ほど重く見る（日数。重み e^(−経った日数/tau)。0 は古さを見ない）。街・お客様の好みが少しずつ変わる速さを、営業ログで選ぶ
+export const DEFAULT_PARAMS = { hs: 250, st: 60, K: 8, dayPen: 0.5, dowPen: 0.3, pre: 1, cal: 1, K2: 10, lam: 0.3, mu: 0.15, tau: 200 };
+export const TAU_GRID = [0, 30, 90, 200, 600];
+export const MIN_TAU_DAYS = 21; // 古さの効き方は、営業ログが3週間以上ある時だけ選ぶ（短いと差が出ない）
+// 時期の近さの重み（交差検証では、当てる日と使う乗車の日の差。案内では今との差）
+export const ageWeight = (dtMs, tau) => (tau ? Math.exp(-Math.abs(dtMs) / 864e5 / tau) : 1);
 export const POI_HS = 150; // 街の地点の広がり（m）
 export const GRID = { hs: [120, 200, 300, 450, 700], st: [30, 60, 120, 240], K: [1, 3, 8, 20, 60], dayPen: [0, 0.4, 0.8], K2: [0, 3, 10, 30], lam: [0, 0.1, 0.25, 0.5], mu: [0, 0.15, 0.3] };
 // ===== 地区の時刻の傾向（階層ベイズ：その場所 → 地区（半径 REGION_M）→ 時刻を問わない、の3段の縮小）=====
@@ -222,6 +227,7 @@ export function cvScoresExact(P, folds, area, hs, combos, poi = null, life = nul
           const reg = cb.K2 ? regionBlend(RH.cnt[j], cb.K2, regionFactor(RH.hist, RH.cnt, j, q.tod, cb.st)) : 1;
           let w = timeWeight(T[j], q, cb.st, nLoc[j] / (nLoc[j] + cb.K), cb.dayPen, cb.dowPen || 0, cb.pre || 0, reg);
           if (cb.cal) w *= calWeight(nShare[j], q.cal, 1);
+          if (cb.tau) w *= ageWeight(q.t - T[j].t, cb.tau);
           den += w; if (near[j]) num += w * near[j];
         }
         sums[ci] += Math.log((1 - BG) * mixDensity(num / den, den / T.length, poi ? poi[ti] : null, cb.lam || 0, life ? life[ti] : null, cb.mu || 0) + BG / area);
@@ -232,6 +238,19 @@ export function cvScoresExact(P, folds, area, hs, combos, poi = null, life = nul
     }
   }
   return sums;
+}
+
+// 古さの効き方（tau）を選ぶ：TAU_GRID のうち一番当たるもの。営業ログが MIN_TAU_DAYS 日より短い・差が EPS 未満なら初期値
+// scoreOf(cands) → 各候補の対数予測スコアの合計
+function pickTau(cur, curLL, EPS, spanDays, scoreOf) {
+  if (spanDays < MIN_TAU_DAYS) { const p = { ...cur, tau: DEFAULT_PARAMS.tau }; return { params: p, ll: scoreOf([p])[0], info: { use: p.tau, verdict: 'few', span: Math.round(spanDays) } }; }
+  const cands = TAU_GRID.map((tau) => ({ ...cur, tau }));
+  const sc = scoreOf(cands);
+  let bi = 0; sc.forEach((v, i) => { if (v > sc[bi]) bi = i; });
+  const di = TAU_GRID.indexOf(DEFAULT_PARAMS.tau);
+  // 偶然の差を拾わないよう、1件あたり1%以上よく当たる時だけ初期値から変える（ほかの要素の10倍の厳しさ）
+  if (sc[bi] - sc[di] < EPS * 10) return { params: cands[di], ll: sc[di], info: { use: cands[di].tau, verdict: 'prior', span: Math.round(spanDays) } };
+  return { params: cands[bi], ll: sc[bi], info: { use: cands[bi].tau, verdict: 'better', gain: Math.exp((sc[bi] - sc[di]) / Math.max(1, EPS * 1e3)), from: DEFAULT_PARAMS.tau, span: Math.round(spanDays) } };
 }
 
 // 交差検証で設定を選ぶ。戻り値：{ params, fitted, n, days, score, scoreNoTime, gainTime, social }
@@ -286,8 +305,12 @@ export function fitModelExact(rides, grid = GRID, { spots = [], drops = [] } = {
     else if (JSON.stringify(next) !== JSON.stringify(cur)) curLL = cvScoresExact(P, folds, area, next.hs, [next], poi, life)[0];
     cur = next;
   }
+  // 3段目：古さの効き方（tau）。営業ログが短い・差がわずかなら初期値
+  const span = (Math.max(...P.map((p) => p.t)) - Math.min(...P.map((p) => p.t))) / 864e5;
+  const tauRes = pickTau(cur, curLL, EPS, span, (cands) => cvScoresExact(P, folds, area, cur.hs, cands, poi, life));
+  cur = tauRes.params; curLL = tauRes.ll;
   return {
-    params: cur, fitted: true, n, days: days.length,
+    params: cur, fitted: true, n, days: days.length, tau: tauRes.info,
     score: curLL / n, scoreNoTime: bestNoTime / n,
     gainTime: Math.exp((best.ll - bestNoTime) / n),
     gainSocial: Math.exp((curLL - best.ll) / n),
@@ -389,7 +412,7 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [], d
 
   const cache = new Map();
   const evalP = (pr) => {
-    const key = JSON.stringify([pr.hs, pr.st, pr.K, pr.dayPen, pr.dowPen || 0, pr.pre || 0, pr.cal || 0, pr.K2 || 0, pr.lam || 0, pr.mu || 0]);
+    const key = JSON.stringify([pr.hs, pr.st, pr.K, pr.dayPen, pr.dowPen || 0, pr.pre || 0, pr.cal || 0, pr.K2 || 0, pr.lam || 0, pr.mu || 0, pr.tau || 0]);
     if (cache.has(key)) return cache.get(key);
     const H = forHs(pr.hs);
     const nAdj = Float64Array.from(H.nLoc), ngAdj = Float64Array.from(H.nightSum);
@@ -411,6 +434,7 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [], d
           if (pr.K2) { const nr = RH.cnt[j] - cntSub[j]; reg = regionBlend(nr, pr.K2, nr > 0 ? Math.max(0, S[j * NB + bq] - corr[j]) / (nr * gt.mean) : 1); }
           let wj = timeWeight(P[j], Q, pr.st, nl / (nl + pr.K), pr.dayPen, pr.dowPen || 0, pr.pre || 0, reg);
           if (pr.cal) wj *= calWeight(ngAdj[j] / nl, Q.cal, 1);
+          if (pr.tau) wj *= ageWeight(Q.t - P[j].t, pr.tau);
           w[j] = wj; den += wj;
         }
         const l = H.near.get(q);
@@ -469,8 +493,11 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [], d
     curLL = evalP(next);
     cur = next;
   }
+  const span = (Math.max(...P.map((p) => p.t)) - Math.min(...P.map((p) => p.t))) / 864e5;
+  const tauRes = pickTau(cur, curLL, EPS, span, (cands) => cands.map(evalP));
+  cur = tauRes.params; curLL = tauRes.ll;
   return {
-    params: cur, fitted: true, n: P.length, days: dayKeys.length, tested: nT, evals: cache.size,
+    params: cur, fitted: true, n: P.length, days: dayKeys.length, tested: nT, evals: cache.size, tau: tauRes.info,
     score: curLL / nT, scoreNoTime: bestNoTime / nT,
     gainTime: Math.exp((best.ll - bestNoTime) / nT),
     gainSocial: Math.exp((curLL - best.ll) / nT),
@@ -510,4 +537,41 @@ export function pickupRateByTime(rides, hours, a = 3) {
 export function pickupRate(rides, emptyMin) {
   const n = rides.filter((r) => r.kind !== '乗り場').length;
   return emptyMin > 60 && n ? n / (emptyMin / 60) : null; // 1時間あたり
+}
+
+// ===== 予測の答え合わせ（前向き）=====
+// 前回までに読み込んだ乗車（train）で学んだ見方で、そのあとに起きた乗車（test）の場所を、乗せた時刻に当てられたかを調べる
+// （交差検証と違い、未来の乗車だけを当てるので、実際に使った時の当たり具合そのもの）
+// エリアは約450m四方。乗車のあったエリアを今の見方（時刻・曜日・経験ベイズの縮小・古さ）で並べ、上位 TOP か所に入ったら当たり
+// 比べる基準：時刻を見ずに、乗せた回数の多い順に並べた時
+export const FWD = { CELL_M: 450, TOP: 10 };
+export function forwardEval(train, test, params = DEFAULT_PARAMS) {
+  const pr = { ...DEFAULT_PARAMS, ...params };
+  if (!train.length || !test.length) return null;
+  const origin = [train[0].lng, train[0].lat];
+  const P = prep(train, origin), Q = prep(test, origin);
+  const nLoc = localCounts(P, pr.hs);
+  const cellOf = (p) => `${Math.floor(p.x / FWD.CELL_M)}:${Math.floor(p.y / FWD.CELL_M)}`;
+  const cellIdx = new Map(), pc = new Int32Array(P.length);
+  P.forEach((p, j) => { const k = cellOf(p); if (!cellIdx.has(k)) cellIdx.set(k, cellIdx.size); pc[j] = cellIdx.get(k); });
+  const nC = cellIdx.size;
+  const freq = new Float64Array(nC);
+  for (let j = 0; j < P.length; j++) freq[pc[j]] += 1;
+  const rankOf = (score, c) => { let r = 1; for (let i = 0; i < nC; i++) if (score[i] > score[c]) r++; return r; };
+  let hit = 0, hitBase = 0, fresh = 0, rsum = 0;
+  for (const q of Q) {
+    const c = cellIdx.get(cellOf(q));
+    if (c == null) { fresh++; continue; } // 初めての場所：どちらも外れ
+    const sc = new Float64Array(nC);
+    for (let j = 0; j < P.length; j++) {
+      const w = timeWeight(P[j], q, pr.st, nLoc[j] / (nLoc[j] + pr.K), pr.dayPen, pr.dowPen || 0, pr.pre || 0) * ageWeight(q.t - P[j].t, pr.tau);
+      sc[pc[j]] += w;
+    }
+    const r = rankOf(sc, c), rb = rankOf(freq, c);
+    if (r <= FWD.TOP) hit++;
+    if (rb <= FWD.TOP) hitBase++;
+    rsum += r / nC;
+  }
+  const n = Q.length;
+  return { n, train: P.length, cells: nC, top: FWD.TOP, hit: hit / n, base: hitBase / n, fresh: fresh / n, meanRank: n - fresh ? rsum / (n - fresh) : null };
 }
