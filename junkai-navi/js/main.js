@@ -1,21 +1,20 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=78';
-import { ValhallaClient } from './valhalla.js?v=78';
-import { LocalRouterClient, HybridRouter } from './router.js?v=78';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=78';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=78';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=78';
-import { dropCategory, LIFE_JA } from './life.js?v=78';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=78';
-import { FixGate } from './fixgate.js?v=78';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=78';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=78';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=78';
-import { profText, manualProf } from './profile.js?v=78';
-import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=78';
-import { isOffDay } from './calendar.js?v=78';
-import { isDark, sunTimes, mapColors } from './theme.js?v=78';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=78';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=78';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=79';
+import { LocalRouterClient, HybridRouter } from './router.js?v=79';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=79';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=79';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=79';
+import { dropCategory, LIFE_JA } from './life.js?v=79';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=79';
+import { FixGate } from './fixgate.js?v=79';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=79';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=79';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=79';
+import { profText, manualProf } from './profile.js?v=79';
+import { fitModel, pickupRate, pickupRateByTime } from './model.js?v=79';
+import { isOffDay } from './calendar.js?v=79';
+import { isDark, sunTimes, mapColors } from './theme.js?v=79';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=79';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=79';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -24,8 +23,6 @@ const DEFAULT_CENTER = REGION_CENTER; // 三宮（関西圏の外の位置は使
 // ===== 設定の保存 =====
 const cfg = Object.assign(
   {
-    routerUrl: 'https://valhalla1.openstreetmap.de',
-    routeEngine: 'auto', // ルートの計算：auto＝スマホの中（神戸市全域）→ できなければルートサーバー、local＝スマホの中だけ、server＝ルートサーバーだけ
     radiusKm: 6,
     voice: true,
     simSpeed: 30,
@@ -227,7 +224,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=78', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=79', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -597,12 +594,12 @@ function setBannerDist(m) {
 }
 
 // ===== ナビ =====
-// ルートの計算：スマホの中（道路網 data/kobe-roads.bin.gz。GitHub Actions で週1回 OpenStreetMap から作る）を先に、だめならルートサーバー
+// ルートの計算：スマホの中だけ（道路網 data/kobe-roads.bin.gz。GitHub Actions で週1回 OpenStreetMap から作る）。ルートサーバーには接続しない
 const localRouter = new LocalRouterClient();
-const makeRouter = () => new HybridRouter(localRouter, new ValhallaClient(cfg.routerUrl), { mode: cfg.routeEngine || 'auto' });
+const makeRouter = () => new HybridRouter(localRouter, null, { mode: 'local' });
 let router = makeRouter();
 // 道路網は先に読み込んでおく（初回は数MB。2回目からはスマホに保存した物を使う）
-if ((cfg.routeEngine || 'auto') !== 'server') localRouter.load().catch(() => {});
+localRouter.load().catch(() => {});
 const nav = new EndlessNavigator({
   router: { route: (...a) => router.route(...a), matrix: (...a) => router.matrix(...a) },
   demand,
@@ -1132,8 +1129,6 @@ function openSettings() {
   $('set-events').checked = !!cfg.eventsOn;
   resetInfo();
   $('set-event-info').textContent = eventSettingText();
-  $('set-router').value = cfg.routerUrl;
-  $('set-engine').value = cfg.routeEngine || 'auto';
   routeEngineInfo();
   $('set-sim').value = cfg.simSpeed;
   renderEvents();
@@ -1390,7 +1385,7 @@ function renderCands() {
     cfg.demandSource === 'csv' ? `需要の元：タクシーアナライザのCSV${m && m.fitted ? `（営業ログで検証した見方：まわり${m.params.hs}m・前後${m.params.st}分）` : ''}` : '需要の元：任意で設定（駅・ホテル・登録地点など）',
     Object.keys(demand.activeEvents || {}).length ? `イベント前：${Object.keys(demand.activeEvents).map((k) => VENUES[k] ? VENUES[k].name : k).join('・')}` : '',
     running && ns.pickMode === 'demand' && nav.lastOpt ? `今のルート（${nav.lastOpt.tour.map((a) => a.name || '需要エリア').join('→')}）の見込み：空車1時間あたり 約${(nav.lastOpt.v * 60).toFixed(2)}件${demand.meanFare ? `・約${Math.round((nav.lastOpt.v * 60 * demand.meanFare) / 100) * 100}円` : ''}（再生報酬定理で、通るエリアの組み合わせと順番を一番高いものに）` : '',
-    running && nav.lastRouteValue ? `今のルートの選び方：ルートサーバーの案のうち、途中の需要も含めた期待収入が一番高い案（このルートを走る間に乗せる確率 約${Math.round(nav.lastRouteValue.pEnRoute * 100)}%）` : '',
+    running && nav.lastRouteValue ? `今のルートの選び方：ルートの案のうち、途中の需要も含めた期待収入が一番高い案（このルートを走る間に乗せる確率 約${Math.round(nav.lastRouteValue.pEnRoute * 100)}%）` : '',
     running ? '' : '巡回していないので、最後にいた所から見た候補です',
   ].filter(Boolean).join('。') + '。点数は一番の候補を100とした比べやすい値です。';
   $('cd-list').innerHTML = on.length ? on.slice(0, 20).map((e, i) => candItem(e, i, best, ex.maxScore, ex)).join('') : '<p class="hint">候補のエリアがありません。需要エリアの元のデータ（CSV・需要スポット）を確認してください。</p>';
@@ -1461,8 +1456,6 @@ const bind = (id, key, conv = (v) => v, prop = 'value') => $(id).addEventListene
   save();
   syncDemand();
   nav.s = { ...nav.s, ...settingsForNav() };
-  if (key === 'routerUrl' || key === 'routeEngine') router = makeRouter();
-  if (key === 'routeEngine') { if (cfg.routeEngine !== 'server') localRouter.load().catch(() => {}); routeEngineInfo(); }
   if (key === 'weatherMode') refreshDemand.wAt = 0;
   if (key === 'odptKey') refreshDemand.rAt = 0;
 });
@@ -1540,14 +1533,11 @@ bind('set-tour', 'tourMax', (v) => Math.min(3, Math.max(1, Math.round(Number(v))
 function routeEngineInfo() {
   const el = $('set-engine-info');
   if (!el) return;
-  const i = localRouter.info, st = router.stats || { local: 0, remote: 0 };
-  const used = st.local + st.remote ? `。この巡回では スマホの中 ${st.local}回・ルートサーバー ${st.remote}回${router.lastFallback ? `（スマホの中で計算できなかった理由：${router.lastFallback}）` : ''}` : '';
-  el.textContent = i ? `道路網：神戸市全域（交差点 ${i.vertices.toLocaleString()}）を読み込み済み。範囲の外はルートサーバーで計算します${used}`
-    : localRouter.failed ? `道路網を読み込めませんでした（${localRouter.failed}）。ルートサーバーで計算します${used}` : `道路網を読み込んでいます…${used}`;
-  if (!i && !localRouter.failed && (cfg.routeEngine || 'auto') !== 'server') localRouter.load().then(routeEngineInfo, routeEngineInfo);
+  const i = localRouter.info;
+  el.textContent = i ? `道路網：神戸市全域（交差点 ${i.vertices.toLocaleString()}）を読み込み済み。神戸市の外ではルートを出せません${router.lastFallback ? `（直近の計算できなかった理由：${router.lastFallback}）` : ''}`
+    : localRouter.failed ? `道路網を読み込めませんでした（${localRouter.failed}）。次のルート計算でもう一度読み込みます` : '道路網を読み込んでいます…';
+  if (!i && !localRouter.failed) localRouter.load().then(routeEngineInfo, routeEngineInfo);
 }
-bind('set-engine', 'routeEngine');
-bind('set-router', 'routerUrl', (v) => v.trim() || 'https://valhalla1.openstreetmap.de');
 bind('set-sim', 'simSpeed', Number);
 
 // ===== 需要エリアの入力方法 =====
