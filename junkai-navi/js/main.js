@@ -378,7 +378,7 @@ map.on('load', () => {
   // タクシー乗り場・バス停（地図に出すだけ。巡回の行き先・需要には入れない）。地図の地名・お店のマークより上、右左折の矢印の下に描く
   // （地名より下に置くと、地名・お店のマークが先に場所を取って乗り場が隠れる）
   // タクシー乗り場は広く見た時から（ズーム12〜）、数の多いバス停は近づいた時だけ（ズーム15〜）。乗り場の名前はズーム15〜
-  // 乗り場の色は今の需要度（低い：白・ふつう：黄・高い：橙）。夜間の乗り場は右上に月
+  // 乗り場は青い「TAXI」の看板。今の需要度は外側の枠の色（低い：白・ふつう：黄・高い：橙）。夜間の乗り場は右上に月
   // 重なり：巡回の番号・手上げの手・右左折の矢じりの所には乗り場・バス停を出さない（そちらを優先）。
   //   乗り場どうし・バス停と重なる時は需要の高い乗り場を残す
   const stopsVis = cfg.stopsOn === false ? 'none' : 'visible';
@@ -431,39 +431,52 @@ function addArrowImages() {
     [[20, 13, 25], [27, 9, 28], [34, 10, 27], [41, 14, 24]].forEach(([px, py, h]) => r(px * u, py * u, 6 * u, h * u)); // 指
     x.save(); x.translate(18 * u, 38 * u); x.rotate(-0.7); r(-3 * u, -12 * u, 6 * u, 16 * u); x.restore(); // 親指
   }, 64);
-  // タクシー乗り場：黄色の角丸の四角に、黒い車。夜間の乗り場は紺に黄色の車と月。バス停：青に白いバス
-  const car = (x, s, fg) => {
-    const u = s / 64; x.fillStyle = fg;
-    x.beginPath(); x.moveTo(14 * u, 34 * u); x.lineTo(20 * u, 20 * u); x.lineTo(44 * u, 20 * u); x.lineTo(50 * u, 34 * u); x.lineTo(52 * u, 34 * u); x.lineTo(52 * u, 46 * u); x.lineTo(12 * u, 46 * u); x.lineTo(12 * u, 34 * u); x.closePath(); x.fill();
-    x.fillRect(27 * u, 13 * u, 10 * u, 6 * u); // 屋根の行灯
-    x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.moveTo(22 * u, 33 * u); x.lineTo(25 * u, 24 * u); x.lineTo(39 * u, 24 * u); x.lineTo(42 * u, 33 * u); x.closePath(); x.fill();
-    x.fillStyle = fg; x.beginPath(); x.arc(20 * u, 47 * u, 5 * u, 0, Math.PI * 2); x.arc(44 * u, 47 * u, 5 * u, 0, Math.PI * 2); x.fill();
+  // タクシー乗り場：本物の「タクシーのりば」の看板のように、青い板に白い「TAXI」と正面から見た白い車
+  // 需要度は外側の枠の色：低い＝白、ふつう＝黄、高い＝橙（太く）。夜間の乗り場は右上に紺の丸と月
+  const SIGN = '#1a56c4';
+  const LV = [['#ffffff', 4], ['#f5c400', 6], ['#d55e00', 7]];
+  const front = (x, s) => { // 正面から見た車
+    const u = s / 64; x.fillStyle = '#ffffff';
+    const rr = (px, py, w, h, r) => { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); x.fill(); };
+    rr(28 * u, 28 * u, 8 * u, 4 * u, 1 * u); // 屋根の行灯
+    x.beginPath(); x.moveTo(21 * u, 41 * u); x.lineTo(24 * u, 32 * u); x.lineTo(40 * u, 32 * u); x.lineTo(43 * u, 41 * u); x.closePath(); x.fill(); // 屋根
+    rr(15 * u, 40 * u, 34 * u, 11 * u, 3 * u); // 車体
+    rr(17 * u, 49 * u, 6 * u, 6 * u, 1.5 * u); rr(41 * u, 49 * u, 6 * u, 6 * u, 1.5 * u); // 車輪
+    x.fillStyle = SIGN;
+    x.beginPath(); x.moveTo(24 * u, 40 * u); x.lineTo(26 * u, 34.5 * u); x.lineTo(38 * u, 34.5 * u); x.lineTo(40 * u, 40 * u); x.closePath(); x.fill(); // 窓
+    x.beginPath(); x.arc(20.5 * u, 45 * u, 2.6 * u, 0, Math.PI * 2); x.arc(43.5 * u, 45 * u, 2.6 * u, 0, Math.PI * 2); x.fill(); // ライト
   };
-  const box = (x, s, bg, line) => {
-    const u = s / 64, rr = 12 * u, a = 3 * u, b = s - 3 * u;
-    x.beginPath(); x.moveTo(a + rr, a); x.arcTo(b, a, b, b, rr); x.arcTo(b, b, a, b, rr); x.arcTo(a, b, a, a, rr); x.arcTo(a, a, b, a, rr); x.closePath();
-    x.lineWidth = 6 * u; x.strokeStyle = 'rgba(255,255,255,.95)'; x.stroke(); // 外側に白い縁（地図に埋もれないように）
-    x.fillStyle = bg; x.fill(); x.lineWidth = 3 * u; x.strokeStyle = line; x.stroke();
+  const sign = (x, s, ring, w) => {
+    const u = s / 64, r = 10 * u, a = 2 * u, b = s - 2 * u;
+    x.beginPath(); x.moveTo(a + r, a); x.arcTo(b, a, b, b, r); x.arcTo(b, b, a, b, r); x.arcTo(a, b, a, a, r); x.arcTo(a, a, b, a, r); x.closePath();
+    x.fillStyle = ring; x.fill(); x.lineWidth = 1.5 * u; x.strokeStyle = 'rgba(0,0,0,.45)'; x.stroke(); // 外枠（需要度の色）
+    const c = a + w * u, d = b - w * u, r2 = 7 * u;
+    x.beginPath(); x.moveTo(c + r2, c); x.arcTo(d, c, d, d, r2); x.arcTo(d, d, c, d, r2); x.arcTo(c, d, c, c, r2); x.arcTo(c, c, d, c, r2); x.closePath();
+    x.fillStyle = SIGN; x.fill();
+    x.fillStyle = '#ffffff'; x.font = `900 ${14 * u}px Arial, Helvetica, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    x.fillText('TAXI', s / 2, 26 * u, d - c - 4 * u);
+    front(x, s);
   };
-  // 需要度ごとの色（色の見分けにくい人にも分かる組み合わせ）：低い＝白、ふつう＝黄、高い＝橙
-  const LV = [['#ffffff', '#3a3a3a', '#3a3a3a'], ['#f5c400', '#3a2c00', '#1f1a00'], ['#d55e00', '#ffffff', '#ffffff']];
-  const taxiImgs = LV.map(([bg, line, fg]) => make((x, s) => { box(x, s, bg, line); car(x, s, fg); }, 64));
-  const taxiNightImgs = LV.map(([bg, line, fg]) => make((x, s) => {
-    box(x, s, bg, line); car(x, s, fg);
-    const u = s / 64; // 右上に紺の丸と黄色の月（夜間の乗り場）
-    x.fillStyle = '#1d2b64'; x.beginPath(); x.arc(50 * u, 14 * u, 11 * u, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#f5c400'; x.beginPath(); x.arc(50 * u, 14 * u, 6.5 * u, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#1d2b64'; x.beginPath(); x.arc(53 * u, 11.5 * u, 5.5 * u, 0, Math.PI * 2); x.fill(); // 月
-  }, 64));
+  const moon = (x, s) => {
+    const u = s / 64;
+    x.fillStyle = '#1d2b64'; x.beginPath(); x.arc(53 * u, 11 * u, 10 * u, 0, Math.PI * 2); x.fill();
+    x.lineWidth = 1.5 * u; x.strokeStyle = '#ffffff'; x.stroke();
+    x.fillStyle = '#f5c400'; x.beginPath(); x.arc(53 * u, 11 * u, 6 * u, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#1d2b64'; x.beginPath(); x.arc(56 * u, 8.5 * u, 5 * u, 0, Math.PI * 2); x.fill(); // 月
+  };
+  const taxiImgs = LV.map(([ring, w]) => make((x, s) => sign(x, s, ring, w), 64));
+  const taxiNightImgs = LV.map(([ring, w]) => make((x, s) => { sign(x, s, ring, w); moon(x, s); }, 64));
   // 巡回の番号の場所を押さえる見えない四角（番号の丸 約28px）
   const block = make(() => {}, 60);
+  // バス停：丸い板（バス停の標識のように）。青に白いバス。乗り場（四角）と形で見分ける
   const bus = make((x, s) => {
-    box(x, s, '#0072b2', '#ffffff');
-    const u = s / 64; x.fillStyle = '#ffffff';
-    x.fillRect(16 * u, 12 * u, 32 * u, 34 * u);
-    x.fillStyle = '#0072b2'; x.fillRect(20 * u, 17 * u, 24 * u, 12 * u); // 窓
-    x.fillRect(20 * u, 36 * u, 5 * u, 4 * u); x.fillRect(39 * u, 36 * u, 5 * u, 4 * u); // ライト
-    x.fillStyle = '#ffffff'; x.fillRect(18 * u, 46 * u, 7 * u, 6 * u); x.fillRect(39 * u, 46 * u, 7 * u, 6 * u); // 車輪
+    const u = s / 64;
+    x.beginPath(); x.arc(s / 2, s / 2, 29 * u, 0, Math.PI * 2); x.fillStyle = '#ffffff'; x.fill();
+    x.beginPath(); x.arc(s / 2, s / 2, 25 * u, 0, Math.PI * 2); x.fillStyle = '#0072b2'; x.fill();
+    x.fillStyle = '#ffffff'; x.fillRect(20 * u, 16 * u, 24 * u, 28 * u);
+    x.fillStyle = '#0072b2'; x.fillRect(23 * u, 20 * u, 18 * u, 9 * u); // 窓
+    x.fillRect(23 * u, 35 * u, 4 * u, 3 * u); x.fillRect(37 * u, 35 * u, 4 * u, 3 * u); // ライト
+    x.fillStyle = '#ffffff'; x.fillRect(21 * u, 44 * u, 5 * u, 5 * u); x.fillRect(38 * u, 44 * u, 5 * u, 5 * u); // 車輪
   }, 64);
   try {
     taxiImgs.forEach((im, i) => map.addImage(`stop-taxi-${i}`, im, { pixelRatio: 2 }));
