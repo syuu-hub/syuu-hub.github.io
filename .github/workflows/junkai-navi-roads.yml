@@ -2,6 +2,7 @@
 # 週1回と、作り方を変えた時に作り直して junkai-navi/data/kobe-roads.bin.gz に保存する
 # あわせて需要スポット（駅・ホテル・病院・繁華街・商業施設・観光地）を junkai-navi/data/kobe-spots.json に保存する
 # （公開の Overpass サーバーが止まっていても、アプリが地点を読めるように）
+# タクシー乗り場・バス停（地図にアイコンで出す）を junkai-navi/data/kobe-stops.json に保存する
 name: junkai-navi-roads
 on:
   schedule:
@@ -11,6 +12,7 @@ on:
     paths:
       - 'junkai-navi/tools/build_graph.py'
       - 'junkai-navi/tools/build_spots.py'
+      - 'junkai-navi/tools/build_stops.py'
       - '.github/workflows/junkai-navi-roads.yml'
 permissions:
   contents: write
@@ -61,6 +63,11 @@ jobs:
               curl -sSf --max-time 600 --data-urlencode "data=$SQ" -o spots.json "$ep" && head -c 50 spots.json | grep -q '{' && break
               rm -f spots.json; sleep 30
             done
+            TQ='[out:json][timeout:300][bbox:34.58,134.93,34.89,135.33];(nwr["amenity"="taxi"];node["highway"="bus_stop"];nwr["public_transport"="platform"]["bus"="yes"];);out center tags;'
+            for ep in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
+              curl -sSf --max-time 600 --data-urlencode "data=$TQ" -o stops.json "$ep" && head -c 50 stops.json | grep -q '{' && break
+              rm -f stops.json; sleep 30
+            done
             return 0
           }
           got=no
@@ -70,6 +77,7 @@ jobs:
               osmium extract -b $BBOX --strategy complete_ways src.osm.pbf -o kobe.osm.pbf \
                 && osmium tags-filter kobe.osm.pbf w/highway r/type=restriction -o kobe-roads.osm.pbf \
                 && osmium tags-filter kobe.osm.pbf nw/railway=station,halt nw/tourism nw/amenity=hospital,bar,pub,nightclub,karaoke_box nw/shop=mall,department_store -o spots.osm.pbf \
+                && osmium tags-filter kobe.osm.pbf nw/amenity=taxi n/highway=bus_stop nw/public_transport=platform -o stops.osm.pbf \
                 && { got=yes; break; }
             fi
             overpass && { got=yes; break; }
@@ -99,12 +107,22 @@ jobs:
           else
             echo "需要スポット：地図データが取れなかったので前のまま" >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: タクシー乗り場・バス停を作る
+        if: steps.fetch.outputs.got == 'yes'
+        run: |
+          SRC=stops.osm.pbf; [ -f stops.osm.pbf ] || SRC=stops.json
+          if [ -f "$SRC" ]; then
+            python3 junkai-navi/tools/build_stops.py "$SRC" junkai-navi/data/kobe-stops.json 134.93,34.58,135.33,34.89 2>&1 | tee stops.txt
+            echo "乗り場・バス停：$(cat stops.txt)・$(du -h junkai-navi/data/kobe-stops.json | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "乗り場・バス停：地図データが取れなかったので前のまま" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: 変わっていれば保存
         if: steps.fetch.outputs.got == 'yes'
         run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add junkai-navi/data/kobe-roads.bin.gz junkai-navi/data/kobe-spots.json 2>/dev/null || git add junkai-navi/data/kobe-roads.bin.gz
+          for f in kobe-roads.bin.gz kobe-spots.json kobe-stops.json; do if [ -f junkai-navi/data/$f ]; then git add junkai-navi/data/$f; fi; done
           git diff --cached --quiet && exit 0
-          git commit -m "巡回ナビ：神戸市の道路網・需要スポットを更新（OpenStreetMap）"
+          git commit -m "巡回ナビ：神戸市の道路網・需要スポット・乗り場とバス停を更新（OpenStreetMap）"
           for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done; exit 1

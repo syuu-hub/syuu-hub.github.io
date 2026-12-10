@@ -207,9 +207,9 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: 0 0 auto; }
 .sheet-row2 { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--md-on-surface-variant); font-size: 16px; line-height: 22px; margin: 8px 0 20px; }
 .s-level { flex: 0 0 auto; color: var(--demand-text); font-size: 16px; letter-spacing: 1px; font-weight: 600; }
 /* 操作：アイコン＋ラベル（反復：4つとも同じ形、対比：休止だけ色付き、終了はエラー色） */
-.tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; background: none; padding: 0; color: var(--md-on-surface-variant); font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: .5px; overflow: visible; }
-.tile .ti { width: 56px; height: 40px; border-radius: var(--r-l); display: flex; align-items: center; justify-content: center; background: var(--md-surface-highest); color: var(--md-on-surface-variant); transition: background .2s; }
+.tile .ti { width: min(56px, 100%); height: 40px; border-radius: var(--r-l); display: flex; align-items: center; justify-content: center; background: var(--md-surface-highest); color: var(--md-on-surface-variant); transition: background .2s; }
 .tile .ti svg { width: 24px; height: 24px; fill: currentColor; }
 .tile::after { display: none; }
 .tile:active .ti { filter: brightness(.94); }
