@@ -71,14 +71,20 @@ self.onmessage = (ev) => {
   const reply = (p) => p.then((result) => self.postMessage({ id, result }), (e) => self.postMessage({ id, error: { message: String((e && e.message) || e), code: e && e.code } }));
   if (op === 'focus') {
     const my = ++focusSeq;
-    reply(run(async () => {
+    // タイルを読む（通信）のは順番待ちの外で（ルートの計算を待たせない）。まとめ直すだけを順番に
+    reply((async () => {
       await loadIndex(url);
-      if (my !== focusSeq) return { skipped: true };
       const [p, heading] = args;
-      focusKeys = focusTiles(idx, p, heading);
-      await ensure([]).catch(() => {}); // 読めなかったタイルは、ルートを計算する時にもう一度読む
-      return { tiles: graphKeys.size, vertices: router ? router.G.nV : 0 };
-    }));
+      const keys = focusTiles(idx, p, heading);
+      await Promise.all(keys.map((k) => loadTile(k).catch(() => null))); // 読めなかったタイルは、ルートを計算する時にもう一度読む
+      if (my !== focusSeq) return { skipped: true };
+      return run(async () => {
+        if (my !== focusSeq) return { skipped: true };
+        focusKeys = keys.filter((k) => cache.has(k));
+        await ensure([]).catch(() => {});
+        return { tiles: graphKeys.size, vertices: router ? router.G.nV : 0 };
+      });
+    })());
     return;
   }
   reply(run(async () => {
