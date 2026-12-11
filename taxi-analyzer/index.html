@@ -414,6 +414,33 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .ana-sh small{font-size:12px;font-weight:600;color:var(--muted);margin-left:8px}
 .adv-sh{margin-top:28px}
 /* 情報（イベント） */
+/* いま・これから（営業ボード） */
+.board{padding:14px}
+.bd-head{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.bd-head .t{font-size:17px;font-weight:800}
+.bd-head .sub{margin-left:auto;font-size:13px;color:var(--muted);font-weight:600}
+.bd-tips{list-style:none;display:grid;gap:6px;margin:0 0 12px}
+.bd-tips li{font-size:15px;line-height:1.5;padding:8px 10px;border-radius:var(--r-sm);background:var(--surface-2);word-break:auto-phrase}
+.bd-tips li:first-child{background:var(--accent-soft)}
+.bd-tips b{font-weight:800}
+.bd-rows{list-style:none}
+.bd-row{display:grid;grid-template-columns:3em minmax(0,1fr);column-gap:10px;row-gap:6px;align-items:center;padding:10px 0}
+.bd-row + .bd-row{border-top:1px solid var(--line)}
+.bd-h{font-size:20px;font-weight:800}
+.bd-h small{font-size:12px;color:var(--muted);margin-left:1px}
+.bd-r{display:flex;align-items:center;gap:10px;min-width:0}
+.bd-bar{flex:1;height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.bd-bar i{display:block;height:100%;border-radius:4px;background:#6B7584}
+.bd-row.hi .bd-bar i{background:var(--accent)}
+.bd-row.lo .bd-bar i{background:#4A525E}
+.bd-v{font-size:16px;font-weight:800;white-space:nowrap;min-width:5.2em;text-align:right}
+.bd-v small{font-size:11px;color:var(--muted);font-weight:600}
+.bd-v.na{font-size:13px;color:var(--faint);font-weight:600;min-width:0;text-align:left}
+.bd-row.hi .bd-v{color:var(--accent)}
+.bd-ev{grid-column:2;display:grid;gap:4px}
+.bd-ev span{font-size:14px;font-weight:600;color:var(--text);overflow-wrap:anywhere}
+.bd-ev span small{font-size:12px;color:var(--muted);font-weight:600}
+.bd-ev span.big small{color:#C9AEFF}
 .inf-day{margin-bottom:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md)}   /* 1日ずつ1枚のカード（日付の帯＋その日のイベント） */
 .inf-day.today{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .inf-h{font-size:17px;font-weight:800;padding:11px 14px;display:flex;align-items:center;gap:8px;position:sticky;top:60px;z-index:1;background:var(--surface-2);margin:-1px -1px 0;border:1px solid;border-color:inherit;border-bottom-color:var(--line);border-radius:var(--r-md) var(--r-md) 0 0;box-shadow:0 -10px 0 var(--bg)}   /* 帯にもカードと同じ枠線（上の影で消えないように） */   /* スクロールしても日付の帯は上に残る */
@@ -1320,6 +1347,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
     <!-- 情報（神戸の主要会場のイベント 1か月分） -->
     <section class="view pane" data-view="info" hidden><div class="view-body">
       <header class="view-head"><h2>情報</h2><button class="mini" data-go="home" aria-label="ホームに戻る"><i></i><span class="mini-st"></span><span class="mini-sales num pm"></span></button></header>
+      <div id="infoBoard"></div>
       <div class="seg inf-filt" id="infoFilt"><button data-if="main">主な</button><button data-if="all">すべて</button></div>
       <div class="inf-gf" id="infoGenre" role="group" aria-label="種類で絞り込む"></div>
       <div id="infoBody"></div>
@@ -3965,7 +3993,77 @@ function loadEvents() {
 // その日の営業時間（終わる時刻がいつもの営業時間か、その1時間前）に終わるものだけ。今日すでに終わったものは出さない
 // 情報ページ：今日から1か月のイベントを日ごとに（大きい会場・夜に終わるものが分かるように）
 const INFO = { tab: 'ev' };
+/* ============================================================
+   いま・これから（営業ボード）：これからの4時間について、
+   ・会場の終演／客船の入港・出港（迎えの目安）
+   ・自分の記録の、同じ曜日・同じ時間の1時間あたり（少ない記録は全体へ寄せる）
+   ・その時間によく乗せている場所
+   をまとめ、「次にどう動くか」を短い文で出す
+   ============================================================ */
+function boardHtml() {
+  const now = new Date(), H = 4;
+  const iso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const m2 = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), nowM = now.getHours() * 60 + now.getMinutes(), today = iso(now);
+  // ── これからの4時間に終わる・着く・出るもの（今日の分）
+  const evs = [];
+  for (const e of EVENTS || []) {
+    const add = (t, kind, date = e.date) => { if (!t || date !== today) return; const d = m2(t) - nowM; if (d >= -15 && d <= H * 60) evs.push({ e, t, kind, d }); };
+    if (e.ship) { add(e.start, '入港'); add(e.depart, '出港', e.departDate || e.date); }
+    else if (e.end && !e.day) add(e.end, '終演');
+  }
+  evs.sort((a, b) => a.d - b.d);
+  // ── 自分の記録：曜日×時の1時間あたり（全曜日の同じ時へ、さらに全体へ寄せる）
+  const A = analyze('all'), D = A.dayList;
+  const enough = D.length >= 3 && A.rides.length >= 10;
+  let rateOf = () => null, perHour = 0, placesAt = () => [];
+  if (enough) {
+    const durAll = A.duty.flat().reduce((a, b) => a + b, 0), earnAll = A.rides.reduce((a, r) => a + earnOf(r), 0);
+    perHour = durAll ? earnAll / (durAll / 60) : 0;
+    const shrink = (sum, w, prior, m) => (sum + m * prior) / (w + m);
+    const hourAll = Array.from({ length: 24 }, (_, h) => { let ws = 0, wd = 0, du = 0; for (let d = 0; d < 7; d++) { ws += A.wsales[d][h]; wd += A.wduty[d][h]; du += A.duty[d][h]; } return du >= 60 ? shrink(ws, wd / 60, perHour, 2) : null; });
+    rateOf = (d, h) => hourAll[h] == null ? null : A.duty[d][h] >= 30 ? shrink(A.wsales[d][h], A.wduty[d][h] / 60, hourAll[h], 3) : hourAll[h];
+    const pls = demandPlaces(A.rides).filter(c => c.name && c.n >= 3);
+    placesAt = hs => pls.map(c => ({ c, n: hs.reduce((a, h) => a + c.hours[h], 0) })).filter(x => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 3);
+  }
+  // 営業の曜日は5時始まり（深夜は前の日の曜日の続き）
+  const dowAt = t => { const d = new Date(t); if (d.getHours() < 5) d.setDate(d.getDate() - 1); return d.getDay(); };
+  const kv = n => n >= 100000 ? compactYen(n) : yen(n), r100 = v => kv(Math.round(v / 100) * 100);
+  const hours = Array.from({ length: H }, (_, i) => { const t = new Date(now); t.setMinutes(0, 0, 0); t.setHours(t.getHours() + i); return { h: t.getHours(), rate: rateOf(dowAt(t), t.getHours()) }; });
+  if (!evs.length && !enough) return '';
+  // ── 動き方（短い文で）
+  const tips = [];
+  // 迎えの目安になるのは終演と入港（出港は港へ向かう人の流れなので除く）。これから3時間のうち人数の多いものを先に
+  const big = evs.filter(x => x.kind !== '出港' && (x.e.cap || 0) >= 1500 && x.d >= -15 && x.d <= 180).sort((a, b) => (b.e.cap || 0) - (a.e.cap || 0) || a.d - b.d);
+  if (big.length) { const x = big[0], v = x.e.venue.replace(/\s.*$/, '');
+    tips.push(x.d <= 30 ? `<b>${x.t}</b> ${esc(v)}が${x.kind}（${x.e.ship ? '乗客' : '最大'}${x.e.cap.toLocaleString()}人）。<b>いまから近くへ</b>` : `<b>${x.t}</b> ${esc(v)}が${x.kind}（${x.e.ship ? '乗客' : '最大'}${x.e.cap.toLocaleString()}人）。<b>${(() => { const t = m2(x.t) - 20; return pad2(Math.floor(t / 60) % 24) + ':' + pad2(t % 60); })()}ごろ</b>に近くへ`); }
+  const rated = hours.filter(x => x.rate != null);
+  if (rated.length >= 2) {
+    const best = rated.reduce((a, b) => b.rate > a.rate ? b : a);
+    tips.push(best === hours[0] ? `いまの時間（${best.h}時台）がこの先で一番稼げる時間。<b>乗せることを優先</b>` : `この先では <b>${best.h}時台</b> が一番（いつも ${r100(best.rate)}/時）`);
+  }
+  const pl = placesAt([hours[0].h, hours[1].h]);
+  if (pl.length) tips.push(`この時間によく乗せている場所：${pl.map(x => `<b>${esc(placeShort(x.c))}</b>`).join('・')}`);
+  // ── 時間ごとの行：1時間あたり（平均より高い・低い）と、その時間の終演・入港・出港
+  const lv = r => r == null ? 'na' : r >= perHour * 1.15 ? 'hi' : r <= perHour * 0.85 ? 'lo' : '';
+  const mx = Math.max(...hours.map(x => x.rate || 0), perHour, 1);
+  const rows = hours.map(x => {
+    const es = evs.filter(v => +v.t.slice(0, 2) === x.h);
+    return `<li class="bd-row ${lv(x.rate)}">
+      <span class="bd-h num">${x.h}<small>時</small></span>
+      <span class="bd-r">${x.rate != null ? `<span class="bd-bar"><i style="width:${(x.rate / mx * 100).toFixed(1)}%"></i></span><span class="bd-v num">${r100(x.rate)}<small>/時</small></span>` : enough ? '<span class="bd-v na">記録なし</span>' : ''}</span>
+      ${es.length ? `<span class="bd-ev">${es.map(v => `<span class="${(v.e.cap || 0) >= 5000 ? 'big' : ''}"><b class="num">${v.t}</b> ${esc(v.e.venue.replace(/\s.*$/, ''))} ${v.kind}${v.e.cap ? ` <small class="num">${(v.e.cap / 10000 >= 1 ? (v.e.cap / 10000).toFixed(v.e.cap % 10000 ? 1 : 0) + '万' : v.e.cap.toLocaleString())}人</small>` : ''}</span>`).join('')}</span>` : ''}
+    </li>`; }).join('');
+  return `<div class="ana-card board">
+    <div class="bd-head"><span class="t">いま・これから</span><span class="sub num">${hhmm(now)}・${WEEKDAYS[now.getDay()]}曜</span></div>
+    ${tips.length ? `<ul class="bd-tips">${tips.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
+    <ol class="bd-rows">${rows}</ol>
+    <div class="ana-note wrap">${enough ? `1時間あたりは、あなたの記録の同じ曜日・同じ時間（平均 ${r100(perHour)}/時）。` : ''}イベントは今日これから4時間の終演・入港・出港</div>
+  </div>`;
+}
+function renderBoard() { const el = $('#infoBoard'); if (el) el.innerHTML = boardHtml(); }
+
 function renderInfo() {
+  renderBoard();
   $$('#infoFilt [data-if]').forEach(b => b.setAttribute('aria-pressed', b.dataset.if === (S.settings.infoAll ? 'all' : 'main')));
   const body = $('#infoBody');
   $('#infoGenre').hidden = true;
