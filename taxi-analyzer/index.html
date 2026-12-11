@@ -401,12 +401,13 @@ svg{display:block}
 .ana-sh small{font-size:12px;font-weight:600;color:var(--muted);margin-left:8px}
 .adv-sh{margin-top:28px}
 /* 情報（イベント） */
-.inf-day{margin-bottom:16px}
-.inf-h{font-size:17px;font-weight:800;margin:0 -2px 6px;padding:6px 4px;display:flex;align-items:center;gap:8px;position:sticky;top:60px;z-index:1;background:var(--bg)}
+.inf-day{margin-bottom:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md)}   /* 1日ずつ1枚のカード（日付の帯＋その日のイベント） */
+.inf-day.today{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.inf-h{font-size:17px;font-weight:800;margin:0;padding:11px 14px;display:flex;align-items:center;gap:8px;position:sticky;top:60px;z-index:1;background:var(--surface-2);border-bottom:1px solid var(--line);border-radius:var(--r-md) var(--r-md) 0 0;box-shadow:0 -10px 0 var(--bg)}   /* スクロールしても日付の帯は上に残る */
 .inf-h.we{color:var(--accent)}
 .inf-h .inf-c{margin-left:auto;font-size:12px;font-weight:600;color:var(--faint)}
 .inf-h em{font-style:normal;font-size:12px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink)}
-.inf-list{list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:0 14px}
+.inf-list{list-style:none;padding:0 14px}
 .inf-list li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:14px;align-items:start;padding:14px 0}
 .inf-filt{margin:-2px 0 12px}
 .inf-filt{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface);border:1px solid var(--line);margin:-2px 0 10px}   /* 主な／すべて：ひとつながりの切り替え */
@@ -3994,7 +3995,7 @@ function renderInfo() {
   const goodsTxt = e => `${e.goodsStart}〜${e.goodsEnd || ''}`;
   const goods = e => goodsOk(e) ? `<span class="inf-g${ps(e, e.goodsEnd || e.goodsStart)}">グッズ販売 <b class="num">${goodsTxt(e)}</b></span>` : '';
   const sub = e => e.ship && e.depart ? `<span class="inf-s">出港 ${e.departDate ? md(e.departDate) + ' ' : ''}${e.depart}</span>` : '';
-  body.innerHTML = [...byDay].map(([k, es]) => `<div class="inf-day" data-d="${k}">
+  body.innerHTML = [...byDay].map(([k, es]) => `<div class="inf-day${k === from ? ' today' : ''}" data-d="${k}">
       <div class="inf-h ${new Date(k + 'T00:00:00').getDay() % 6 === 0 ? 'we' : ''}">${dayLbl(k)}<span class="inf-c num">${es.length}件</span></div>
       <ul class="inf-list">${es.sort((a, b) => (a.day ? 1 : 0) - (b.day ? 1 : 0) || ((a.ship ? a.start : a.end) || '99').localeCompare((b.ship ? b.start : b.end) || '99')).map(e => `<li class="${(e.cap || 0) >= 5000 ? 'big' : ''}${evDone(e) ? ' done' : ''}" data-evi="${EVENTS.indexOf(e)}" role="button" tabindex="0">
         <span class="inf-t num">${tm(e)}</span>
