@@ -416,7 +416,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 /* 情報（イベント） */
 .inf-day{margin-bottom:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md)}   /* 1日ずつ1枚のカード（日付の帯＋その日のイベント） */
 .inf-day.today{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
-.inf-h{font-size:17px;font-weight:800;margin:0;padding:11px 14px;display:flex;align-items:center;gap:8px;position:sticky;top:60px;z-index:1;background:var(--surface-2);border-bottom:1px solid var(--line);border-radius:var(--r-md) var(--r-md) 0 0;box-shadow:0 -10px 0 var(--bg)}   /* スクロールしても日付の帯は上に残る */
+.inf-h{font-size:17px;font-weight:800;padding:11px 14px;display:flex;align-items:center;gap:8px;position:sticky;top:60px;z-index:1;background:var(--surface-2);margin:-1px -1px 0;border:1px solid;border-color:inherit;border-bottom-color:var(--line);border-radius:var(--r-md) var(--r-md) 0 0;box-shadow:0 -10px 0 var(--bg)}   /* 帯にもカードと同じ枠線（上の影で消えないように） */   /* スクロールしても日付の帯は上に残る */
 .inf-h.we{color:var(--accent)}
 .inf-h .inf-c{margin-left:auto;font-size:12px;font-weight:600;color:var(--faint)}
 .inf-h em{font-style:normal;font-size:12px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink)}
