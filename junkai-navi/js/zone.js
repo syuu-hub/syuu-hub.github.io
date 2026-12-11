@@ -1,6 +1,6 @@
 // 営業区域（神戸市域交通圏・A地域）と拠点エリア（神戸市・各区・各市）：data/kobe-area.json（tools/make_area.py で作る）
 //   { name, bbox, polygons: [[外の輪, 穴…]], areas: [{ name, polygons }] }  輪は [[経度, 緯度], …]
-import { fetchT } from './sources.js?v=82';
+import { fetchT } from './sources.js?v=83';
 
 export const AREA_URL = new URL('../data/kobe-area.json', import.meta.url).href;
 const M_LAT = 111320;

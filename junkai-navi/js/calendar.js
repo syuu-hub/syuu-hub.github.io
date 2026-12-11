@@ -64,6 +64,30 @@ export function payday(y, m) {
   return d;
 }
 
+// 昼の社会の暦（日本の慣習。理論からの控えめな初期値。営業ログでは件数が少なく確かめられない）
+//   年金支給日（偶数月の15日。土日祝なら前の平日）：お年寄りが銀行・郵便局へ出かけ、そのついでに通院・買い物（9〜15時）。
+//     お年寄りは歩く・バスの代わりにタクシーを使うことが多い → 病院・商業施設を少し強く
+//   五十日（ごとおび。5・10・15・20・25日と月末の平日。休日なら前の平日）：支払い・集金の日で、仕事の移動が増える（9〜17時）
+//     → 駅を少し強く（営業ログでは、五十日は1時間あたりの乗車 0.72件・ほかの日 0.60件。7日分だけで、偶然の差と区別できない）
+// 銀行の休業日（土日・祝日・振替休日・12/31〜1/3）なら前の営業日（お盆は銀行が開いているので入れない）
+const bankOff = (d) => d.getDay() === 0 || d.getDay() === 6 || isHoliday(d) || (d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() <= 3);
+const prevWorkday = (d) => { while (bankOff(d)) d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1); return d; };
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+export function dayCalendar(d) {
+  const h = d.getHours();
+  if (h < 9 || h >= 17 || isOffDay(d)) return null;
+  const y = d.getFullYear(), m = d.getMonth();
+  const out = [];
+  if (m % 2 === 1 && h < 15 && sameDay(d, prevWorkday(new Date(y, m, 15)))) out.push({ key: 'pension', label: '年金支給日の昼', cats: { hospital: 1.15, shopping: 1.15 } });
+  const last = new Date(y, m + 1, 0).getDate();
+  const gotobi = [5, 10, 15, 20, 25, last].some((x) => sameDay(d, prevWorkday(new Date(y, m, x))));
+  if (gotobi) out.push({ key: 'gotobi', label: '五十日の昼', cats: { station: 1.1 } });
+  if (!out.length) return null;
+  const cats = {};
+  for (const o of out) for (const [k, v] of Object.entries(o.cats)) cats[k] = (cats[k] || 1) * v;
+  return { key: out.map((x) => x.key).join('+'), label: out.map((x) => x.label).join('・'), cats };
+}
+
 // 社会の暦で夜の需要が増える時期（夜だけ）。mult は、夜に乗せることが多いエリアへの倍率（理論からの初期値）
 //   給料日から3日間の夜：収入が入ると支出（外食・娯楽）が増える（Stephens 2003、Gelman ほか 2014）
 //   忘年会（12/1〜12/28の夜）・新年会（1/6〜1/25の夜）：年末年始の宴会の慣習

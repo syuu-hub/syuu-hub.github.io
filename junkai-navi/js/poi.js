@@ -1,8 +1,8 @@
 // 街の成り立ち（駅・ホテル・病院・繁華街・商業施設・登録地点）からの需要の見込み
 // 人の行動の決まった流れ（通勤・宿泊・通院・飲食・買い物）ごとの、時間帯の傾向・曜日・天気・鉄道の乱れ
-import { profFactor } from './profile.js?v=82';
-import { isOffDay, isNight, serviceDay, socialCalendar } from './calendar.js?v=82';
-import { isRush } from './season.js?v=82';
+import { profFactor } from './profile.js?v=83';
+import { isOffDay, isNight, serviceDay, socialCalendar, dayCalendar } from './calendar.js?v=83';
+import { isRush } from './season.js?v=83';
 
 // 時間帯プロファイル（0〜23時、0〜1）
 export const P = {
@@ -38,6 +38,9 @@ export function timeFactor(cat, date, spot = null) {
     if (c) f *= c.mult;
   }
   if (cat === 'station' && weekend && (h === 7 || h === 8)) f *= 0.6; // 休日は朝ラッシュなし
+  // 昼の社会の暦（年金支給日・五十日。js/calendar.js の dayCalendar）
+  const dc = dayCalendar(date);
+  if (dc && dc.cats[cat]) f *= dc.cats[cat];
   // 登録地点：営業ログの乗車時刻・曜日、または自分で指定した時間帯・曜日（指定がなければ一日中同じ）
   if (cat === 'custom') f = spot && spot.prof ? profFactor(spot.prof, date) : 1;
   return f;
