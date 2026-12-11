@@ -178,6 +178,18 @@ svg{display:block}
 .hud{grid-area:hud;padding:clamp(14px,2.2vh,22px) clamp(16px,2.4vw,24px)}
 .hud-meta{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin-bottom:6px}
 .hud-meta .spacer{flex:1}
+/* プライバシーモード：お客さまから見えても困らないよう、金額を「••••」にする（乗車回数・実車率・時間はそのまま） */
+.priv-btn{width:44px;height:44px;margin:-10px -6px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;color:var(--muted);flex:none}
+.priv-btn .slash{display:none}
+.priv-btn[aria-pressed="true"]{color:var(--accent)}
+.priv-btn[aria-pressed="true"] .slash{display:inline}
+body.priv .pm{visibility:hidden;position:relative}
+body.priv .pm::after{content:'••••';visibility:visible;position:absolute;inset:0;display:flex;align-items:center;justify-content:var(--pm-j,flex-start);color:var(--muted);font-size:max(.7em,14px);letter-spacing:.08em}
+body.priv #sales::after{content:'¥ ••••';font-size:.6em}
+body.priv #remain::after{--pm-j:flex-end}
+body.priv #pct::after{--pm-j:flex-end;content:'••%'}
+body.priv #barWrap{visibility:hidden}
+body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出さない */
 .end-btn{height:44px;margin:-8px 0;padding:0 16px;border-radius:999px;border:1px solid rgba(255,107,107,.45);color:var(--danger);font-size:14px;font-weight:700;white-space:nowrap;flex:none}
 .end-btn:active{background:rgba(255,107,107,.12)}
 .badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--surface-3);color:var(--muted)}
@@ -402,12 +414,13 @@ svg{display:block}
 .ana-sh small{font-size:12px;font-weight:600;color:var(--muted);margin-left:8px}
 .adv-sh{margin-top:28px}
 /* 情報（イベント） */
-.inf-day{margin-bottom:16px}
-.inf-h{font-size:17px;font-weight:800;margin:0 -2px 6px;padding:6px 4px;display:flex;align-items:center;gap:8px;position:sticky;top:60px;z-index:1;background:var(--bg)}
+.inf-day{margin-bottom:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md)}   /* 1日ずつ1枚のカード（日付の帯＋その日のイベント） */
+.inf-day.today{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.inf-h{font-size:17px;font-weight:800;margin:0;padding:11px 14px;display:flex;align-items:center;gap:8px;position:sticky;top:60px;z-index:1;background:var(--surface-2);border-bottom:1px solid var(--line);border-radius:var(--r-md) var(--r-md) 0 0;box-shadow:0 -10px 0 var(--bg)}   /* スクロールしても日付の帯は上に残る */
 .inf-h.we{color:var(--accent)}
 .inf-h .inf-c{margin-left:auto;font-size:12px;font-weight:600;color:var(--faint)}
 .inf-h em{font-style:normal;font-size:12px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink)}
-.inf-list{list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:0 14px}
+.inf-list{list-style:none;padding:0 14px}
 .inf-list li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:14px;align-items:start;padding:14px 0}
 .inf-filt{margin:-2px 0 12px}
 .inf-filt{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface);border:1px solid var(--line);margin:-2px 0 10px}   /* 主な／すべて：ひとつながりの切り替え */
@@ -1227,23 +1240,24 @@ svg{display:block}
       <span class="hud-lbl">本日の売上</span>
       <span class="badge" id="shiftBadge">未出庫</span>
       <span class="spacer"></span>
+      <button class="priv-btn" id="privBtn" aria-pressed="false" aria-label="金額を隠す"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="eye" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="eye" cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button>
       <span class="gps" id="gps"><i></i>GPS</span>
       <time class="num" id="clock">--:--</time>
       <button class="end-btn" id="endBtn">入庫</button>
     </div>
     <div class="hud-main">
-      <div class="sales num" id="sales"><span class="cur">¥</span>0</div>
+      <div class="sales num pm" id="sales"><span class="cur">¥</span>0</div>
       <div class="goal-btn" id="goalBtn">
-        <span class="pct num" id="pct">0<small>%</small></span>
+        <span class="pct num pm" id="pct">0<small>%</small></span>
       </div>
     </div>
     <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="barWrap"><div class="bar-fill" id="bar"></div></div>
-    <div class="goal-row"><span class="goal-line"><span id="goalLbl">1日の目標</span> <b class="num" id="goal">¥0</b><small class="goal-sub num" id="goalSub"></small></span><span class="remain num" id="remain"></span></div>
+    <div class="goal-row"><span class="goal-line"><span id="goalLbl">1日の目標</span> <b class="num pm" id="goal">¥0</b><small class="goal-sub num pm" id="goalSub"></small></span><span class="remain num pm" id="remain"></span></div>
     <div class="stats">
       <div class="stat"><div class="k">乗車</div><div class="v num" id="stCount">0<small>回</small></div></div>
-      <div class="stat"><div class="k">1回あたり</div><div class="v num" id="stAvg">—</div></div>
+      <div class="stat"><div class="k">1回あたり</div><div class="v num pm" id="stAvg">—</div></div>
       <div class="stat"><div class="k">実車率</div><div class="v num" id="stOcc">—</div></div>
-      <div class="stat"><div class="k">1時間あたり</div><div class="v num" id="stHourly">—</div></div>
+      <div class="stat"><div class="k">1時間あたり</div><div class="v num pm" id="stHourly">—</div></div>
       <div class="stat"><div class="k">営業時間</div><div class="v num" id="stTime">0:00</div></div>
     </div>
   </header>
@@ -1267,7 +1281,7 @@ svg{display:block}
 
     <!-- 履歴 -->
     <section class="view pane" data-view="log" hidden><div class="view-body">
-      <header class="view-head"><h2>履歴</h2><button class="icon-btn find-btn" id="findBtn" aria-label="乗車を検索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="mini" data-go="home" aria-label="ホームに戻る"><i></i><span class="mini-st"></span><span class="mini-sales num"></span></button></header>
+      <header class="view-head"><h2>履歴</h2><button class="icon-btn find-btn" id="findBtn" aria-label="乗車を検索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="mini" data-go="home" aria-label="ホームに戻る"><i></i><span class="mini-st"></span><span class="mini-sales num pm"></span></button></header>
       <div class="pane-sec">
         <div class="log-day">
           <button class="cal-nav" id="logPrev" aria-label="前の営業日"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -1297,7 +1311,7 @@ svg{display:block}
 
     <!-- 需要 -->
     <section class="view pane" data-view="ana" hidden><div class="view-body">
-      <header class="view-head"><h2>分析</h2><button class="mini" data-go="home" aria-label="ホームに戻る"><i></i><span class="mini-st"></span><span class="mini-sales num"></span></button></header>
+      <header class="view-head"><h2>分析</h2><button class="mini" data-go="home" aria-label="ホームに戻る"><i></i><span class="mini-st"></span><span class="mini-sales num pm"></span></button></header>
       <div id="anaBody"></div>
       <div class="ana-sh adv-sh">アドバイス</div>
       <div id="advBody"></div>
@@ -1305,7 +1319,7 @@ svg{display:block}
 
     <!-- 情報（神戸の主要会場のイベント 1か月分） -->
     <section class="view pane" data-view="info" hidden><div class="view-body">
-      <header class="view-head"><h2>情報</h2><button class="mini" data-go="home" aria-label="ホームに戻る"><i></i><span class="mini-st"></span><span class="mini-sales num"></span></button></header>
+      <header class="view-head"><h2>情報</h2><button class="mini" data-go="home" aria-label="ホームに戻る"><i></i><span class="mini-st"></span><span class="mini-sales num pm"></span></button></header>
       <div class="seg inf-filt" id="infoFilt"><button data-if="main">主な</button><button data-if="all">すべて</button></div>
       <div class="inf-gf" id="infoGenre" role="group" aria-label="種類で絞り込む"></div>
       <div id="infoBody"></div>
@@ -1313,7 +1327,7 @@ svg{display:block}
 
     <!-- 出力・設定 -->
     <section class="view pane" data-view="data" hidden><div class="view-body">
-      <header class="view-head"><h2>出力・設定</h2><button class="mini" data-go="home" aria-label="ホームに戻る"><i></i><span class="mini-st"></span><span class="mini-sales num"></span></button></header>
+      <header class="view-head"><h2>出力・設定</h2><button class="mini" data-go="home" aria-label="ホームに戻る"><i></i><span class="mini-st"></span><span class="mini-sales num pm"></span></button></header>
       <div class="pane-sec" id="shiftSec">
         <div class="sec-h"><h3>営業</h3><span class="aside num" id="shiftInfo"></span></div>
         <button class="btn danger" style="width:100%" id="shiftBtn">入庫（営業終了）</button>
@@ -4002,7 +4016,7 @@ function renderInfo() {
   const goodsTxt = e => `${e.goodsStart}〜${e.goodsEnd || ''}`;
   const goods = e => goodsOk(e) ? `<span class="inf-g${ps(e, e.goodsEnd || e.goodsStart)}">グッズ販売 <b class="num">${goodsTxt(e)}</b></span>` : '';
   const sub = e => e.ship && e.depart ? `<span class="inf-s">出港 ${e.departDate ? md(e.departDate) + ' ' : ''}${e.depart}</span>` : '';
-  body.innerHTML = [...byDay].map(([k, es]) => `<div class="inf-day" data-d="${k}">
+  body.innerHTML = [...byDay].map(([k, es]) => `<div class="inf-day${k === from ? ' today' : ''}" data-d="${k}">
       <div class="inf-h ${new Date(k + 'T00:00:00').getDay() % 6 === 0 ? 'we' : ''}">${dayLbl(k)}<span class="inf-c num">${es.length}件</span></div>
       <ul class="inf-list">${es.sort((a, b) => (a.day ? 1 : 0) - (b.day ? 1 : 0) || ((a.ship ? a.start : a.end) || '99').localeCompare((b.ship ? b.start : b.end) || '99')).map(e => `<li class="${(e.cap || 0) >= 5000 ? 'big' : ''}${evDone(e) ? ' done' : ''}" data-evi="${EVENTS.indexOf(e)}" role="button" tabindex="0">
         <span class="inf-t num">${tm(e)}</span>
@@ -5928,6 +5942,10 @@ $('#pauseSheet [data-close]').addEventListener('click', () => closeSheet($('#pau
 
 $('#shiftBtn').addEventListener('click', endShift);
 $('#endBtn').addEventListener('click', endShift);
+// プライバシーモード（金額を隠す）。設定に残すので、次に開いた時も同じ
+function applyPrivacy() { const on = !!S.settings.privacy; document.body.classList.toggle('priv', on); $('#privBtn').setAttribute('aria-pressed', on); $('#privBtn').setAttribute('aria-label', on ? '金額を表示する' : '金額を隠す'); }
+$('#privBtn').addEventListener('click', () => { haptic(); S.settings.privacy = !S.settings.privacy; save(); applyPrivacy(); toast(S.settings.privacy ? '金額を隠しました' : '金額を表示しました'); });
+applyPrivacy();
 $('#departBtn').addEventListener('click', depart);
 $$('[data-export]').forEach(b => b.addEventListener('click', () => {
   const k = b.dataset.export;
