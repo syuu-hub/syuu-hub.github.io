@@ -198,6 +198,7 @@ svg{display:block}
 .pct small{font-size:.55em;margin-left:2px}
 .goal-line{font-size:13px;color:var(--muted);margin-top:6px;white-space:nowrap}
 .goal-line b{color:var(--text);font-weight:600}
+.goal-sub{margin-left:8px;font-size:11px;color:var(--muted)}
 .bar{position:relative;height:12px;border-radius:999px;background:var(--surface-3);margin:14px 0 4px;overflow:hidden}
 .bar-fill{position:absolute;inset:0 auto 0 0;width:0;border-radius:inherit;background:var(--accent);transition:width .5s cubic-bezier(.25,1,.5,1),background .3s}
 .hud.done .bar-fill{background:var(--ok)}
@@ -1237,7 +1238,7 @@ svg{display:block}
       </div>
     </div>
     <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="barWrap"><div class="bar-fill" id="bar"></div></div>
-    <div class="goal-row"><span class="goal-line"><span id="goalLbl">1日の必要</span> <b class="num" id="goal">¥0</b></span><span class="remain num" id="remain"></span></div>
+    <div class="goal-row"><span class="goal-line"><span id="goalLbl">1日の目標</span> <b class="num" id="goal">¥0</b><small class="goal-sub num" id="goalSub"></small></span><span class="remain num" id="remain"></span></div>
     <div class="stats">
       <div class="stat"><div class="k">乗車</div><div class="v num" id="stCount">0<small>回</small></div></div>
       <div class="stat"><div class="k">1回あたり</div><div class="v num" id="stAvg">—</div></div>
@@ -1335,8 +1336,6 @@ svg{display:block}
           <div class="setting hol-setting">
           <div class="k" id="goalK">月の目標金額</div>
           <button class="btn sm num" id="monthGoalBtn">未設定</button>
-          <div class="seg hol" id="goalUnitSeg"><button data-gu="month">月単位</button><button data-gu="day">日単位</button></div>
-          <div class="seg hol" id="goalModeSeg"><button data-gm="manual">任意の金額</button><button data-gm="auto">自動（ステップアップ）</button></div>
           <div class="set-note" id="goalNote" hidden></div>
         </div>
           <div class="setting">
@@ -1472,7 +1471,7 @@ svg{display:block}
     <div class="entry-body">
       <section class="e-amount">
         <div class="total">
-          <span class="lbl">メーター合計</span>
+          <span class="lbl">合計（支払い額）</span>
           <span class="v num" id="eFare"><span class="cur">¥</span>0</span>
         </div>
         <div class="breakdown num" id="eBreak"></div>
@@ -1997,7 +1996,7 @@ function freshState() {
 }
 // 設定の引き継ぎ：機能の変更で設定の形が変わった時は、ここで古い値を新しい設定に移す（消さずに引き継ぐ）
 try { localStorage.removeItem('taxiboard.wx.v1'); localStorage.removeItem('taxiboard.wx.v1.st'); } catch (e) {}   // 以前の天気（アメダス）の保存分を消す
-const SETTINGS_VER = 15;   // 15：高速代も売上に含める（以前の記録は fixTollIn で直す）
+const SETTINGS_VER = 16;   // 16：月の目標は任意の金額だけ、1日の目標は記録からステップアップ（日単位・月の自動をやめる）   // 15：高速代も売上に含める（以前の記録は fixTollIn で直す）
 //   // 14：売上の締め日の既定を20日に（末日のままだった設定も20日に）
 //   // 13：決済方法の「アプリ決済」をなくし、GO Pay をどの乗車でも使える決済方法に（記録は fixGoPay で直す）
 //   // 12：アプリ内決済はアプリごとに名前1つ（GO Pay は GO のアプリ内決済に。記録は fixAppPay で直す）
@@ -2050,6 +2049,19 @@ function migrateSettings(st) {
     for (const a of st.apps || []) if (isGoName(a.name) && a.defaultPay === 'app') a.defaultPay = 'gopay';
   }
   if (v < 14 && !st.closingDay) st.closingDay = 20;   // 売上は20日締め（労働時間は暦月のまま）
+  if (v < 16) {
+    // 日単位で自分で入れていた1日の目標 → 月の目標（未設定の時だけ。今の締め期間の出勤日数 × 1日の目標）
+    if (!st.monthGoal && st.dayGoal > 0) {
+      const c = st.closingDay || 0, d = new Date(), hol = st.holidays || [];
+      const y = d.getFullYear(), m = d.getMonth() + (c && d.getDate() > c ? 1 : 0);
+      const from = c ? new Date(y, m - 1, c + 1) : new Date(y, m, 1), to = c ? new Date(y, m, c) : new Date(y, m + 1, 0);
+      let n = 0;
+      for (const x = new Date(from); x <= to; x.setDate(x.getDate() + 1)) if (!hol.includes(x.getDay())) n++;
+      st.monthGoal = Math.round(st.dayGoal * n / 1000) * 1000;
+    }
+    // 自動で決めていた月の目標は、今の金額を自分の目標として残す。1日の目標は次の起動で決め直す
+    delete st.goalUnit; delete st.goalMode; delete st.dayGoal; st.autoGoal = {};
+  }
   for (const a of st.apps || []) { a.payKey = ownPayKey(a.name); if (!a.payName) a.payName = defPayName(a.name); }
   if (st.fareItems) {   // 「料金の項目」の形（取りやめ）から元の設定に戻す
     const L = st.fareItems, k = key => L.find(it => it.key === key), pk = k('pickup'), lg = k('long');
@@ -2710,7 +2722,7 @@ async function resolveGeo() {
    ============================================================ */
 function startShift() {
   const now = Date.now();
-  const sh = { id: uid(), start: now, end: null, goal: dailyNeed(now), status: 'off', statusSince: now, trip: null };
+  const sh = { id: uid(), start: now, end: null, goal: dayTarget(now), status: 'off', statusSince: now, trip: null };
   S.shifts.push(sh);
   applyWakeLock();
   return sh;
@@ -3065,15 +3077,17 @@ function shiftStats(sh) {
 function renderHud() {
   const sh = curShift();
   const st = sh ? shiftStats(sh) : null;
-  const mg = hasGoal(), goal = dailyNeed(sh ? sh.start : Date.now());
+  const t0 = sh ? sh.start : Date.now(), mg = hasGoal(), goal = dayTarget(t0), need = S.settings.monthGoal ? dailyNeed(t0) : 0;
   const sales = st ? st.sales : 0;
   const ratio = goal > 0 ? sales / goal : 0;
 
   const se = $('#sales');
   if (se.dataset.v !== String(sales)) { se.dataset.v = sales; se.innerHTML = yenHtml(sales); }
   // 1日の必要額＝月の目標の残り ÷ 残りの出勤日（月の目標が未設定・達成済みの時はその表示）
-  $('#goalLbl').textContent = !mg ? '' : goal ? (dayUnit() ? '1日の目標' : '1日の必要') : '';
-  $('#goal').textContent = !mg ? (goalAuto() ? '記録がたまると自動で設定' : '目標を設定') : goal ? yen(goal) : '月の目標達成';
+  // 1日の目標＝記録からのステップアップ（まだ無ければ月の目標から出した1日の必要額）。月の目標の必要額を横に小さく
+  $('#goalLbl').textContent = !mg ? '' : goal ? (dayStep() ? '1日の目標' : '1日の必要') : '';
+  $('#goal').textContent = !mg ? '記録がたまると自動で設定' : goal ? yen(goal) : '月の目標達成';
+  $('#goalSub').textContent = dayStep() && S.settings.monthGoal ? (need ? `月の必要 ${compactYen(need)}` : '月の目標達成') : '';
   $('#pct').style.display = goal ? '' : 'none';
   $('#barWrap').style.visibility = goal ? '' : 'hidden';
   $('#pct').innerHTML = Math.floor(ratio * 100) + '<small>%</small>';
@@ -3216,13 +3230,15 @@ function planDays(y, m, from = new Date(y, m, 1), to = new Date(y, m + 1, 0)) { 
   }
   return out;
 }
+// 目標は2つ
+//   ・月の目標：自分で決める任意の金額
+//   ・1日の目標：乗務記録からステップアップで自動（今の実力より少し上の、届く見込みのある額。毎週月曜に決め直す）
+//     記録が足りないうちは、月の目標から出した1日の必要額を1日の目標にする
 // 1日の必要額：（月の目標 − 締め期間のうち t の日より前の売上）÷ t の日から締め日までの出勤日（固定休を除く）
 //   その日の売上は入れないので、営業中に必要額は変わらない。t の日に営業していれば固定休でも数える
-// 目標の単位（月単位／日単位）。日単位の自動は自動で決めた1日の目標、まだ無ければ自分で入れた1日の目標
-const dayUnit = () => S.settings.goalUnit === 'day';
-const dayGoalNow = () => (goalAuto() && (S.settings.autoGoal || {}).daily) || S.settings.dayGoal || 0;
-const hasGoal = () => dayUnit() ? dayGoalNow() > 0 : S.settings.monthGoal > 0;
-const goalChange = v => dayUnit() ? `1日の目標 ${yen(dayGoalNow())} → ${yen(v)}` : `月の目標 ${yen(S.settings.monthGoal)} → ${yen(v)}`;
+const dayStep = () => (S.settings.autoGoal || {}).daily || 0;
+const dayTarget = (t = Date.now()) => dayStep() || dailyNeed(t);
+const hasGoal = () => dayStep() > 0 || S.settings.monthGoal > 0;
 // t の属する締め期間の出勤予定日数（固定休を除く）
 function periodWorkdays(t) {
   const p = periodOf(t), [pf, pt] = periodRange(p.y, p.m);
@@ -3232,7 +3248,6 @@ function periodWorkdays(t) {
 }
 let NEED = { k: '', v: 0 };   // 毎秒の描画で計算し直さないよう、条件が同じなら前の結果を使う
 function dailyNeed(t = Date.now()) {
-  if (dayUnit()) return dayGoalNow();   // 日単位：1日の目標そのもの（前の日の過不足は持ち越さない）
   const g = S.settings.monthGoal;
   if (!g) return 0;
   const dk = dayKey(new Date(t)), ck = [dk, g, S.settings.closingDay, holidayList().join(), JSON.stringify(S.settings.dayPlans || {}), S.shifts.length, S.rides.length, S.rides.reduce((a, r) => a + r.total, 0)].join('|');
@@ -3309,41 +3324,52 @@ function goalReview() {
   }
   // 1日あたりの上げ幅：上げる時は「直近14日の中央値＋¥1,500」まで追いつく（最低 ¥1,500）。下げる時は ¥1,500 ずつ
   //   例：1日 ¥20,000 の目標でずっと ¥30,000 稼いでいれば、次の見直しで ¥31,500 に（¥1,500 ずつだと14週かかる）
-  const base = dayUnit() ? dayGoalNow() : gm, med14 = quant(cur.map(d => d.judged), .5);
+  const base = gm, med14 = quant(cur.map(d => d.judged), .5);
   const delta = dir > 0 ? Math.max(REVIEW_STEP, Math.round((med14 + REVIEW_STEP) / 500) * 500 - base) : dir * REVIEW_STEP;
   // 日単位は1日の目標を ＋delta、月単位は月の目標を ＋delta × 出勤予定日数
-  const newGoal = dayUnit() ? Math.max(0, dayGoalNow() + delta) : dir ? Math.max(0, Math.round((g + delta * wd) / 1000) * 1000) : g;
+  const newGoal = dir ? Math.max(0, Math.round(((g || 0) + delta * wd) / 1000) * 1000) : g;
   return { n: cur.length, need: Math.max(0, 5 - cur.length), rate, low, gm, med14, wcv, weeks: ws.length, dir, delta, newGoal, wait: now < nextAt ? nextAt : 0, wd };
 }
 
 /* ============================================================
-   月の目標：任意の金額 ／ 自動（ステップアップ）
-   自動のとき
-   ・毎週（月曜）決め直す：直近7日（今日を除く）の1日の売上の中央値（たまたまの高額はふつうの1回に置き換え）
-     ＋ ¥1,500 を「1日の目標」に。直近7日の中央値が直近28日の中央値より低い週は、前の週の目標のまま
-     それ以外は、上げる時はすぐ、下げる時は1週間に ¥1,500 まで
-     直近7日の営業が3日未満の時は直近28日の中央値＋¥1,500（5日以上ある時）
-   ・月単位は、月の目標 ＝ 締め期間の今日より前の売上 ＋ 1日の目標 × 残りの出勤予定日数（1,000円単位）
-   ・営業中は変えない（その日の必要額が営業の途中で動かないように）。判定は1日1回
-   ・記録が足りないうちは決めない（今の金額のまま）
+   1日の目標：乗務記録からステップアップ（月の目標は自分で決める任意の金額）
+   ・毎週（月曜）決め直す。今の実力＝1日の売上の中央値（今日を除く。たまたまの高額は、ふつうの1回に置き換え）
+     直近7日が直近28日より高い（調子が上がっている）時は直近7日、それ以外は直近28日（悪い週だけで下げない）
+     直近28日の営業が5日未満の時は直近7日（3日以上ある時）
+   ・1日の目標＝今の実力＋¥1,500（今より少し上）
+     ただし直近28日の上位4分の1の日の売上（4日に1日は届いている額）を超えない＝現実的に届く額。最低でも今の実力＋¥500
+   ・上げる時はすぐ、下げる時は1週間に ¥1,500 まで
+   ・営業中は変えない（その日の目標が営業の途中で動かないように）。判定は1日1回
+   ・記録が足りないうちは決めない（月の目標から出した1日の必要額を使う）
    ============================================================ */
-const goalAuto = () => S.settings.goalMode !== 'manual';   // 既定は自動。「任意の金額」を選んだ時だけ自分で決める
-function autoGoalCalc(now = Date.now()) {
+// 日ごとの売上（たまたまの高額はふつうの1回に置き換え）：直近 n 日・今日を除く・入庫済み
+function recentDaySales(now, n) {
   const tk = dayKey(new Date(now));
   const recent = S.rides.filter(r => r.ts >= now - 90 * 86400e3).map(r => r.total);
   const bonus = recent.length >= 20 ? quant(recent, .95) : Infinity, usual = quant(recent, .5);
   const days = new Map();
   for (const sh of S.shifts) {
-    if (!sh.end || sh.start < now - 28 * 86400e3 || dayKey(new Date(sh.start)) === tk) continue;
+    if (!sh.end || sh.start < now - n * 86400e3 || dayKey(new Date(sh.start)) === tk) continue;
     const k = dayKey(new Date(sh.start));
     days.set(k, (days.get(k) || 0) + shiftStats(sh).rides.reduce((a, r) => a + (r.total > bonus ? usual : r.total), 0));
   }
-  if (days.size < 5) return { need: 5 - days.size };
-  const med = quant([...days.values()], .5);
-  const p = periodOf(now), [pf, pt] = periodRange(p.y, p.m);
-  let wd = 0;
-  for (const d = new Date(pf); d <= pt; d.setDate(d.getDate() + 1)) if (!isHoliday(d)) wd++;
-  return { med, daily: Math.round((med + REVIEW_STEP) / 500) * 500, wd, n: days.size };
+  return [...days.values()];
+}
+// 今の実力 med から1日の目標：＋¥1,500。ただし上位4分の1の日（cap）を超えない・最低でも＋¥500（500円単位）
+const stepUp = (med, cap) => Math.round(Math.min(med + REVIEW_STEP, Math.max(cap, med + 500)) / 500) * 500;
+// 直近28日から（営業5日以上で決める）
+function autoGoalCalc(now = Date.now()) {
+  const v = recentDaySales(now, 28);
+  if (v.length < 5) return { need: 5 - v.length };
+  const med = quant(v, .5), p75 = quant(v, .75);
+  return { med, p75, daily: stepUp(med, p75), n: v.length };
+}
+// 直近7日から（営業3日以上で決める）。上限は直近28日の上位4分の1
+function weekGoalCalc(now = Date.now(), p75 = Infinity) {
+  const v = recentDaySales(now, 7);
+  if (v.length < 3) return {};
+  const med = quant(v, .5);
+  return { med, daily: stepUp(med, p75), n: v.length };
 }
 // 残りの出勤予定日数（今日を含む・固定休を除く）
 function workdaysLeft(now = Date.now()) {
@@ -3354,22 +3380,18 @@ function workdaysLeft(now = Date.now()) {
   return n;
 }
 function autoGoalTick() {
-  if (!goalAuto() || curShift()) return;
+  if (curShift()) return;
   const now = Date.now(), dk = dayKey(new Date(now)), A = S.settings.autoGoal || (S.settings.autoGoal = {});
   if (A.checked === dk) return;
-  const p = periodOf(now), pk = p.y + '-' + p.m, wk = weekKey(now);
+  const wk = weekKey(now);
   let msg = '';
-  // 週の始め（月曜）か締め期間が変わった時に決め直す
-  if (A.week !== wk || A.period !== pk || !A.daily) {
-    const w = weekGoalCalc(now), m = autoGoalCalc(now), c = w.daily ? w : m;
+  if (A.week !== wk || !A.daily) {   // 週の始め（月曜）に決め直す
+    const m = autoGoalCalc(now), w = weekGoalCalc(now, m.p75 ?? Infinity);
+    const c = w.daily && (!m.daily || w.med >= m.med) ? w : m;   // 今の実力：上がっている時は直近7日、それ以外は直近28日
     if (c.daily) {
-      // 直近7日の中央値が直近28日（月あたり）の中央値より低い週は、前の週の目標を基準にする（下げない）
-      const keep = !!(A.daily && w.daily && m.med && w.med < m.med);
-      // それ以外：上げる時はすぐ。下げる時は1週間に ¥1,500 まで（悪い週が1回あっただけで大きく下げない）
-      const daily = keep ? A.daily : A.daily && c.daily < A.daily ? Math.max(c.daily, A.daily - REVIEW_STEP) : c.daily;
+      const daily = A.daily && c.daily < A.daily ? Math.max(c.daily, A.daily - REVIEW_STEP) : c.daily;
       const was = A.daily;
-      Object.assign(A, { week: wk, period: pk, daily, med: c.med, med28: m.med || null, days: c.n, src: keep ? 'keep' : w.daily ? 'week' : 'month' });
-      if (!dayUnit()) S.settings.monthGoal = monthGoalFor(daily, now);   // 月単位：これまでの売上 ＋ 1日の目標 × 残りの出勤予定日
+      Object.assign(A, { week: wk, daily, med: c.med, med28: m.med || null, p75: m.p75 || null, capped: c.med + REVIEW_STEP > (m.p75 ?? Infinity), slowed: daily > c.daily, days: c.n, src: c === w ? 'week' : 'month' });
       S.settings.goalReviewAt = now;
       if (daily !== was) msg = `今週の1日の目標を ${yen(daily)} にしました${was ? `（先週 ${yen(was)}）` : ''}`;
     }
@@ -3380,26 +3402,12 @@ function autoGoalTick() {
 }
 // 週の始め（月曜）の日付キー
 function weekKey(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return dayKey(d); }
-// 直近7日（今日を除く）の1日の売上の中央値＋¥1,500。たまたまの高額はふつうの1回に置き換え。営業日が3日未満なら決めない
-function weekGoalCalc(now = Date.now()) {
-  const tk = dayKey(new Date(now));
-  const recent = S.rides.filter(r => r.ts >= now - 90 * 86400e3).map(r => r.total);
-  const bonus = recent.length >= 20 ? quant(recent, .95) : Infinity, usual = quant(recent, .5);
-  const days = new Map();
-  for (const sh of S.shifts) {
-    if (!sh.end || sh.start < now - 7 * 86400e3 || dayKey(new Date(sh.start)) === tk) continue;
-    const k = dayKey(new Date(sh.start));
-    days.set(k, (days.get(k) || 0) + shiftStats(sh).rides.reduce((a, r) => a + (r.total > bonus ? usual : r.total), 0));
-  }
-  if (days.size < 3) return {};
-  const med = quant([...days.values()], .5);
-  return { med, daily: Math.round((med + REVIEW_STEP) / 500) * 500, n: days.size };
-}
-// 月単位の自動：締め期間の今日より前の売上 ＋ 1日の目標 × 今日からの出勤予定日数（1,000円単位）
-function monthGoalFor(daily, now = Date.now()) {
-  const p = periodOf(now), [pf] = periodRange(p.y, p.m), t0 = new Date(now); t0.setHours(0, 0, 0, 0);
-  const before = S.shifts.filter(sh => sh.start >= pf.getTime() && sh.start < t0.getTime()).reduce((a, sh) => a + shiftStats(sh).sales, 0);
-  return Math.round((before + daily * workdaysLeft(now)) / 1000) * 1000;
+// 1日の目標の決め方の説明（設定・分析で使う）
+function stepNote(A) {
+  const r = v => yen(Math.round(v / 100) * 100);
+  const base = `今の実力（${A.src === 'week' ? `直近7日・${A.days}日営業` : `直近28日・${A.days}日営業`}の中央値）${r(A.med)}`;
+  return (A.capped ? `${base}。＋${yen(REVIEW_STEP)} だと4日に1日も届かないので、上位4分の1の日の売上 ${r(A.p75)} まで` : `${base} ＋${yen(REVIEW_STEP)}`)
+    + (A.slowed ? `（下げる時は1週間に ${yen(REVIEW_STEP)} まで）` : '');
 }
 
 // 暦月（1日〜末日）の労働時間。出庫日の月で数える
@@ -3458,7 +3466,7 @@ function hoursPopHtml(c) {
 }
 // 売上：期間合計・推定手取り（歩合）・目標まで残り・締め日まで必要/日
 function salesPopHtml(c) {
-  const g = dayUnit() ? 0 : S.settings.monthGoal, left = g - c.sales, gd = planDays(c.y, c.m, c.from, c.to).length;
+  const g = S.settings.monthGoal, left = g - c.sales, gd = planDays(c.y, c.m, c.from, c.to).length;
   return incomeHtml(c.sales, c.from, c.to) + `<div class="pop-card num">
     ${g ? `<div class="pop-row"><span class="k"><span>目標まで残り<small>月の目標 ${yen(g)}</small></span></span><span class="v ${left <= 0 ? 'ok' : ''}">${left > 0 ? yen(left) : '達成'}</span></div>
       ${left > 0 ? `<div class="pop-row"><span class="k"><span>締め日まで必要/日<small>残り出勤 ${gd}日</small></span></span><span class="v ac">${gd ? yen(Math.ceil(left / gd)) : '—'}</span></div>` : ''}` : ''}
@@ -4093,7 +4101,7 @@ $('#evSheet [data-close]').addEventListener('click', () => closeSheet($('#evShee
 function todayPlan(cur, A, D, perHour) {
   const kv = n => n >= 100000 ? compactYen(n) : yen(n), r100 = v => kv(Math.round(v / 100) * 100);
   const st = shiftStats(cur), now = Date.now(), el = now - cur.start, dow = new Date(cur.start).getDay();
-  const goal = dailyNeed(cur.start), sales = st.sales;
+  const goal = dayTarget(cur.start), sales = st.sales;
   // いつもの同じ時刻：過去の営業（同じ曜日が3日以上ならその曜日）の、出庫から同じ時間までの売上・回数の中央値
   const past = A.shifts.filter(sh => sh.end && sh.id !== cur.id && sh.end - sh.start >= el * 0.8);
   const same = past.filter(sh => new Date(sh.start).getDay() === dow), use = same.length >= 3 ? same : past;
@@ -4138,7 +4146,7 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
   // 見込みは中央値（帯と同じ物差し）。その曜日が3日未満なら全体の平均へ寄せる
   const est = sameV.length >= 3 ? med : sameV.length ? shrink(sameV.reduce((a, b) => a + b, 0), sameV.length, mean(allV), 3) : med;
   // 目標は今日の必要額（前日までの売上で決まるので、今日の入力では変わらない）
-  const goal = dailyNeed(cur ? cur.start : Date.now());
+  const goal = dayTarget(cur ? cur.start : Date.now());
   const html = `<div class="ana-card plan">
       <div class="phead"><span class="pk">次の営業</span><span class="pday">${dayLbl ? dayLbl + ' ' : ''}${nd.getMonth() + 1}/${nd.getDate()}（${WEEKDAYS[dow]}）</span></div>
       ${goal ? `<div class="pexp"><span class="v num">${r100(goal)}</span><span class="r">稼げば目標どおり</span></div>
@@ -4156,20 +4164,16 @@ function reviewHtml() {
   const pct = v => v == null ? '—' : Math.round(v * 100) + '<small>%</small>';
   let verdict;
   const A = S.settings.autoGoal || {}, nextMon = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 7 - (d.getDay() + 6) % 7); return d; };
-  if (goalAuto() && A.daily) verdict = `今週の1日の目標 <b class="num">${yen(A.daily)}</b><small>${A.src === 'keep' ? `直近7日の中央値 ${yen(Math.round(A.med / 100) * 100)} が直近28日の中央値 ${yen(Math.round(A.med28 / 100) * 100)} より低いので、先週の目標のまま` : A.src === 'week' ? `直近7日（${A.days}日営業）の中央値 ${yen(Math.round(A.med / 100) * 100)} ＋${yen(REVIEW_STEP)}` : `直近28日の中央値 ${yen(Math.round(A.med / 100) * 100)} ＋${yen(REVIEW_STEP)}`}。次は ${md(nextMon())}（月）に決め直します</small>`;
-  else if (R.need) verdict = `判定まで あと <b class="num">${R.need}日</b> の営業<small>直近14日の営業が5日以上で判定します</small>`;
-  else if (R.dir > 0) verdict = `目標に届く日が続いています。1日 <b class="num">＋${yen(R.delta)}</b> 上げましょう<small>${R.delta > REVIEW_STEP ? `直近14日の中央値 ${yen(Math.round(R.med14 / 100) * 100)} に追いつく分。` : ''}${goalChange(R.newGoal)}${dayUnit() ? '' : `（出勤予定${R.wd}日）`}</small>`;
-  else if (R.dir < 0) verdict = `届かない日が4週続いています。1日 <b class="num">${yen(REVIEW_STEP)}</b> 下げて、型を見直しましょう<small>${goalChange(R.newGoal)}</small>`;
-  else verdict = `いまの目標のままで続けましょう<small>届いた日が7割以上、低い日も必要額の85%以上で引き上げ</small>`;
-  const btn = goalAuto() ? '' : R.dir && !R.need ? (R.wait
-    ? `<div class="ana-note">次の見直しは ${md(R.wait)} から</div>`
-    : `<button class="btn sm ${R.dir > 0 ? 'primary' : ''}" data-goalset="${R.newGoal}">${dayUnit() ? '1日' : '月'}の目標を ${yen(R.newGoal)} にする</button>`) : '';
+  if (A.daily) verdict = `今週の1日の目標 <b class="num">${yen(A.daily)}</b><small>${stepNote(A)}。次は ${md(nextMon())}（月）に決め直します</small>`;
+  else verdict = `1日の目標が決まるまで あと <b class="num">${autoGoalCalc().need || 0}日</b> の営業<small>直近28日の営業が5日以上で、記録から自動で決めます</small>`;
+  const need = S.settings.monthGoal ? dailyNeed() : 0;
+  const btn = S.settings.monthGoal ? `<div class="ana-note">月の目標 ${yen(S.settings.monthGoal)}：${need ? `締め日まで1日 ${yen(need)} 必要${A.daily && need > A.daily ? '（1日の目標より高め）' : ''}` : '達成'}</div>` : '';
   return `<div class="ana-card review">
-      <div class="rv-h"><span class="t">目標の見直し</span><small>${goalAuto() ? '自動・毎週' : '2週間ごと・直近14日'}</small></div>
+      <div class="rv-h"><span class="t">1日の目標</span><small>自動・毎週</small></div>
       <div class="verdict">${verdict}</div>
       ${btn}
       <div class="kpis k3">
-        <div class="kpi"><div class="k">目標に届いた日</div><div class="v num">${R.n ? pct(R.rate) : '—'}</div><div class="s">めやす 7割</div></div>
+        <div class="kpi"><div class="k">目標に届いた日</div><div class="v num">${R.n ? pct(R.rate) : '—'}</div><div class="s">めやす 4割前後</div></div>
         <div class="kpi"><div class="k">低い日の売上</div><div class="v num">${R.n >= 4 ? compactYen(Math.round(R.low)) : '—'}</div><div class="s">4日に1日はこれ以下</div></div>
         <div class="kpi"><div class="k">週ごとの差</div><div class="v num">${R.wcv != null ? '±' + Math.round(R.wcv * 100) + '<small>%</small>' : '—'}</div><div class="s">${R.weeks >= 3 ? `直近${R.weeks}週` : '3週から'}</div></div>
       </div>
@@ -4526,15 +4530,6 @@ function renderAdvice() {
   body.innerHTML = cards;
 }
 
-// 目標の見直し：提案どおりに月の目標を変える
-$('#anaBody').addEventListener('click', e => {
-  const b = e.target.closest('[data-goalset]'); if (!b) return;
-  const v = +b.dataset.goalset;
-  if (!(v > 0) || !confirm(`${goalChange(v)} にしますか？`)) return;
-  if (dayUnit()) S.settings.dayGoal = v; else S.settings.monthGoal = v;
-  S.settings.goalReviewAt = Date.now();
-  save(); haptic(20); renderAll(); toast(`${dayUnit() ? '1日' : '月'}の目標を ${yen(v)} にしました`);
-});
 $('#anaBody').addEventListener('click', e => { const b = e.target.closest('[data-ps]'); if (!b) return; haptic(); S.settings.anaPlace = b.dataset.ps; saveSoon(); renderAnalysis(); });
 $('#anaBody').addEventListener('click', e => { const el = e.target.closest('[data-tip]'); if (el) { haptic(); anaTip(el, el.dataset.tip); } });
 $('#anaBody').addEventListener('click', e => {
@@ -4552,18 +4547,13 @@ function renderData() {
   const sh = curShift();
   $('#shiftSec').hidden = !sh;
   $('#shiftInfo').textContent = sh ? ymdShow(sh.start) + ' ' + hhmm(sh.start) + ' 出庫' : '';
-  const gv = dayUnit() ? dayGoalNow() : S.settings.monthGoal;
-  $('#goalK').textContent = dayUnit() ? '1日の目標金額' : '月の目標金額';
-  $('#monthGoalBtn').textContent = gv ? yen(gv) : '未設定';
-  $$('#goalUnitSeg [data-gu]').forEach(b => b.setAttribute('aria-pressed', b.dataset.gu === (dayUnit() ? 'day' : 'month')));
-  $('#monthGoalBtn').classList.toggle('auto', goalAuto());
-  $$('#goalModeSeg [data-gm]').forEach(b => b.setAttribute('aria-pressed', b.dataset.gm === (goalAuto() ? 'auto' : 'manual')));
-  { const gn = $('#goalNote'), A = S.settings.autoGoal || {};
-    gn.hidden = !goalAuto();
-    if (goalAuto()) { const c = autoGoalCalc();
-      gn.innerHTML = c.need && !A.daily ? `記録が<b>あと${c.need}日分</b>たまると自動で決まります（それまでは今の金額）`
-        : A.src === 'keep' ? `今週の1日の目標 <b>${yen(A.daily)}</b>（直近7日の中央値が月あたり（直近28日）の中央値より低いので、先週の目標のまま）。毎週月曜に決め直します`
-        : `今週の1日の目標 <b>${yen(A.daily || c.daily)}</b>（${A.src === 'month' ? '直近28日' : '直近7日'}の中央値 <span class="nw">${yen(Math.round((A.med || c.med) / 100) * 100)}</span> <span class="nw">＋${yen(REVIEW_STEP)}</span>）。毎週月曜に決め直し、上げる時はすぐ、下げる時は1週間に <span class="nw">${yen(REVIEW_STEP)}</span> まで${dayUnit() ? '' : '。月の目標＝これまでの売上＋1日の目標×残りの出勤予定日'}`; } }
+  $('#monthGoalBtn').textContent = S.settings.monthGoal ? yen(S.settings.monthGoal) : '未設定';
+  { const gn = $('#goalNote'), A = S.settings.autoGoal || {}, c = A.daily ? null : autoGoalCalc(), need = S.settings.monthGoal ? dailyNeed() : 0;
+    gn.hidden = false;
+    gn.innerHTML = (A.daily
+      ? `1日の目標（自動）<b>${yen(A.daily)}</b>：${stepNote(A)}。毎週月曜に決め直し、上げる時はすぐ、下げる時は1週間に <span class="nw">${yen(REVIEW_STEP)}</span> まで`
+      : `1日の目標は、記録が<b>あと${c.need || 0}日分</b>たまると自動で決まります（それまでは月の目標から出した1日の必要額）`)
+      + (S.settings.monthGoal ? `<br>月の目標から出した1日の必要額：<b>${need ? yen(need) : '達成'}</b>（残りの売上 ÷ 締め日までの出勤予定日）` : ''); }
   $('#hiFareBtn').textContent = S.settings.hiFare ? yen(S.settings.hiFare) + '以上' : '自動';
   $('#closingBtn').textContent = closingLabel();
   $('#hoursCapBtn').textContent = S.settings.hoursCap ? S.settings.hoursCap + '時間' : '上限なし';
@@ -4596,7 +4586,7 @@ function renderData() {
   $('#storageInfo').textContent = (bytes / 1024).toFixed(0) + ' KB';
   renderPrevBtn();
   // 折りたたみの見出しに今の設定を1行で
-  setFoldSum('gWork', [dayUnit() ? (dayGoalNow() ? '1日' + compactYen(dayGoalNow()) : '目標なし') : S.settings.monthGoal ? '月' + compactYen(S.settings.monthGoal) : '目標なし', S.settings.closingDay ? S.settings.closingDay + '日締' : '末締', S.settings.hoursCap ? S.settings.hoursCap + 'h' : '上限なし', dayHoursEff() ? '1日' + dayHoursEff() + 'h' : '',
+  setFoldSum('gWork', [S.settings.monthGoal ? '月' + compactYen(S.settings.monthGoal) : '月の目標なし', dayStep() ? '1日' + compactYen(dayStep()) : '', S.settings.closingDay ? S.settings.closingDay + '日締' : '末締', S.settings.hoursCap ? S.settings.hoursCap + 'h' : '上限なし', dayHoursEff() ? '1日' + dayHoursEff() + 'h' : '',
     hl.length ? hl.map(i => WEEKDAYS[i]).join('') + '休' : ''].filter(Boolean).join('・'));
   setFoldSum('gPay', [`迎車${yen(S.settings.pickupFee)}`, S.settings.longOn ? `遠距離割${compactYen(S.settings.longFrom)}超` : '遠距離割なし', `決済${PAYS().length}`, `アプリ${S.settings.apps.length}`].join('・'));
   setFoldSum('gInput', [S.settings.addr ? '住所を取得' : '住所なし', S.settings.autoPlace ? '施設名' : '', S.settings.stationStand ? '駅→乗り場' : ''].filter(Boolean).join('・'));
@@ -4617,8 +4607,8 @@ function renderDepart() {
   const d = new Date();
   $('#dDate').textContent = `${d.getMonth() + 1}月${d.getDate()}日（${WEEKDAYS[d.getDay()]}）`;
   $('#dClock').textContent = hhmm(d);
-  $('#dGoal .k').textContent = dayUnit() ? '本日の目標' : '本日の必要額';
-  $('#dGoalVal').textContent = hasGoal() ? (dailyNeed() ? yen(dailyNeed()) : '達成') : goalAuto() ? `あと${autoGoalCalc().need || 0}日の記録で自動` : '未設定';
+  $('#dGoal .k').textContent = dayStep() ? '本日の目標' : '本日の必要額';
+  $('#dGoalVal').textContent = hasGoal() ? (dayTarget() ? yen(dayTarget()) : '月の目標達成') : `あと${autoGoalCalc().need || 0}日の記録で自動`;
 }
 
 // 各画面右上のステータス表示（タップでホームへ）
@@ -4645,7 +4635,7 @@ function depart() {
 }
 
 function renderAll() {
-  autoGoalTick();   // 月の目標が自動の時：期間の始めと2週間ごとの見直し（営業中は何もしない）
+  autoGoalTick();   // 1日の目標（ステップアップ）：毎週月曜に決め直す（営業中は何もしない）
   renderHome(); renderMini(); renderGps(); renderClock();
   if (RP_ID && NAV.stack.includes($('#reportSheet'))) openReport(RP_ID, true);   // 日報を開いたまま乗車を修正・削除した時
   const t = S.settings.tab;
@@ -5270,13 +5260,11 @@ function deleteApp() {
   save(); closeSheet($('#appSheet')); renderData();
 }
 
-// 月の目標金額（設定から変更。1日の必要額はここから自動で出す）。営業中の記録の目標も入れ直す
+// 月の目標金額（任意の金額。1日の必要額はここから出す）。1日の目標がまだ自動で決まっていなければ、営業中の記録の目標も入れ直す
 function editGoal() {
-  if (goalAuto()) return toast('自動で決めています。自分で決めるには「任意の金額」に切り替えてください');
-  const day = dayUnit();
-  openNumpad(day ? '1日の目標金額' : '月の目標金額', day ? S.settings.dayGoal || 0 : S.settings.monthGoal, v => {
-    if (day) S.settings.dayGoal = v; else S.settings.monthGoal = v;
-    const sh = curShift(); if (sh) sh.goal = dailyNeed(sh.start);
+  openNumpad('月の目標金額', S.settings.monthGoal, v => {
+    S.settings.monthGoal = v;
+    const sh = curShift(); if (sh && !dayStep()) sh.goal = dayTarget(sh.start);
     save(); renderAll(); renderData();
   }, { label: '0で目標なし', digits: 8 });
 }
@@ -5578,28 +5566,6 @@ $('#hiFareBtn').addEventListener('click', () => openNumpad('高額乗車の基�
   save(); renderAll(); renderData();
 }, { label: 'この金額以上・0で自動（上位2割）', digits: 6 }));
 $('#monthGoalBtn').addEventListener('click', editGoal);
-// 目標の単位：月単位 ↔ 日単位。切り替えた時、もう片方が未設定なら今の目標から換算して入れる
-$('#goalUnitSeg').addEventListener('click', e => {
-  const b = e.target.closest('[data-gu]'); if (!b || b.dataset.gu === (dayUnit() ? 'day' : 'month')) return;
-  haptic();
-  const wd = periodWorkdays(Date.now()), need = dailyNeed();
-  if (b.dataset.gu === 'day' && !S.settings.dayGoal && need) S.settings.dayGoal = Math.round(need / 500) * 500;
-  if (b.dataset.gu === 'month' && !S.settings.monthGoal && dayGoalNow()) S.settings.monthGoal = Math.round(dayGoalNow() * wd / 1000) * 1000;
-  S.settings.goalUnit = b.dataset.gu;
-  NEED = { k: '', v: 0 };
-  const sh = curShift(); if (sh) sh.goal = dailyNeed(sh.start);
-  save(); renderAll(); renderData();
-});
-$('#goalModeSeg').addEventListener('click', e => {
-  const b = e.target.closest('[data-gm]'); if (!b) return;
-  haptic();
-  S.settings.goalMode = b.dataset.gm;
-  if (b.dataset.gm === 'auto') {
-    S.settings.autoGoal = {};   // 切り替えた時は今の記録から決め直す
-    if (curShift()) toast('営業中は目標を変えません。入庫後に自動で決まります');
-  }
-  save(); renderAll(); renderData();
-});
 $('#hoursCapBtn').addEventListener('click', () => openNumpad('月の労働時間の上限', S.settings.hoursCap, v => {
   S.settings.hoursCap = Math.min(v, 744);
   save(); renderData();

@@ -1,9 +1,9 @@
 {
- "updated": "2026-12-10",
+ "updated": "2026-12-11",
  "status": {
   "world": 11,
   "kih": 25,
-  "bunka": 30,
+  "bunka": 32,
   "kcc": 16,
   "vissel": 3,
   "storks": 1,
@@ -12,18 +12,6 @@
   "ships": 47
  },
  "events": [
-  {
-   "date": "2026-12-10",
-   "start": null,
-   "end": "17:00",
-   "venue": "神戸国際展示場",
-   "cap": 5000,
-   "title": "第35回ポリマー材料フォーラム",
-   "day": true,
-   "contact": "公益社団法人高分子学会",
-   "url": "https://www.spsj.or.jp/pmf/",
-   "src": "kcc"
-  },
   {
    "date": "2026-12-11",
    "start": "09:00",
@@ -171,9 +159,9 @@
    "end": "20:30",
    "venue": "神戸国際会館こくさいホール",
    "cap": 2000,
-   "title": "REBECCA『Cosmic Autonomy Tour 2026-2027』",
+   "title": "【延期】REBECCA『Cosmic Autonomy Tour 2026-2027』",
    "url": "https://www.kih.co.jp/kokusaihall/event/detail/2201",
-   "performer": "REBECCA",
+   "performer": "【延期】REBECCA",
    "price": "全席指定 ¥13,200",
    "contact": "キョードーインフォメーション 0570-200-888 (11:00～18:00日祝休業)",
    "src": "kih"
@@ -196,9 +184,9 @@
    "end": "20:30",
    "venue": "神戸国際会館こくさいホール",
    "cap": 2000,
-   "title": "REBECCA『Cosmic Autonomy Tour 2026-2027』",
+   "title": "【延期】REBECCA『Cosmic Autonomy Tour 2026-2027』",
    "url": "https://www.kih.co.jp/kokusaihall/event/detail/2201",
-   "performer": "REBECCA",
+   "performer": "【延期】REBECCA",
    "price": "全席指定 ¥13,200",
    "contact": "キョードーインフォメーション 0570-200-888 (11:00～18:00日祝休業)",
    "src": "kih"
@@ -541,6 +529,18 @@
   },
   {
    "date": "2026-12-26",
+   "start": "10:20",
+   "end": "12:50",
+   "venue": "神戸文化ホール 中ホール",
+   "cap": 900,
+   "title": "第54回兵庫県アンサンブルコンテスト 第36回神戸地区大会 高等学校部門",
+   "open": "10:00",
+   "price": "当日1,000円・自由席",
+   "contact": "神戸市吹奏楽連盟 080-2893-6156",
+   "src": "bunka"
+  },
+  {
+   "date": "2026-12-26",
    "start": "12:00",
    "end": "14:30",
    "venue": "ワールド記念ホール",
@@ -592,6 +592,18 @@
   },
   {
    "date": "2026-12-27",
+   "start": "10:20",
+   "end": "12:50",
+   "venue": "神戸文化ホール 中ホール",
+   "cap": 900,
+   "title": "第54回兵庫県アンサンブルコンテスト 第36回神戸地区大会 中学生部門",
+   "open": "10:00",
+   "price": "当日1,000円・自由席",
+   "contact": "神戸市吹奏楽連盟 080-2893-6156 ※内容は予告なく変更する場合がございます。 前の月へ 次の月へ カスタマーハラスメント対策方針 プライバシーポリシー リンク･著作権について サイトマッ…",
+   "src": "bunka"
+  },
+  {
+   "date": "2026-12-27",
    "start": "12:00",
    "end": "14:30",
    "venue": "ワールド記念ホール",
@@ -638,7 +650,7 @@
    "title": "神戸学院大学吹奏楽部 第50回定期演奏会",
    "open": "17:30",
    "price": "大人1,000円、中高生500円 自由席",
-   "contact": "神戸学院大学吹奏楽部 kguea006@kobegakuin.ac.jp ※内容は予告なく変更する場合がございます。 前の月へ 次の月へ カスタマーハラスメント対策方針 プライバシーポリシー リンク…",
+   "contact": "神戸学院大学吹奏楽部 kguea006@kobegakuin.ac.jp",
    "src": "bunka"
   },
   {
