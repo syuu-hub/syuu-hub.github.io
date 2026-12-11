@@ -414,36 +414,8 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .ana-sh small{font-size:12px;font-weight:600;color:var(--muted);margin-left:8px}
 .adv-sh{margin-top:28px}
 /* 情報（イベント） */
-/* 天気・祝日・鉄道（情報タブの上） */
+/* 祝日・連休（情報タブの上） */
 .inf-sh{margin-top:22px}
-.wx .k1{color:#E3CB8A}.wx .k2{color:var(--text)}.wx .k3{color:var(--info)}.wx .k4{color:#CFE3FF}
-.wx h3 .old{color:var(--faint)}
-.wx-warn{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}
-.wx-warn span{font-size:13px;font-weight:800;padding:3px 10px;border-radius:999px;border:1px solid}
-.wx-warn span.w{color:var(--danger);border-color:rgba(255,107,107,.5);background:rgba(255,107,107,.1)}   /* 警報 */
-.wx-warn span.a{color:#E3CB8A;border-color:rgba(227,203,138,.4)}   /* 注意報 */
-.wx-sum{font-size:16px;line-height:1.5;margin-bottom:10px;word-break:auto-phrase}
-.wx-sum b{font-weight:800}
-.wx-sum .hint{display:block;font-size:13px;color:var(--muted)}
-.wx-rain{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;height:48px;border-bottom:1px solid var(--line)}
-.wx-rain i{display:block;background:var(--surface-3);border-radius:2px 2px 0 0}
-.wx-rain i.r1{background:color-mix(in srgb,var(--info) 55%,var(--surface-3))}
-.wx-rain i.r2{background:var(--info)}
-.wx-hrs{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));font-size:11px;color:var(--faint);margin-top:3px;height:14px}
-.wx-hrs span{white-space:nowrap;overflow:visible}
-.wx-leg{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--faint);margin-top:4px}
-.wx-txt{font-size:13px;color:var(--muted);line-height:1.5;margin-top:10px}
-.wx-days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(50px,1fr);gap:2px;overflow-x:auto;scrollbar-width:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
-.wx-days::-webkit-scrollbar{display:none}
-.wx-d{text-align:center;padding:6px 2px;border-radius:var(--r-sm)}
-.wx-d.today{background:var(--surface-2)}
-.wx-d .dw{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
-.wx-d .dw.we{color:var(--accent)}
-.wx-d .w{font-size:12px;font-weight:800;margin:4px 0 2px;line-height:1.25;min-height:2.5em;display:flex;align-items:center;justify-content:center;word-break:keep-all;overflow-wrap:anywhere}
-.wx-d .p{font-size:14px;font-weight:800;color:var(--muted)}
-.wx-d .p.hi{color:var(--info)}
-.wx-d .t{font-size:12px;color:var(--faint)}
-.wx-d .t b{color:var(--text);font-weight:700}
 .cal-now{font-size:15px;line-height:1.55;margin-bottom:6px;word-break:auto-phrase}
 .cal-now p + p{margin-top:2px}
 .cal-now b{font-weight:800;color:var(--accent)}
@@ -453,15 +425,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .hol-list .n{font-weight:700;word-break:auto-phrase}
 .hol-list .n small{font-weight:500;color:var(--muted);font-size:12px}
 .hol-list li.big .n b{color:var(--accent)}
-.rail-l{display:flex;flex-wrap:wrap;gap:6px}
-.rail-l a{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);display:inline-flex;align-items:center;font-size:14px;font-weight:700;color:var(--text);text-decoration:none}
-.rail-l a.all{color:var(--info);border-color:color-mix(in srgb,var(--info) 45%,transparent)}
-.rail-l a:active{background:var(--surface-2)}
 .inf-hol{font-size:12px;font-weight:800;color:var(--accent);white-space:nowrap}
-.inf-wx{font-size:12px;font-weight:700;white-space:nowrap;margin-left:auto}
-.inf-wx small{font-size:12px;color:var(--muted)}
-.inf-wx + .inf-c{margin-left:0}
-.inf-wx.k1{color:#E3CB8A}.inf-wx.k2{color:var(--muted)}.inf-wx.k3{color:var(--info)}.inf-wx.k4{color:#CFE3FF}
 .inf-day{margin-bottom:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md)}   /* 1日ずつ1枚のカード（日付の帯＋その日のイベント） */
 .inf-day.today{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .inf-h{font-size:17px;font-weight:800;padding:11px 14px;display:flex;align-items:center;gap:8px;position:sticky;top:60px;z-index:1;background:var(--surface-2);margin:-1px -1px 0;border:1px solid;border-color:inherit;border-bottom-color:var(--line);border-radius:var(--r-md) var(--r-md) 0 0;box-shadow:0 -10px 0 var(--bg)}   /* 帯にもカードと同じ枠線（上の影で消えないように） */   /* スクロールしても日付の帯は上に残る */
@@ -2059,7 +2023,7 @@ function freshState() {
   };
 }
 // 設定の引き継ぎ：機能の変更で設定の形が変わった時は、ここで古い値を新しい設定に移す（消さずに引き継ぐ）
-try { localStorage.removeItem('taxiboard.wx.v1'); localStorage.removeItem('taxiboard.wx.v1.st'); } catch (e) {}   // 以前の天気（アメダス）の保存分を消す
+try { localStorage.removeItem('taxiboard.wx.v1'); localStorage.removeItem('taxiboard.wx.v1.st'); localStorage.removeItem('taxiboard.wx'); } catch (e) {}   // 以前の天気（アメダス）の保存分を消す
 const SETTINGS_VER = 16;   // 16：月の目標は任意の金額だけ、1日の目標は記録からステップアップ（日単位・月の自動をやめる）   // 15：高速代も売上に含める（以前の記録は fixTollIn で直す）
 //   // 14：売上の締め日の既定を20日に（末日のままだった設定も20日に）
 //   // 13：決済方法の「アプリ決済」をなくし、GO Pay をどの乗車でも使える決済方法に（記録は fixGoPay で直す）
@@ -4016,71 +3980,8 @@ function loadEvents() {
 // 情報ページ：今日から1か月のイベントを日ごとに（大きい会場・夜に終わるものが分かるように）
 const INFO = { tab: 'ev' };
 /* ============================================================
-   天気・祝日・鉄道（情報タブの上。イベントの前に「今日どう動くか」の前提をまとめる）
-   ・天気：気象庁の神戸（兵庫県南部）の予報・週間予報と、神戸市の警報・注意報
-           ＋ Open-Meteo の1時間ごとの雨（これから24時間。雨の降り始めは手が挙がりやすい）
-   ・祝日・連休：祝日法の決まりから計算（振替休日・国民の休日も）＋年末年始。休前日の夜も出す
-   ・鉄道：神戸を走る路線の運行情報（各社のページはアプリから直接読めないので、ワンタップで開く）
+   祝日・連休（情報タブの上）：祝日法の決まりから計算（振替休日・国民の休日も）＋年末年始。休前日の夜も出す
    ============================================================ */
-const WX_KEY = 'taxiboard.wx';
-let WX = (() => { try { return JSON.parse(localStorage.getItem(WX_KEY)) || {}; } catch { return {}; } })();
-let wxBusy = false, wxTried = 0;
-function loadWeather(force) {
-  if (wxBusy || !navigator.onLine) return;
-  if (!force && ((WX.at && Date.now() - WX.at < 15 * 60e3) || Date.now() - wxTried < 2 * 60e3)) return;
-  wxBusy = true; wxTried = Date.now();
-  const get = u => fetch(u, { signal: AbortSignal.timeout(10000), cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(r.status));
-  Promise.allSettled([
-    get('https://www.jma.go.jp/bosai/forecast/data/forecast/280000.json'),
-    get('https://www.jma.go.jp/bosai/warning/data/warning/280000.json'),
-    get('https://api.open-meteo.com/v1/forecast?latitude=34.69&longitude=135.195&hourly=precipitation_probability,precipitation,temperature_2m,wind_speed_10m&wind_speed_unit=ms&timezone=Asia%2FTokyo&forecast_days=3'),
-  ]).then(([f, w, o]) => {
-    const n = { ...WX };
-    if (f.status === 'fulfilled' && Array.isArray(f.value)) n.fc = f.value;
-    if (w.status === 'fulfilled' && w.value) n.warn = kobeWarnings(w.value);
-    if (o.status === 'fulfilled' && o.value && o.value.hourly) n.om = o.value.hourly;
-    if (f.status === 'fulfilled' || o.status === 'fulfilled') n.at = Date.now();
-    WX = n; try { localStorage.setItem(WX_KEY, JSON.stringify(n)); } catch {}
-  }).finally(() => { wxBusy = false; if (S.settings.tab === 'info') renderInfo(); });
-}
-// 警報・注意報（気象庁のコード）。神戸市の区（2810100〜2811100）のどこかに出ているもの
-const WARN_NAME = { '02': '暴風雪警報', '03': '大雨警報', '04': '洪水警報', '05': '暴風警報', '06': '大雪警報', '07': '波浪警報', '08': '高潮警報',
-  '10': '大雨注意報', '12': '大雪注意報', '13': '風雪注意報', '14': '雷注意報', '15': '強風注意報', '16': '波浪注意報', '17': '融雪注意報', '18': '洪水注意報',
-  '19': '高潮注意報', '20': '濃霧注意報', '21': '乾燥注意報', '22': 'なだれ注意報', '23': '低温注意報', '24': '霜注意報', '25': '着氷注意報', '26': '着雪注意報',
-  '32': '暴風雪特別警報', '33': '大雨特別警報', '35': '暴風特別警報', '36': '大雪特別警報', '37': '波浪特別警報', '38': '高潮特別警報' };
-function kobeWarnings(w) {
-  const codes = new Set();
-  for (const t of w.areaTypes || []) for (const a of t.areas || []) {
-    if (!/^281(0[1-9]|1[01])00$/.test(a.code)) continue;
-    for (const x of a.warnings || []) if (x.code && (x.status === '発表' || x.status === '継続')) codes.add(x.code);
-  }
-  return { at: w.reportDatetime, codes: [...codes].sort() };
-}
-// 天気のコード → 短い言葉（週間予報でよく出るもの。ほかは晴・曇・雨・雪だけ）
-const WX_WORD = { 100: '晴れ', 101: '晴時々曇', 102: '晴一時雨', 103: '晴時々雨', 104: '晴一時雪', 105: '晴時々雪', 110: '晴後時々曇', 111: '晴後曇', 112: '晴後一時雨', 113: '晴後時々雨', 114: '晴後雨', 115: '晴後一時雪', 116: '晴後時々雪', 117: '晴後雪',
-  200: '曇り', 201: '曇時々晴', 202: '曇一時雨', 203: '曇時々雨', 204: '曇一時雪', 205: '曇時々雪', 206: '曇一時雨か雪', 207: '曇時々雨か雪', 210: '曇後時々晴', 211: '曇後晴', 212: '曇後一時雨', 213: '曇後時々雨', 214: '曇後雨', 215: '曇後一時雪', 216: '曇後時々雪', 217: '曇後雪',
-  300: '雨', 301: '雨時々晴', 302: '雨時々止む', 303: '雨時々雪', 308: '暴風雨', 311: '雨後晴', 313: '雨後曇', 314: '雨後時々雪', 315: '雨後雪',
-  400: '雪', 401: '雪時々晴', 402: '雪時々止む', 403: '雪時々雨', 406: '風雪強い', 411: '雪後晴', 413: '雪後曇', 414: '雪後雨' };
-const wxWord = c => WX_WORD[+c] || ['', '晴れ', '曇り', '雨', '雪'][String(c)[0]] || '—';
-const wxKind = c => 'k' + (String(c)[0] || '0');
-// 日ごとの予報（今日〜7日先）：天気・降水確率（6時間ごとの最大）・最高／最低気温
-function wxDays() {
-  const out = new Map(), fc = WX.fc;
-  if (!Array.isArray(fc) || !fc[0]) return out;
-  const day = t => { const k = t.slice(0, 10); if (!out.has(k)) out.set(k, { pops: [] }); return out.get(k); };
-  const area = (ts, code) => ts && (ts.areas || []).find(a => a.area && a.area.code === code);
-  try {
-    const [s0, s1, s2] = fc[0].timeSeries || [];
-    const a0 = area(s0, '280010'); if (a0) s0.timeDefines.forEach((t, i) => { const d = day(t); d.code = a0.weatherCodes[i]; d.text = (a0.weathers[i] || '').replace(/\s+/g, ' ').trim(); });
-    const a1 = area(s1, '280010'); if (a1) s1.timeDefines.forEach((t, i) => { if (a1.pops[i] !== '') day(t).pops.push({ h: +t.slice(11, 13), p: +a1.pops[i] }); });
-    const a2 = area(s2, '63518'); if (a2) s2.timeDefines.forEach((t, i) => { const v = a2.temps[i]; if (v === '' || v == null) return; const d = day(t); if (+t.slice(11, 13) === 0) d.tmin = +v; else d.tmax = +v; });
-    const w = fc[1] && fc[1].timeSeries || [];
-    const b0 = area(w[0], '280010'); if (b0) w[0].timeDefines.forEach((t, i) => { const d = day(t); if (!d.code) d.code = b0.weatherCodes[i]; if (!d.pops.length && b0.pops[i] !== '') d.wpop = +b0.pops[i]; });
-    const b1 = area(w[1], '63518'); if (b1) w[1].timeDefines.forEach((t, i) => { const d = day(t); if (d.tmin == null && b1.tempsMin[i] !== '') d.tmin = +b1.tempsMin[i]; if (d.tmax == null && b1.tempsMax[i] !== '') d.tmax = +b1.tempsMax[i]; });
-  } catch { /* 形が変わった時は、読めた分だけ出す */ }
-  for (const d of out.values()) d.pop = d.pops.length ? Math.max(...d.pops.map(x => x.p)) : d.wpop;
-  return out;
-}
 const isoDay = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
 // ── 祝日（祝日法：1980〜2099年の春分・秋分の式。振替休日・国民の休日も）
@@ -4151,67 +4052,9 @@ function calHtml() {
   </div>`;
 }
 
-function wxHtml() {
-  const days = wxDays(), om = WX.om, warn = WX.warn;
-  if (!days.size && !om) return `<div class="ana-card wx"><h3>天気・神戸</h3><div class="ana-empty">${navigator.onLine ? '天気を読み込んでいます…' : '圏外のため天気を読み込めません'}</div></div>`;
-  const now = new Date(), d0 = isoDay(now);
-  // 警報・注意報
-  const ws = (warn && warn.codes || []).map(c => ({ c, n: WARN_NAME[c] || '注意報・警報' })).sort((a, b) => /警報/.test(b.n) - /警報/.test(a.n));
-  const warnRow = ws.length ? `<div class="wx-warn">${ws.map(x => `<span class="${/警報/.test(x.n) ? 'w' : 'a'}">${esc(x.n)}</span>`).join('')}</div>` : '';
-  // これから24時間の雨
-  let rain = '';
-  if (om && Array.isArray(om.time)) {
-    const key = `${d0}T${pad2(now.getHours())}:00`, i0 = om.time.indexOf(key);
-    if (i0 >= 0) {
-      const hs = om.time.slice(i0, i0 + 24).map((t, j) => ({ h: +t.slice(11, 13), p: om.precipitation_probability?.[i0 + j] ?? 0, mm: om.precipitation?.[i0 + j] ?? 0, w: om.wind_speed_10m?.[i0 + j] ?? 0, t: om.temperature_2m?.[i0 + j] }));
-      const wet = x => x.mm >= 0.3 || x.p >= 50;
-      const first = hs.findIndex(wet);
-      let sum;
-      if (first < 0) sum = 'この先24時間、<b>雨の心配はほぼなし</b>';
-      else { let last = first; while (last + 1 < hs.length && wet(hs[last + 1])) last++;
-        const pk = hs.slice(first, last + 1), pmax = Math.max(...pk.map(x => x.p)), mmax = Math.max(...pk.map(x => x.mm));
-        const strong = mmax >= 3 ? '（強い雨）' : '';
-        sum = first === 0 ? `<b>いま雨${strong}</b>。${last + 1 < hs.length ? `${hs[last + 1].h}時ごろまで` : 'この先もしばらく'}続きそう（最大${pmax}%）`
-          : `<b>${hs[first].h}時ごろから雨${strong}</b>の見込み（最大${pmax}%${mmax >= 0.5 ? `・${mmax.toFixed(1)}mm/時` : ''}）`;
-        sum += '<span class="hint">雨の降り始めは駅・繁華街で手が挙がりやすい</span>'; }
-      const wmax = Math.max(...hs.slice(0, 12).map(x => x.w));
-      const t0 = hs[0].t != null ? `いま ${Math.round(hs[0].t)}℃` : '';
-      rain = `<div class="wx-sum">${sum}${wmax >= 10 ? `<span class="hint">風が強い（最大${Math.round(wmax)}m/秒）</span>` : ''}</div>
-        <div class="wx-rain" aria-label="これから24時間の降水確率">${hs.map(x => `<i class="${x.mm >= 1 ? 'r2' : wet(x) ? 'r1' : ''}" style="height:${Math.max(4, x.p)}%" title="${x.h}時 ${x.p}% ${x.mm}mm"></i>`).join('')}</div>
-        <div class="wx-hrs num">${hs.map(x => `<span>${x.h % 3 === 0 ? x.h : ''}</span>`).join('')}</div>
-        <div class="wx-leg"><span>1時間ごとの降水確率（棒の高さ）</span><span>${t0}</span></div>`;
-    }
-  }
-  // 日ごと（今日〜7日先）
-  const keys = [...days.keys()].filter(k => k >= d0).sort().slice(0, 7);
-  const tday = days.get(d0);
-  const daysRow = keys.length ? `<div class="wx-days">${keys.map(k => { const x = days.get(k), d = new Date(k + 'T00:00:00'), we = d.getDay() % 6 === 0 || jpHoliday(d);
-      return `<div class="wx-d${k === d0 ? ' today' : ''}"><div class="dw${we ? ' we' : ''}">${k === d0 ? '今日' : `${d.getDate()}（${WEEKDAYS[d.getDay()]}）`}</div>
-        <div class="w ${wxKind(x.code)}">${(w => w.length > 2 ? (w.includes('後') ? w.replace(/後(.+)/, '後<br>$1') : w.replace(/^(.)(.+)/, '$1<br>$2')) : w)(esc(wxWord(x.code)))}</div>
-        <div class="p num${x.pop >= 50 ? ' hi' : ''}">${x.pop != null ? x.pop + '%' : '—'}</div>
-        <div class="t num">${x.tmax != null ? `<b>${x.tmax}</b>` : '—'}/${x.tmin != null ? x.tmin : '—'}</div></div>`; }).join('')}</div>` : '';
-  const txt = tday && tday.text ? `<div class="wx-txt">今日：${esc(tday.text)}</div>` : '';
-  const rep = WX.fc && WX.fc[0] && WX.fc[0].reportDatetime ? (() => { const r = new Date(WX.fc[0].reportDatetime); return `気象庁 ${r.getMonth() + 1}/${r.getDate()} ${r.getHours()}時発表`; })() : '';
-  const old = WX.at && Date.now() - WX.at > 60 * 60e3 ? `<span class="old">（${hhmm(WX.at)}に取得）</span>` : '';
-  return `<div class="ana-card wx"><h3>天気・神戸<small>${rep}${old}</small></h3>${warnRow}${rain}${txt}${daysRow}</div>`;
-}
-
-// 鉄道：Yahoo!路線情報の路線ごとのページ（平常運転・遅延・見合わせが一目で分かる）。新幹線はJR西日本の公式
-const YAHOO_DIA = id => `https://transit.yahoo.co.jp/diainfo/${id}/0`;
-const RAILS = [['JR神戸線', YAHOO_DIA(273)], ['JR宝塚線', YAHOO_DIA(265)], ['山陽新幹線', 'https://trafficinfo.westjr.co.jp/sanyo.html'],
-  ['阪急神戸線', YAHOO_DIA(310)], ['阪神本線', YAHOO_DIA(315)], ['山陽電鉄', YAHOO_DIA(354)], ['神戸高速線', YAHOO_DIA(623)],
-  ['地下鉄 西神・山手線', YAHOO_DIA(328)], ['地下鉄 海岸線', YAHOO_DIA(329)], ['ポートライナー', YAHOO_DIA(384)], ['六甲ライナー', YAHOO_DIA(385)],
-  ['神戸電鉄 有馬・三田線', YAHOO_DIA(350)], ['神戸電鉄 粟生線', YAHOO_DIA(353)]];
-function railHtml() {
-  const a = (n, u, c = '') => `<a class="${c}" href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`;
-  return `<div class="ana-card rail"><h3>鉄道の運行情報<small>タップで最新の状況</small></h3>
-    <div class="rail-l">${a('近畿の全路線', 'https://transit.yahoo.co.jp/diainfo/area/6', 'all')}${a('JR西日本（公式）', 'https://trafficinfo.westjr.co.jp/kinki.html', 'all')}${RAILS.map(([n, u]) => a(n, u)).join('')}</div>
-    <div class="ana-note wrap">止まったり遅れたりしている時は、振替の駅やタクシー乗り場に人が集まります</div></div>`;
-}
 function renderInfoTop() {
   const el = $('#infoTop'); if (!el) return;
-  el.innerHTML = wxHtml() + calHtml() + railHtml();
-  loadWeather();
+  el.innerHTML = calHtml();
 }
 
 function renderInfo() {
@@ -4239,9 +4082,8 @@ function renderInfo() {
   const byDay = new Map();
   for (const e of list) { if (!byDay.has(e.date)) byDay.set(e.date, []); byDay.get(e.date).push(e); }
   const dayLbl = k => { const d = new Date(k + 'T00:00:00'), diff = Math.round((d - d0) / 86400e3);
-    const hol = jpHoliday(d), w = WXD.get(k);
-    return `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）${diff === 0 ? '<em>今日</em>' : diff === 1 ? '<em>明日</em>' : ''}${hol ? `<span class="inf-hol">${esc(hol)}</span>` : ''}${w && w.code ? `<span class="inf-wx ${wxKind(w.code)}">${esc(wxWord(w.code))}${w.pop != null ? ` <small class="num">${w.pop}%</small>` : ''}</span>` : ''}`; };
-  const WXD = wxDays();
+    const hol = jpHoliday(d);
+    return `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）${diff === 0 ? '<em>今日</em>' : diff === 1 ? '<em>明日</em>' : ''}${hol ? `<span class="inf-hol">${esc(hol)}</span>` : ''}`; };
   const md = k => { const d = new Date(k + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}`; };
   // 時刻：開始・縦の「〜」・終了を縦に並べる（終わる時刻は迎えの目安なので太く）。終日は「〜」と終了だけ
   const wv = '<span class="wv">〜</span>';
