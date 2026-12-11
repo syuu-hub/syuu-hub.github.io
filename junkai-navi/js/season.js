@@ -7,7 +7,7 @@
 //    ラッシュ以外の時間帯は郊外の需要が減る（出かけるのをやめる）
 //  ・神戸新聞：三が日の初詣は生田神社 約123万人・湊川神社 約107万人（2019年）、長田神社 例年 約13万人
 //  ・第32回神戸ルミナリエ：2027年1月29日〜2月7日、点灯は夕方〜21時30分（メリケンパーク・東遊園地・旧居留地）
-import { isOffDay } from './calendar.js?v=83';
+import { isOffDay } from './calendar.js?v=84';
 
 const md = (d) => (d.getMonth() + 1) * 100 + d.getDate();
 const hm = (d) => d.getHours() * 60 + d.getMinutes();

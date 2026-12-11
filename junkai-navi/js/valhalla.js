@@ -1,5 +1,5 @@
 // Valhalla ルーティング API クライアント
-import { decodePolyline, cumulative } from './geo.js?v=83';
+import { decodePolyline, cumulative } from './geo.js?v=84';
 
 // Valhalla maneuver type → 日本語と矢印種別
 export const MANEUVER = {

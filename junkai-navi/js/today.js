@@ -11,7 +11,7 @@
 //   A が大きいほど、1日の空振りでは変えない。営業ログでは、同じ日に近く（500m）で続けて乗せる割合（9.7%）が
 //   別の日（10.3%）と変わらず、日ごとの差は小さいので、A = 4（見込み4件分の空振りで 0.5倍）と控えめにする
 //  ・時間がたつと、新しいお客様が来る・状況が変わるので、記録は2時間で半分に（半減期）。日が変わったら（朝5時）消す
-import { serviceDay } from './calendar.js?v=83';
+import { serviceDay } from './calendar.js?v=84';
 
 export const TODAY = { A: 4, HALF_MIN: 120, LO: 0.4, HI: 1.5, MIN_E: 0.2 };
 const dayKey = (t) => serviceDay(new Date(t)).toDateString();

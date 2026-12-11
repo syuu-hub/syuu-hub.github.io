@@ -5,8 +5,8 @@
 //   辺ごとに探すので、右左折の向きで時間を変えたり（右折は対向車を待つ）、右左折禁止・Uターン禁止をそのまま入れられる
 // ・時間：道の種類ごとの速さ（市街地の流し。混み具合は入らない）＋ 曲がる時間 ＋ 曲がる回数を減らすための重み（Valhalla の maneuver_penalty と同じ考え）
 // ・別ルート案：使った道を少し遅いとみなして探し直す（ペナルティ法）。重なりの多い案は捨てる
-import { MANEUVER, RouterError } from './valhalla.js?v=83';
-import { REV, F_SERVICE_MINOR, brg } from './roadgraph.js?v=83';
+import { MANEUVER, RouterError } from './valhalla.js?v=84';
+import { REV, F_SERVICE_MINOR, brg } from './roadgraph.js?v=84';
 
 // 道の種類ごとの速さ（km/h）：0 国道（trunk）・1 主要地方道・2 県道・3 市道（幹線）・4 その他・5 住宅地・6 生活道路・7 敷地内の道
 export const SPEED = [38, 34, 30, 26, 22, 18, 12, 12];
