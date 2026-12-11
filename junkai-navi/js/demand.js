@@ -1,15 +1,16 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=82';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=82';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=84';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=84';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar } from './calendar.js?v=82';
-import { activeVenues, VENUES } from './events.js?v=82';
-import { returnWeight, LIFE_JA } from './life.js?v=82';
-import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=82';
-import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=82';
-import { calibFactor } from './calib.js?v=82';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid, ageWeight } from './model.js?v=82';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar, dayCalendar } from './calendar.js?v=84';
+import { activeVenues, VENUES } from './events.js?v=84';
+import { returnWeight, LIFE_JA } from './life.js?v=84';
+import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=84';
+import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=84';
+import { calibFactor } from './calib.js?v=84';
+import { TodayLearner } from './today.js?v=84';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid, ageWeight, adaptFactors, AD } from './model.js?v=84';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 export const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -126,6 +127,7 @@ export class DemandEngine {
     this.hailRel = null; // 時間帯ごとの手上げの起きやすさ（1日の一番高い時を1）。よく手上げがある通りの時間の傾向に使う
     this.hailStreets = DemandEngine.useStreets; // よく手上げがある通り（乗務員の経験。js/streets.js）を需要に入れる
     this.calibStats = null; // 見込みと実際の乗車の答え合わせ（エリアごと。js/calib.js）
+    this.today = new TodayLearner(); // 今日の営業の空振り・乗車から学ぶ（js/today.js）
     this.areas = new Map(); // key -> {key, center, name, score, raw}
     this.visited = new Map(); // key -> { t: 回った時刻, c: 中心 }
   }
@@ -138,7 +140,8 @@ export class DemandEngine {
     if (this.searchByTime) { const r = this.searchByTime(now); if (r > 0) this.searchMin = Math.min(300, Math.max(3, 60 / r)); }
     // 今の暮らしのリズム（候補のエリアの画面で見せる。乗車実績がある時は下で、営業ログで確かめた設定に合わせて上書き）
     const sc = socialCalendar(now);
-    this.social = { pre: isPreOffNight(now), cal: sc ? sc.label : null, dow: false };
+    const dcal = dayCalendar(now);
+    this.social = { pre: isPreOffNight(now), cal: sc ? sc.label : dcal ? dcal.label : null, dow: false };
     // why：なぜ需要があるか（候補のエリアの画面で見せる）。src は出どころごとの需要の合計
     // 雨・暑さ・寒さ（js/season.js）：乗車が見つかるまでの時間が短くなる。雨のラッシュ以外は郊外の需要が減る
     this._wx = weatherBoost(this.weather, this.temp, now);
@@ -175,11 +178,13 @@ export class DemandEngine {
         K2 ? regionBlend(RH.cnt[i], K2, regionFactor(RH.hist, RH.cnt, i, nw.tod, prm.st)) : 1)
         * calWeight(nShare[i], nw.cal, calOn) * ageWeight(Math.max(0, now - this.csvRides[i].t), prm.tau ?? DEFAULT_PARAMS.tau)); // 古さの効き方は営業ログで選んだもの（初期は200日）
       // その地点の需要を細かく（エリアの区切りではなく、乗車の位置から幅 hs で）調べるための値。ルート上の手上げの色付けに使う
-      this.kde = { P, w, hs: prm.hs, origin, g: null };
+      // 適応的な幅（乗車の多い所は狭く。営業ログの交差検証で選んだ時だけ。js/model.js の adaptFactors）
+      const ad = prm.ad || 0, F = ad ? this.adaptCache(nLoc, ad) : null;
+      this.kde = { P, w, hs: prm.hs, origin, g: null, F };
       // 「流しで何度も乗せた所」かを数える重み（1件は最大1件）：今の時刻の前後（幅 st）の乗車は1件、時刻が離れた乗車も0.3件
       this.kde.g = P.map((r) => { const md = Math.abs(r.tod - nw.tod) % 1440, dm = Math.min(md, 1440 - md); return 0.3 + 0.7 * Math.exp(-(dm * dm) / (2 * prm.st * prm.st)); });
       // 今の暮らしのリズム（候補のエリアの画面で見せる）
-      this.social = { pre: (prm.pre ?? DEFAULT_PARAMS.pre) && nw.type3 === 'pre', cal: calOn && nw.cal ? nw.cal.label : null, dow: (prm.dowPen ?? DEFAULT_PARAMS.dowPen) > 0 };
+      this.social = { pre: (prm.pre ?? DEFAULT_PARAMS.pre) && nw.type3 === 'pre', cal: calOn && nw.cal ? nw.cal.label : this.poiSpots.length && dcal ? dcal.label : null, dow: (prm.dowPen ?? DEFAULT_PARAMS.dowPen) > 0 };
       const cells = new Map();
       this.csvRides.forEach((p, i) => {
         const k = cellKey([p.lng, p.lat]);
@@ -194,7 +199,7 @@ export class DemandEngine {
       const fares = P.filter((r) => r.fare > 0).map((r) => r.fare);
       const meanFare = fares.length ? fares.reduce((x, y) => x + y, 0) / fares.length : 0;
       this.meanFare = meanFare; // 運賃の平均（円）。候補のエリアの画面で、期待収入を円で見せる
-      const hs = prm.hs, lim = (4 * hs) ** 2;
+      const hs = prm.hs, lim = (4 * hs * (F ? AD.HI : 1)) ** 2;
       // 街の成り立ち（駅・ホテル・病院・繁華街・商業施設・登録地点）を混ぜる：密度 = (1 − λ) × 乗車 ＋ λ × 街の成り立ち（混合モデル。λ は交差検証で選ぶ）
       const lam = this.poiSpots.length ? prm.lam ?? DEFAULT_PARAMS.lam : 0;
       // お客様の1日（降ろした場所の次の需要）：密度 = (1 − λ − μ) × 乗車 ＋ λ × 街の成り立ち ＋ μ × お客様の1日
@@ -253,7 +258,10 @@ export class DemandEngine {
         for (let j = 0; j < P.length; j++) {
           const dx = cx - P[j].x, dy = cy - P[j].y, d2 = dx * dx + dy * dy;
           if (d2 >= lim) continue;
-          const kk = Math.exp(-d2 / (2 * hs * hs)), kw = w[j] * kk;
+          // 適応的な幅の時は、幅 h_j のカーネルを幅 hs と同じ目盛りに（h_j が狭いほど高く尖る）
+          const hj = F ? hs * F[j] : hs;
+          if (F && d2 >= 16 * hj * hj) continue;
+          const kk = F ? Math.exp(-d2 / (2 * hj * hj)) / (F[j] * F[j]) : Math.exp(-d2 / (2 * hs * hs)), kw = w[j] * kk;
           dens += kw; flat += kk; // flat：時刻・曜日を問わない密度（今の時間帯が普段の何倍かを見る）
           if (d2 <= hs * hs * 4) near++;
           if (P[j].fare > 0) { fw += kw; fs += kw * P[j].fare; }
@@ -326,6 +334,9 @@ export class DemandEngine {
       // 見込みと実際の乗車の差で調整（記録が2日以上あるエリアだけ。js/calib.js）
       const cf = r ? calibFactor(this.calibStats, k) : 1;
       if (cf !== 1) { r.score *= cf; r.why.calib = { f: cf, ...this.calibStats[k] }; }
+      // 今日の営業：空車で回っても乗せられなかったエリアは弱く、乗せたエリアは少し強く（js/today.js）
+      const tf = r && this.today ? this.today.factor(k, now.getTime ? now.getTime() : now) : 1;
+      if (tf !== 1) { r.score *= tf; r.why.today = this.today.info(k, now.getTime ? now.getTime() : now); }
       const prev = this.areas.get(k);
       const target = r ? Math.sqrt(r.score) : 0; // 大きな集積を少し抑える
       const score = prev ? prev.score + alpha * (target - prev.score) : target;
@@ -342,6 +353,14 @@ export class DemandEngine {
     }
     this.areas = next;
     return next;
+  }
+
+  // 適応的な幅の倍率（乗車・幅・ad が変わった時だけ計算し直す）
+  adaptCache(nLoc, ad) {
+    const c = this._ac;
+    if (c && c.nLoc === nLoc && c.ad === ad) return c.F;
+    this._ac = { nLoc, ad, F: adaptFactors(nLoc, ad) };
+    return this._ac.F;
   }
 
   // 降ろした場所の平面の座標と格子（降車が変わった時だけ作り直す）
@@ -385,6 +404,8 @@ export class DemandEngine {
   }
   // 答え合わせの倍率（記録する見込みは調整前の値にする）
   calibAt(p) { return calibFactor(this.calibStats, cellKey(p)); }
+  // 今日の営業の倍率（今日の分を学ぶ時は、この倍率を入れない見込みで数える）
+  todayAt(p, t = Date.now()) { return this.today ? this.today.factor(cellKey(p), t) : 1; }
   // 運賃の見込み（平均を1とした比）。雨の日はショート（近距離）が多いので短め
   fareAt(p) { const a = this.areas.get(cellKey(p)); return ((a && a.fare) || 1) * rainFare(this.weather); }
 
@@ -395,11 +416,14 @@ export class DemandEngine {
     hs = hs || k.hs;
     const W = wts || k.w;
     if (p) { x = (p[0] - k.origin[0]) * 111320 * Math.cos((k.origin[1] * Math.PI) / 180); y = (p[1] - k.origin[1]) * 110540; }
-    const lim = (3 * hs) ** 2;
+    const F = k.F && hs === k.hs ? k.F : null; // 適応的な幅（需要の幅と同じ時だけ）
+    const lim = (3 * hs * (F ? AD.HI : 1)) ** 2;
     let v = 0;
     for (let j = 0; j < k.P.length; j++) {
       const dx = x - k.P[j].x, dy = y - k.P[j].y, d2 = dx * dx + dy * dy;
-      if (d2 < lim) v += W[j] * Math.exp(-d2 / (2 * hs * hs));
+      if (d2 >= lim) continue;
+      if (F) { const hj = hs * F[j]; if (d2 < 9 * hj * hj) v += (W[j] * Math.exp(-d2 / (2 * hj * hj))) / (F[j] * F[j]); }
+      else v += W[j] * Math.exp(-d2 / (2 * hs * hs));
     }
     return v;
   }

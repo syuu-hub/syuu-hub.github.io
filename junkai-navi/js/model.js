@@ -10,9 +10,9 @@
 // ■ 設定（hs, st, K, dayPen）は決め打ちせず、営業ログで「1日ずつ抜いて、その日の乗車場所を他の日から当てる」
 //   交差検証をして、対数予測スコア（正しい確率予報ほど高くなる、厳密に適正なスコア。Gneiting & Raftery 2007）が
 //   一番高い組み合わせを選ぶ
-import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=82';
-import { poiWeight } from './poi.js?v=82';
-import { returnWeight } from './life.js?v=82';
+import { isOffDay, isPreOffNight, serviceDay, isNight, socialCalendar } from './calendar.js?v=84';
+import { poiWeight } from './poi.js?v=84';
+import { returnWeight } from './life.js?v=84';
 
 // 人の暮らしのリズムの要素（営業ログで確かめる。確かめられない時はこの初期値＝理論からの値）
 //   dowPen：同じ曜日でない乗車を弱める（人の動きは1週間の周期でくり返す。González ほか 2008、Song ほか 2010）
@@ -21,7 +21,27 @@ import { returnWeight } from './life.js?v=82';
 // lam：街の成り立ち（駅・ホテル・病院・繁華街・商業施設・登録地点）からの見込みを混ぜる割合（混合モデル）
 // mu：お客様の1日（降ろした場所の次の需要。life.js）を混ぜる割合
 // tau：新しい乗車ほど重く見る（日数。重み e^(−経った日数/tau)。0 は古さを見ない）。街・お客様の好みが少しずつ変わる速さを、営業ログで選ぶ
-export const DEFAULT_PARAMS = { hs: 250, st: 60, K: 8, dayPen: 0.5, dowPen: 0.3, pre: 1, cal: 1, K2: 10, lam: 0.3, mu: 0.15, tau: 200 };
+export const DEFAULT_PARAMS = { hs: 250, st: 60, K: 8, dayPen: 0.5, dowPen: 0.3, pre: 1, cal: 1, K2: 10, lam: 0.3, mu: 0.15, tau: 200, ad: 0 };
+// ===== 適応的なカーネル密度推定（Abramson 1982 の平方根の法則）=====
+// 乗車の多い所（ホテルの玄関・病院の前など、同じ所で何度も乗せる所）は場所の幅を狭く、まばらな所は広くする。
+// 乗車 j の幅 = hs ×（G ÷ 下見の密度_j）^ad。下見の密度は幅 hs の近くの乗車の数（localCounts）、G はその幾何平均。
+// ad＝0.5 が Abramson の平方根の法則。幅は hs の AD.LO〜AD.HI 倍に収める。ad＝0 なら今までどおり（固定の幅）
+// 営業ログ（2026年10〜12月、流し・アプリ配車182件。その日より前の乗車でその日の乗車を当てる）では、
+// 固定の幅で一番良い時（−17.04）より、どの幅でもよく当たった（−16.90〜−16.97。乗車場所に付く確率で約13%高い）
+export const AD = { LO: 0.25, HI: 3 };
+export const AD_GRID = [0, 0.5];
+// 幅の倍率。use(j) が false の乗車は幾何平均に入れない（交差検証で抜いた日）
+export function adaptFactors(nLoc, a, use = null) {
+  const out = new Float64Array(nLoc.length).fill(1);
+  if (!a) return out;
+  let s = 0, c = 0;
+  for (let j = 0; j < nLoc.length; j++) if (!use || use(j)) { s += Math.log(Math.max(nLoc[j], 1e-9)); c++; }
+  const G = c ? Math.exp(s / c) : 1;
+  for (let j = 0; j < nLoc.length; j++) out[j] = Math.min(AD.HI, Math.max(AD.LO, Math.pow(G / Math.max(nLoc[j], 1e-9), a)));
+  return out;
+}
+// 幅 h のガウスカーネル（1平方メートルあたりの確率）。4h より遠いと 0
+export const kern2 = (d2, h) => (d2 < 16 * h * h ? Math.exp(-d2 / (2 * h * h)) / (2 * Math.PI * h * h) : 0);
 export const TAU_GRID = [0, 30, 90, 200, 600];
 export const MIN_TAU_DAYS = 21; // 古さの効き方は、営業ログが3週間以上ある時だけ選ぶ（短いと差が出ない）
 // 時期の近さの重み（交差検証では、当てる日と使う乗車の日の差。案内では今との差）
@@ -213,22 +233,27 @@ export function cvScoresExact(P, folds, area, hs, combos, poi = null, life = nul
     const nLoc = localCounts(T, hs);
     const nShare = combos.some((cb) => cb.cal) ? nightShares(T, hs) : null;
     const RH = combos.some((cb) => cb.K2) ? regionHists(T) : null;
+    const facs = new Map(); // 適応的な幅の倍率（ad ごと）
+    for (const cb of combos) if (cb.ad && !facs.has(cb.ad)) facs.set(cb.ad, adaptFactors(nLoc, cb.ad));
     for (const ti of f.test) {
       const q = P[ti];
       // 場所のカーネル（近くの乗車だけ）
       const near = new Float64Array(T.length);
+      const nearAd = new Map();
       for (let j = 0; j < T.length; j++) {
         const dx = q.x - T[j].x, dy = q.y - T[j].y, d2 = dx * dx + dy * dy;
         near[j] = d2 < lim ? norm * Math.exp(-d2 / (2 * hs * hs)) : 0;
+        for (const [a, F] of facs) { let arr = nearAd.get(a); if (!arr) nearAd.set(a, (arr = new Float64Array(T.length))); arr[j] = kern2(d2, hs * F[j]); }
       }
       combos.forEach((cb, ci) => {
+        const nr = cb.ad ? nearAd.get(cb.ad) : near;
         let num = 0, den = 0;
         for (let j = 0; j < T.length; j++) {
           const reg = cb.K2 ? regionBlend(RH.cnt[j], cb.K2, regionFactor(RH.hist, RH.cnt, j, q.tod, cb.st)) : 1;
           let w = timeWeight(T[j], q, cb.st, nLoc[j] / (nLoc[j] + cb.K), cb.dayPen, cb.dowPen || 0, cb.pre || 0, reg);
           if (cb.cal) w *= calWeight(nShare[j], q.cal, 1);
           if (cb.tau) w *= ageWeight(q.t - T[j].t, cb.tau);
-          den += w; if (near[j]) num += w * near[j];
+          den += w; if (nr[j]) num += w * nr[j];
         }
         sums[ci] += Math.log((1 - BG) * mixDensity(num / den, den / T.length, poi ? poi[ti] : null, cb.lam || 0, life ? life[ti] : null, cb.mu || 0) + BG / area);
       });
@@ -251,6 +276,16 @@ function pickTau(cur, curLL, EPS, spanDays, scoreOf) {
   // 偶然の差を拾わないよう、1件あたり1%以上よく当たる時だけ初期値から変える（ほかの要素の10倍の厳しさ）
   if (sc[bi] - sc[di] < EPS * 10) return { params: cands[di], ll: sc[di], info: { use: cands[di].tau, verdict: 'prior', span: Math.round(spanDays) } };
   return { params: cands[bi], ll: sc[bi], info: { use: cands[bi].tau, verdict: 'better', gain: Math.exp((sc[bi] - sc[di]) / Math.max(1, EPS * 1e3)), from: DEFAULT_PARAMS.tau, span: Math.round(spanDays) } };
+}
+
+// 適応的な幅（ad）を選ぶ：AD_GRID のうち一番当たるもの。固定の幅より 1件あたり0.1%以上よく当たる時だけ使う
+function pickAdapt(cur, curLL, EPS, scoreOf) {
+  const cands = AD_GRID.filter((a) => a).map((ad) => ({ ...cur, ad }));
+  const base = { ...cur, ad: 0 };
+  const sc = scoreOf(cands);
+  let bi = 0; sc.forEach((v, i) => { if (v > sc[bi]) bi = i; });
+  if (!cands.length || sc[bi] - curLL < EPS) return { params: base, ll: curLL, info: { use: 0, verdict: 'prior' } };
+  return { params: cands[bi], ll: sc[bi], info: { use: cands[bi].ad, verdict: 'better', gain: Math.exp((sc[bi] - curLL) / Math.max(1, EPS * 1e3)) } };
 }
 
 // 交差検証で設定を選ぶ。戻り値：{ params, fitted, n, days, score, scoreNoTime, gainTime, social }
@@ -309,8 +344,11 @@ export function fitModelExact(rides, grid = GRID, { spots = [], drops = [] } = {
   const span = (Math.max(...P.map((p) => p.t)) - Math.min(...P.map((p) => p.t))) / 864e5;
   const tauRes = pickTau(cur, curLL, EPS, span, (cands) => cvScoresExact(P, folds, area, cur.hs, cands, poi, life));
   cur = tauRes.params; curLL = tauRes.ll;
+  // 4段目：適応的な幅（乗車の多い所は狭く）。はっきり良い時だけ使う
+  const adRes = pickAdapt(cur, curLL, EPS, (cands) => cvScoresExact(P, folds, area, cur.hs, cands, poi, life));
+  cur = adRes.params; curLL = adRes.ll;
   return {
-    params: cur, fitted: true, n, days: days.length, tau: tauRes.info,
+    params: cur, fitted: true, n, days: days.length, tau: tauRes.info, adapt: adRes.info,
     score: curLL / n, scoreNoTime: bestNoTime / n,
     gainTime: Math.exp((best.ll - bestNoTime) / n),
     gainSocial: Math.exp((curLL - best.ll) / n),
@@ -405,14 +443,27 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [], d
       const nTrain = P.length - ridesOfDay.get(d).length;
       for (const q of qs) { const l = near.get(q); let s0 = 0; for (let t = 1; t < l.length; t += 2) s0 += l[t]; base += Math.log((1 - BG) * (s0 / nTrain) + BG / area); }
     }
-    const o = { nLoc, nightSum, sub, near, base };
+    const o = { nLoc, nightSum, sub, near, base, nearD: null };
     prepHs.set(hs, o);
     return o;
+  };
+  // 適応的な幅の時：当てる乗車ごとの、近くの（別の日の）乗車と距離の2乗（幅は最大 AD.HI 倍なので、その4倍まで）
+  const nearDist = (hs) => {
+    const H = forHs(hs);
+    if (H.nearD) return H.nearD;
+    const R = 4 * hs * AD.HI, gA = new SpatialGrid(P, R), lim = R * R;
+    H.nearD = new Map();
+    for (const q of tests) {
+      const list = [];
+      gA.near(P[q].x, P[q].y, (j) => { if (dayOf[j] === dayOf[q]) return; const dx = P[q].x - P[j].x, dy = P[q].y - P[j].y, d2 = dx * dx + dy * dy; if (d2 < lim) list.push(j, d2); });
+      H.nearD.set(q, list);
+    }
+    return H.nearD;
   };
 
   const cache = new Map();
   const evalP = (pr) => {
-    const key = JSON.stringify([pr.hs, pr.st, pr.K, pr.dayPen, pr.dowPen || 0, pr.pre || 0, pr.cal || 0, pr.K2 || 0, pr.lam || 0, pr.mu || 0, pr.tau || 0]);
+    const key = JSON.stringify([pr.hs, pr.st, pr.K, pr.dayPen, pr.dowPen || 0, pr.pre || 0, pr.cal || 0, pr.K2 || 0, pr.lam || 0, pr.mu || 0, pr.tau || 0, pr.ad || 0]);
     if (cache.has(key)) return cache.get(key);
     const H = forHs(pr.hs);
     const nAdj = Float64Array.from(H.nLoc), ngAdj = Float64Array.from(H.nightSum);
@@ -422,6 +473,7 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [], d
       for (const [j, [k, kn]] of m) { nAdj[j] -= k; ngAdj[j] -= kn; } // その日を抜く
       const pairs = pr.K2 ? regPairs.get(d) : null;
       const S = pr.K2 ? smoothed(pr.st) : null, gt = pr.K2 ? gTab(pr.st) : null;
+      const F = pr.ad ? adaptFactors(nAdj, pr.ad, (j) => dayOf[j] !== d) : null, ND = pr.ad ? nearDist(pr.hs) : null; // その日を抜いた下見の密度で幅を決める
       for (const q of qs) {
         const Q = P[q], bq = binOf(Q.tod);
         if (pairs) for (let t = 0; t < pairs.length; t += 2) { corr[pairs[t]] += gt.t[Math.abs(pairs[t + 1] - bq)]; cntSub[pairs[t]] += 1; }
@@ -437,9 +489,9 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [], d
           if (pr.tau) wj *= ageWeight(Q.t - P[j].t, pr.tau);
           w[j] = wj; den += wj;
         }
-        const l = H.near.get(q);
         let num = 0;
-        for (let t = 0; t < l.length; t += 2) num += w[l[t]] * l[t + 1];
+        if (F) { const l = ND.get(q); for (let t = 0; t < l.length; t += 2) num += w[l[t]] * kern2(l[t + 1], pr.hs * F[l[t]]); }
+        else { const l = H.near.get(q); for (let t = 0; t < l.length; t += 2) num += w[l[t]] * l[t + 1]; }
         ll += Math.log((1 - BG) * mixDensity(num / den, den / (P.length - ridesOfDay.get(d).length), poi ? poi.get(q) : null, pr.lam || 0, life ? life.get(q) : null, pr.mu || 0) + BG / area);
         if (pairs) for (let t = 0; t < pairs.length; t += 2) { corr[pairs[t]] = 0; cntSub[pairs[t]] = 0; }
       }
@@ -496,8 +548,10 @@ export function fitModel(rides, grid = GRID, { maxTest = MAX_TEST, spots = [], d
   const span = (Math.max(...P.map((p) => p.t)) - Math.min(...P.map((p) => p.t))) / 864e5;
   const tauRes = pickTau(cur, curLL, EPS, span, (cands) => cands.map(evalP));
   cur = tauRes.params; curLL = tauRes.ll;
+  const adRes = pickAdapt(cur, curLL, EPS, (cands) => cands.map(evalP));
+  cur = adRes.params; curLL = adRes.ll;
   return {
-    params: cur, fitted: true, n: P.length, days: dayKeys.length, tested: nT, evals: cache.size, tau: tauRes.info,
+    params: cur, fitted: true, n: P.length, days: dayKeys.length, tested: nT, evals: cache.size, tau: tauRes.info, adapt: adRes.info,
     score: curLL / nT, scoreNoTime: bestNoTime / nT,
     gainTime: Math.exp((best.ll - bestNoTime) / nT),
     gainSocial: Math.exp((curLL - best.ll) / nT),

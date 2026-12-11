@@ -1,22 +1,23 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=82';
-import { LocalRouterClient, HybridRouter } from './router.js?v=82';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=82';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=82';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=82';
-import { dropCategory, LIFE_JA } from './life.js?v=82';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=82';
-import { FixGate } from './fixgate.js?v=82';
-import { loadArea, HOME_MODES } from './zone.js?v=82';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=82';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=82';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=82';
-import { profText, manualProf } from './profile.js?v=82';
-import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=82';
-import { rideKey, mergeRides, addHours } from './learn.js?v=82';
-import { isOffDay } from './calendar.js?v=82';
-import { isDark, sunTimes, mapColors } from './theme.js?v=82';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=82';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=82';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=84';
+import { LocalRouterClient, HybridRouter } from './router.js?v=84';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=84';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=84';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=84';
+import { dropCategory, LIFE_JA } from './life.js?v=84';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=84';
+import { FixGate } from './fixgate.js?v=84';
+import { loadArea, HOME_MODES } from './zone.js?v=84';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=84';
+import { TodayLearner } from './today.js?v=84';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=84';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=84';
+import { profText, manualProf } from './profile.js?v=84';
+import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=84';
+import { rideKey, mergeRides, addHours } from './learn.js?v=84';
+import { isOffDay } from './calendar.js?v=84';
+import { isDark, sunTimes, mapColors } from './theme.js?v=84';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=84';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=84';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -58,6 +59,7 @@ const cfg = Object.assign(
     eventsOn: true, // イベントの前の需要を使うか（設定でオン・オフ）
     eventFeed: null, // イベント情報（taxi-analyzer/events.json。今日から3日分だけ保存）
     eventLearn: null, // 営業ログから求めた、会場へ向かうお客様を乗せる時間帯（events-history.json と照らし合わせて） // 営業ログの交差検証で選んだ需要モデル（使う乗車の種類が変わったら選び直す）
+    today: null, // 今日の営業の空振り・乗車（js/today.js。日が変わったら消える）
     calib: null, // 需要の見込みの答え合わせ：巡回中に通ったエリアと見込み、日報と比べた結果（js/calib.js）
     geoCache: {}, // 住所・施設名 → 位置（調べた結果を端末に残し、同じ場所を何度も調べない）
   },
@@ -86,6 +88,8 @@ function save() { if (saveDisabled) return false; try { localStorage.setItem(STO
 
 // ===== 需要エンジン =====
 const demand = new DemandEngine();
+demand.today = new TodayLearner(cfg.today); // 今日の営業の空振り・乗車（再読み込みしても、同じ日なら続きから）
+cfg.today = demand.today;
 // 需要は「着くころ」の時刻で見る（エリアまで数分かかるので、少し先の需要で選ぶ）
 const DEMAND_LEAD_MIN = 5;
 const demandTime = () => new Date(Date.now() + DEMAND_LEAD_MIN * 60e3);
@@ -205,7 +209,8 @@ function rideModel(rides) {
   // m2：地区の時刻の傾向を入れた版（以前に選んだ設定は選び直す）
   // m3：街の成り立ちを混ぜる版（街の地点が変わった時も選び直す）
   // m4：お客様の1日（降ろした場所）も混ぜる版
-  const key = `m4|${JSON.stringify(cfg.csvKinds)}|${rides.length}|${rides[0].t}|${rides[rides.length - 1].t}|${poiList().length}|${dropList().length}`;
+  // m5：適応的な幅（乗車の多い所は狭く）も選ぶ版
+  const key = `m5|${JSON.stringify(cfg.csvKinds)}|${rides.length}|${rides[0].t}|${rides[rides.length - 1].t}|${poiList().length}|${dropList().length}`;
   if (cfg.csvModel && cfg.csvModel.key === key) return cfg.csvModel;
   // 選び直しは裏で（画面を止めない）。終わるまでは前の設定（無ければ初期の設定）で案内を続ける
   if (fitState.key !== key) startFit(rides, key);
@@ -228,7 +233,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=82', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=84', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -653,7 +658,9 @@ function recordCalib(prev, fix) {
   const dt = Math.min(fix.t - prev.t, 60e3);
   if (!(dt > 0)) return;
   const p = fix.point, f = demand.calibAt(p);
-  recordExposure(calibLog(), fix.t, cellKey(p), p, demand.rateAt(p) / f, dt / 60e3);
+  const lam = demand.rateAt(p);
+  recordExposure(calibLog(), fix.t, cellKey(p), p, lam / f, dt / 60e3);
+  demand.today.expose(fix.t, cellKey(p), lam / demand.todayAt(p, fix.t), dt / 60e3); // 今日の分を学ぶ（今日の倍率を入れない見込みで）
   if (!recordCalib.saved || fix.t - recordCalib.saved > 60e3) { recordCalib.saved = fix.t; save(); }
 }
 
@@ -923,6 +930,7 @@ function toggleRide() {
   if (!riding) {
     riding = true;
     if (nav.target) demand.markVisited(nav.target.key);
+    if (lastFix && !simulate) { demand.today.pickup(Date.now(), cellKey(lastFix.point)); save(); } // 休止＝お客様を乗せた（今日の営業から学ぶ）
     nav.pause(); // 計算中のルートが後から届いても使わない
     drawRoute();
     speak('案内を休止します');
@@ -1396,6 +1404,7 @@ function whyLines(e) {
     const why = lc === 'hotel' ? '泊まったお客様の、翌朝のチェックアウトや夕方の外出' : lc === 'station' ? '降ろした時に、次のお客様が待っていることが多い' : `${LIFE_JA[lc] || '施設'}の用事が終わって帰るお客様（降ろしてすぐ次のお客様が乗ることも）`;
     out.push(`お客様の1日：${w.life.name ? `${w.life.name}など、` : ''}このあたりで降ろしたお客様 ${w.life.n}件（${w.life.tod != null ? `${hm(w.life.tod)}ごろに降ろした${LIFE_JA[lc] || '施設'}` : LIFE_JA[lc] || '施設'}）→ ${why}`);
   }
+  if (w.today) out.push(`今日の営業：このエリアを空車で ${Math.round(w.today.min)}分（見込み ${w.today.E.toFixed(1)}件）、乗せた ${Math.round(w.today.k)}件 → 今日は需要 ×${w.today.f.toFixed(2)}（${w.today.f < 1 ? '空振りが続いたので弱く。待った時間は次の乗車を近づけません' : '乗せたので少し強く'}）`);
   if (w.calib) out.push(`実績との答え合わせ：このエリアで ${w.calib.days}日、見込み ${w.calib.E.toFixed(1)}件に対して実際 ${w.calib.O}件 → 需要 ×${w.calib.f.toFixed(2)}`);
   if (w.season && w.season.size) out.push(`季節の需要：${[...w.season].join('・')}（初詣・ルミナリエなど、その時期・時刻の人出）`);
   if (demand._wx > 1.01) out.push(`天気・気温（${weatherJa()}）：歩くのをやめてタクシーに乗る人が増えるので、乗せやすさ ×${demand._wx.toFixed(2)}${demand.weather !== 'clear' ? '。雨の日はショート（近距離）の依頼が多いので、遠くへ走らず近くで回すエリア・ルートを選び、ラッシュ以外は郊外・観光地を下げています' : ''}`);
@@ -1783,9 +1792,11 @@ function learnText() {
   if (!info) return '';
   const head = `学習：乗車 ${cfg.csvRides.length}件（${info.from}〜${info.to}）。日報を読み込むたびに乗車を足して学び直します（読み込み ${info.imports || 1}回）。`;
   const tau = m && m.tau ? (m.tau.verdict === 'better' ? `古さの効き方：${m.params.tau ? `${m.params.tau}日で約3分の1に弱める` : '古さを見ない'}（営業ログで選んだ）。` : m.tau.verdict === 'few' ? `古さの効き方：営業ログが${MIN_TAU_DAYS}日以上たまったら選びます（今は${m.tau.span}日。初期値の${m.params.tau}日）。` : `古さの効き方：初期値の${m.params.tau}日（営業ログでは差が出ない）。`) : '';
-  if (!H.length) return head + tau + '予測の答え合わせ：次に日報を読み込んだ時、前回までの学習で新しい乗車の場所を当てられたかを調べます';
+  const adapt = m && m.adapt ? (m.params.ad ? `場所の幅：乗車の多い所は狭く・まばらな所は広く（適応的なカーネル密度推定。営業ログで当たる確率 ${m.adapt.gain.toFixed(2)}倍）。` : '場所の幅：どこも同じ（乗車の多い所を狭くしても、営業ログでは差が出ない）。') : '';
+  const tau2 = tau + adapt;
+  if (!H.length) return head + tau2 + '予測の答え合わせ：次に日報を読み込んだ時、前回までの学習で新しい乗車の場所を当てられたかを調べます';
   const fmt = (h) => `${new Date(h.from).toLocaleDateString('ja-JP')}〜 ${h.n}件：${Math.round(h.hit * 100)}%（時刻を見ない時 ${Math.round(h.base * 100)}%・初めての場所 ${Math.round(h.fresh * 100)}%）`;
-  return head + tau + `予測の答え合わせ（前回までの学習で、次に入った乗車の場所が上位${H[H.length - 1].top}エリアに入った割合）：` + H.slice(-5).map(fmt).join('、');
+  return head + tau2 + `予測の答え合わせ（前回までの学習で、次に入った乗車の場所が上位${H[H.length - 1].top}エリアに入った割合）：` + H.slice(-5).map(fmt).join('、');
 }
 let clearCsvArmed = 0;
 $('btn-clear-csv').onclick = () => {

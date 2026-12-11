@@ -1,6 +1,6 @@
 // 道路網のタイル（tools/split_graph.mjs が作る data/roads/）を、GPSのまわりとルートが通る範囲だけ読み、1つの道路網にまとめる
 // まとめた道路網は roadgraph.js の parseGraph と同じ形（LocalRouter がそのまま使える）
-import { prepare, REV } from './roadgraph.js?v=82';
+import { prepare, REV } from './roadgraph.js?v=84';
 
 export function parseTile(buf) {
   const dv = new DataView(buf);
