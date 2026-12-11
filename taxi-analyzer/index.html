@@ -3037,7 +3037,7 @@ function openReport(id, keep) {
         ${pays.map(p => { const tk = p.k.startsWith('ticket:') ? p.k.slice(7) : '';   // チケットは種類を注記に
           // 行をタップすると、その支払い種別の乗車（時刻・金額）が開く（乗車をタップで詳細）
           return '<div class="rp-card">' + row(tk ? 'チケット' : p.label, p.n, p.amt, 'pay-fold', [tk, p.toll && `うち高速代 ${yen(p.toll)}`].filter(Boolean).join(' ・ ')).replace('<div class="rr pay-fold', `<div data-pf="${esc(p.k)}" role="button" tabindex="0" aria-expanded="${openPf.includes(p.k)}" class="rr pay-fold`) +
-            `<div class="rp-rides"${openPf.includes(p.k) ? '' : ' hidden'}>${p.rides.map((r, i) => `<button class="rp-ride" data-rd="${r.id}">
+            `<div class="rp-rides"${openPf.includes(p.k) ? '' : ' hidden'}>${p.rides.map((r, i) => [r, i]).reverse().map(([r, i]) => `<button class="rp-ride" data-rd="${r.id}">
               <span class="i num">${i + 1}</span><span class="t num">${r.start ? hhmm(r.start) : '<i class="nil">--:--</i>'}<i class="to">–</i>${hhmm(r.ts)}${r.kind !== 'street' ? `<em>${esc(kindLabel(r.kind, r.app))}</em>` : ''}</span>
               <span class="a num">${p.parts[i] !== r.total + tollOut(r) ? `${yen(p.parts[i])}<small>乗車 ${yen(r.total + tollOut(r))}</small>` : `${yen(r.total + tollOut(r))}${r.toll ? `<small>うち高速${yen(r.toll)}</small>` : ''}`}</span></button>`).join('')}</div></div>`; }).join('') || '<div class="rp-card"><div class="rr zero"><span class="l">乗車記録なし</span></div></div>'}
       </div>
