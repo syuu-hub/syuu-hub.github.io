@@ -415,17 +415,27 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .adv-sh{margin-top:28px}
 /* 情報（イベント） */
 /* 祝日・連休（情報タブの上） */
-.inf-sh{margin-top:22px}
-.cal-now{font-size:15px;line-height:1.55;margin-bottom:6px;word-break:auto-phrase}
-.cal-now p + p{margin-top:2px}
-.cal-now b{font-weight:800;color:var(--accent)}
-.hol-list{list-style:none}
-.hol-list li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
-.hol-list .d{font-weight:700;white-space:nowrap;color:var(--muted)}
-.hol-list .n{font-weight:700;word-break:auto-phrase}
-.hol-list .n small{font-weight:500;color:var(--muted);font-size:12px}
-.hol-list li.big .n b{color:var(--accent)}
-.inf-hol{font-size:12px;font-weight:800;color:var(--accent);white-space:nowrap}
+.inf-day{scroll-margin-top:84px}
+.cal-strip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px}   /* これからの連休・祝日（横に続く） */
+.cal-strip::-webkit-scrollbar{display:none}
+.cal-strip button{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 12px;border-radius:var(--r-sm);border:1px solid var(--line-2);background:var(--surface);text-align:left}
+.cal-strip .d{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.cal-strip .n{font-size:14px;font-weight:800;color:var(--text);white-space:nowrap}
+.cal-strip .n b{color:var(--accent)}
+.cal-strip button.big{border-color:color-mix(in srgb,var(--accent) 40%,var(--line-2))}
+.cal-strip button.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.inf-cal{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px 0}
+.inf-day.slim .inf-cal{padding-bottom:12px}
+.inf-cal .ct{font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;border:1px solid var(--line-2);color:var(--muted);white-space:nowrap}
+.inf-cal .ct.hol{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.inf-cal .ct.blk{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+.inf-cal .ct.eve,.inf-cal .ct.sea{color:var(--text)}
+.inf-cal .ch{flex-basis:100%;font-size:13px;color:var(--muted);line-height:1.5}
+.inf-day.slim{margin-bottom:12px;background:var(--surface-2)}
+.inf-day.slim .inf-h{position:static;font-size:15px;padding:9px 14px;border-bottom-color:transparent}
+.inf-day.slim .inf-cal{padding-top:0}
+.inf-day.slim:not(:has(.inf-cal)) .inf-h{border-radius:var(--r-md)}
+.inf-day.slim .inf-h .inf-c{font-weight:500}
 .inf-day{margin-bottom:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md)}   /* 1日ずつ1枚のカード（日付の帯＋その日のイベント） */
 .inf-day.today{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .inf-h{font-size:17px;font-weight:800;padding:11px 14px;display:flex;align-items:center;gap:8px;position:sticky;top:60px;z-index:1;background:var(--surface-2);margin:-1px -1px 0;border:1px solid;border-color:inherit;border-bottom-color:var(--line);border-radius:var(--r-md) var(--r-md) 0 0;box-shadow:0 -10px 0 var(--bg)}   /* 帯にもカードと同じ枠線（上の影で消えないように） */   /* スクロールしても日付の帯は上に残る */
@@ -1333,7 +1343,6 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
     <section class="view pane" data-view="info" hidden><div class="view-body">
       <header class="view-head"><h2>情報</h2><button class="mini" data-go="home" aria-label="ホームに戻る"><i></i><span class="mini-st"></span><span class="mini-sales num pm"></span></button></header>
       <div id="infoTop"></div>
-      <div class="ana-sh inf-sh">イベント<small>神戸の主な会場・客船</small></div>
       <div class="seg inf-filt" id="infoFilt"><button data-if="main">主な</button><button data-if="all">すべて</button></div>
       <div class="inf-gf" id="infoGenre" role="group" aria-label="種類で絞り込む"></div>
       <div id="infoBody"></div>
@@ -4014,13 +4023,12 @@ const offDay = d => { const m = d.getMonth() + 1, x = d.getDate(); return d.getD
 // 給料日（25日。土日祝なら前の平日）
 const payday = (y, m) => { const d = new Date(y, m, 25); while (offDay(d)) d.setDate(d.getDate() - 1); return d; };
 
-function calHtml() {
+// 暦：連休（休みが3日以上続く）・休前日・給料日・季節の日を、日ごとのカードに重ねて出す
+function calendar() {
   const d0 = new Date(); d0.setHours(0, 0, 0, 0);
   const at = i => { const d = new Date(d0); d.setDate(d.getDate() + i); return d; };
-  const md = d => `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）`;
-  // 連休（休みが3日以上続く）：少し前から見て、今日を含むものも拾う
   const blocks = []; let cur = null;
-  for (let i = -10; i <= 130; i++) { const d = at(i);
+  for (let i = -10; i <= 140; i++) { const d = at(i);
     if (offDay(d)) { if (!cur) cur = { from: d, to: d, hol: [] }; cur.to = d; const n = jpHoliday(d); if (n && n !== '振替休日' && n !== '国民の休日' && !cur.hol.includes(n)) cur.hol.push(n); }
     else { if (cur && Math.round((cur.to - cur.from) / 864e5) >= 2) blocks.push(cur); cur = null; } }
   if (cur && Math.round((cur.to - cur.from) / 864e5) >= 2) blocks.push(cur);
@@ -4028,37 +4036,47 @@ function calHtml() {
   const bname = b => { const has = (m, x) => { for (let d = new Date(b.from); d <= b.to; d.setDate(d.getDate() + 1)) if (d.getMonth() + 1 === m && d.getDate() === x) return true; return false; };
     return has(5, 3) ? 'ゴールデンウィーク' : has(1, 1) ? '年末年始' : b.hol.includes('敬老の日') && b.hol.includes('秋分の日') ? 'シルバーウィーク' : b.hol.join('・'); };
   const inB = d => blocks.find(b => d >= b.from && d <= b.to);
-  // 今日のこと
-  const today = d0, tom = at(1), tb = inB(today), th = jpHoliday(today);
-  const now = [];
-  if (tb) now.push(`今日は<b>${esc(bname(tb) || '連休')}</b>の${len(tb)}連休・${Math.round((today - tb.from) / 864e5) + 1}日目${today.getTime() === tb.to.getTime() ? '（最終日：夕方から帰りの駅・空港が混みやすい）' : ''}`);
-  else if (th) now.push(`今日は祝日（<b>${esc(th)}</b>）`);
-  if (!offDay(today) && offDay(tom)) { const b = inB(tom); now.push(`今夜は<b>休前日</b>${b ? `（明日から${esc(bname(b) || '')}${len(b)}連休）` : jpHoliday(tom) ? `（明日は${esc(jpHoliday(tom))}）` : ''}。夜の繁華街が混みやすい`); }
-  const pd = payday(today.getFullYear(), today.getMonth());
-  if (pd.getTime() === today.getTime()) now.push('今日は<b>給料日</b>（25日）');
-  if (!now.length) now.push(offDay(today) ? '今日は休日' : `今日は平日（${WEEKDAYS[today.getDay()]}曜）`);
-  // これからの予定（約4か月）
-  const items = [];
-  for (const b of blocks) if (b.to >= today && b.from > today) { const nm = bname(b); items.push({ d: b.from, h: `${md(b.from)}〜${md(b.to)}`, n: `${nm ? esc(nm) + ' ' : ''}<b class="num">${len(b)}連休</b>`, big: len(b) >= 4 }); }
-  for (let i = 1; i <= 130; i++) { const d = at(i), n = jpHoliday(d); if (n && !inB(d)) items.push({ d, h: md(d), n: esc(n) }); }
-  for (let i = 0; i < 2; i++) { const p = payday(today.getFullYear(), today.getMonth() + i); if (p > today) items.push({ d: p, h: md(p), n: '給料日 <small>（25日。月末・金曜と重なると夜が混みやすい）</small>' }); }
-  for (const [m, x, n] of [[12, 24, 'クリスマスイブ <small>（夜の三宮・ハーバーランド）</small>'], [12, 31, '大晦日 <small>（夜〜朝の初詣：生田神社・湊川神社）</small>']]) {
-    const d = new Date(today.getFullYear(), m - 1, x); if (d < today) d.setFullYear(d.getFullYear() + 1); if ((d - today) / 864e5 <= 130 && d > today) items.push({ d, h: md(d), n }); }
-  items.sort((a, b) => a.d - b.d);
-  return `<div class="ana-card cal">
-    <h3>祝日・連休<small>祝日法から計算</small></h3>
-    <div class="cal-now">${now.map(x => `<p>${x}</p>`).join('')}</div>
-    ${items.length ? `<ul class="hol-list">${items.slice(0, 7).map(x => `<li class="${x.big ? 'big' : ''}"><span class="d num">${x.h}</span><span class="n">${x.n}</span></li>`).join('')}</ul>` : ''}
-  </div>`;
+  // その日の印（c：hol 祝日／blk 連休／eve 休前日／pay 給料日／sea 季節の日）と、営業の目安のひとこと
+  const tags = d => {
+    const out = [], hol = jpHoliday(d), b = inB(d), tom = new Date(d); tom.setDate(tom.getDate() + 1);
+    if (hol) out.push({ c: 'hol', t: hol });
+    if (b) { const i = Math.round((d - b.from) / 864e5) + 1, n = len(b), nm = bname(b);
+      out.push({ c: 'blk', t: `${nm ? nm + ' ' : ''}${n}連休・${i}日目`, h: i === n ? '連休の最終日：夕方から帰りの駅・空港が混みやすい' : i === 1 ? '連休の初日：朝の駅・空港へ向かう人が多い' : '' }); }
+    if (!offDay(d) && offDay(tom)) { const tb = inB(tom); out.push({ c: 'eve', t: '休前日', h: tb ? `明日から${len(tb)}連休。夜の繁華街が混みやすい` : '夜の繁華街が混みやすい' }); }
+    if (payday(d.getFullYear(), d.getMonth()).getTime() === d.getTime()) out.push({ c: 'pay', t: '給料日', h: '月末・金曜と重なると夜が混みやすい' });
+    const m = d.getMonth() + 1, x = d.getDate();
+    if (m === 12 && x === 24) out.push({ c: 'sea', t: 'クリスマスイブ', h: '夜の三宮・ハーバーランド' });
+    if (m === 12 && x === 31) out.push({ c: 'sea', t: '大晦日', h: '夜〜朝の初詣：生田神社・湊川神社' });
+    if (m === 1 && x === 1) out.push({ c: 'sea', t: '初詣', h: '生田神社・湊川神社・長田神社のまわり' });
+    return out;
+  };
+  // イベントがなくても出す日：祝日・連休・給料日・季節の日（休前日は、明日が祝日・連休の時だけ）
+  const notable = d => tags(d).some(t => t.c !== 'eve' || jpHoliday(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) || inB(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)));
+  // 上の帯：これからの連休と、連休にならない祝日（約4か月）
+  const ahead = [];
+  for (const b of blocks) if (b.to >= d0) ahead.push({ d: b.from < d0 ? d0 : b.from, from: b.from, to: b.to, n: bname(b), len: len(b) });
+  for (let i = 0; i <= 130; i++) { const d = at(i), n = jpHoliday(d); if (n && !inB(d)) ahead.push({ d, from: d, to: d, n, len: 1 }); }
+  ahead.sort((a, b) => a.d - b.d);
+  return { tags, notable, ahead };
 }
-
-function renderInfoTop() {
+function calStripHtml(C) {
+  const md = d => `${d.getMonth() + 1}/${d.getDate()}`, wd = d => `（${WEEKDAYS[d.getDay()]}）`;
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  if (!C.ahead.length) return '';
+  return `<div class="cal-strip" role="list" aria-label="これからの連休・祝日">${C.ahead.slice(0, 8).map(x => {
+    const on = x.from <= now && x.to >= now;
+    return `<button role="listitem" class="${x.len >= 4 ? 'big' : ''}${on ? ' on' : ''}" data-cd="${isoDay(x.d)}">
+      <span class="d num">${md(x.from)}${x.len > 1 ? `〜${md(x.to)}` : wd(x.from)}</span>
+      <span class="n">${esc(x.n || '連休')}${x.len > 1 ? ` <b class="num">${x.len}連休</b>` : ''}</span></button>`; }).join('')}</div>`;
+}
+function renderInfoTop(C) {
   const el = $('#infoTop'); if (!el) return;
-  el.innerHTML = calHtml();
+  el.innerHTML = calStripHtml(C);
 }
 
 function renderInfo() {
-  renderInfoTop();
+  const C = calendar();
+  renderInfoTop(C);
   $$('#infoFilt [data-if]').forEach(b => b.setAttribute('aria-pressed', b.dataset.if === (S.settings.infoAll ? 'all' : 'main')));
   const body = $('#infoBody');
   $('#infoGenre').hidden = true;
@@ -4078,12 +4096,19 @@ function renderInfo() {
     gs.map(g => `<button data-ig="${esc(g)}" aria-pressed="${sel.includes(g)}" style="--gc:${GENRE_C[g] || '#7D8796'}">${esc(g)}<small class="num">${cnt.get(g)}</small></button>`).join('');
   $('#infoGenre').hidden = gs.length < 2 && !sel.length;
   if (sel.length) list = list.filter(e => sel.includes(genreOf(e) || 'その他'));
-  if (!list.length) { body.innerHTML = '<div class="ana-card"><div class="ana-empty">1か月以内のイベントはありません</div></div>'; return; }
+  // 日ごと：イベントのある日＋祝日・連休などの日（イベントがなくても）
   const byDay = new Map();
   for (const e of list) { if (!byDay.has(e.date)) byDay.set(e.date, []); byDay.get(e.date).push(e); }
+  for (let d = new Date(d0); d <= end; d.setDate(d.getDate() + 1)) if (C.notable(d) && !byDay.has(key(d))) byDay.set(key(d), []);
+  if (!byDay.size) { body.innerHTML = '<div class="ana-card"><div class="ana-empty">1か月以内のイベントはありません</div></div>'; return; }
+  const days = [...byDay].sort((a, b) => a[0].localeCompare(b[0]));
   const dayLbl = k => { const d = new Date(k + 'T00:00:00'), diff = Math.round((d - d0) / 86400e3);
-    const hol = jpHoliday(d);
-    return `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）${diff === 0 ? '<em>今日</em>' : diff === 1 ? '<em>明日</em>' : ''}${hol ? `<span class="inf-hol">${esc(hol)}</span>` : ''}`; };
+    return `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）${diff === 0 ? '<em>今日</em>' : diff === 1 ? '<em>明日</em>' : ''}`; };
+  // 暦の印（祝日・連休・休前日・給料日・季節の日）と、営業の目安のひとこと（今日と明日は全部、ほかは祝日・連休・季節の日だけ）
+  const calRow = k => { const d = new Date(k + 'T00:00:00'), ts = C.tags(d), near = (d - d0) / 864e5 <= 1;
+    if (!ts.length) return '';
+    const hs = ts.filter(t => t.h && (near || t.c === 'sea' || t.c === 'blk')).map(t => t.h);
+    return `<div class="inf-cal">${ts.map(t => `<span class="ct ${t.c}">${esc(t.t)}</span>`).join('')}${hs.length ? `<span class="ch">${esc(hs[0])}</span>` : ''}</div>`; };
   const md = k => { const d = new Date(k + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}`; };
   // 時刻：開始・縦の「〜」・終了を縦に並べる（終わる時刻は迎えの目安なので太く）。終日は「〜」と終了だけ
   const wv = '<span class="wv">〜</span>';
@@ -4110,11 +4135,11 @@ function renderInfo() {
   const goodsTxt = e => `${e.goodsStart}〜${e.goodsEnd || ''}`;
   const goods = e => goodsOk(e) ? `<span class="inf-g${ps(e, e.goodsEnd || e.goodsStart)}">グッズ販売 <b class="num">${goodsTxt(e)}</b></span>` : '';
   const sub = e => e.ship && e.depart ? `<span class="inf-s">出港 ${e.departDate ? md(e.departDate) + ' ' : ''}${e.depart}</span>` : '';
-  body.innerHTML = [...byDay].map(([k, es]) => `<div class="inf-day${k === from ? ' today' : ''}" data-d="${k}">
-      <div class="inf-h ${new Date(k + 'T00:00:00').getDay() % 6 === 0 || jpHoliday(new Date(k + 'T00:00:00')) ? 'we' : ''}">${dayLbl(k)}<span class="inf-c num">${es.length}件</span></div>
-      <ul class="inf-list">${es.sort((a, b) => (a.day ? 1 : 0) - (b.day ? 1 : 0) || ((a.ship ? a.start : a.end) || '99').localeCompare((b.ship ? b.start : b.end) || '99')).map(e => `<li class="${(e.cap || 0) >= 5000 ? 'big' : ''}${evDone(e) ? ' done' : ''}" data-evi="${EVENTS.indexOf(e)}" role="button" tabindex="0">
+  body.innerHTML = days.map(([k, es]) => `<div class="inf-day${k === from ? ' today' : ''}${es.length ? '' : ' slim'}" data-d="${k}">
+      <div class="inf-h ${new Date(k + 'T00:00:00').getDay() % 6 === 0 || jpHoliday(new Date(k + 'T00:00:00')) ? 'we' : ''}">${dayLbl(k)}${es.length ? `<span class="inf-c num">${es.length}件</span>` : '<span class="inf-c">イベントなし</span>'}</div>${calRow(k)}
+      ${es.length ? `<ul class="inf-list">${es.sort((a, b) => (a.day ? 1 : 0) - (b.day ? 1 : 0) || ((a.ship ? a.start : a.end) || '99').localeCompare((b.ship ? b.start : b.end) || '99')).map(e => `<li class="${(e.cap || 0) >= 5000 ? 'big' : ''}${evDone(e) ? ' done' : ''}" data-evi="${EVENTS.indexOf(e)}" role="button" tabindex="0">
         <span class="inf-t num">${tm(e)}</span>
-        <span class="inf-b">${genreChip(e) || capChip(e) ? `<span class="inf-tags">${genreChip(e)}${capChip(e)}</span>` : ''}<span class="inf-n">${esc(evTitle(e))}</span><span class="inf-v">${esc(e.venue)}</span>${sub(e)}${goods(e)}${state(e, k)}</span></li>`).join('')}</ul></div>`).join('');
+        <span class="inf-b">${genreChip(e) || capChip(e) ? `<span class="inf-tags">${genreChip(e)}${capChip(e)}</span>` : ''}<span class="inf-n">${esc(evTitle(e))}</span><span class="inf-v">${esc(e.venue)}</span>${sub(e)}${goods(e)}${state(e, k)}</span></li>`).join('')}</ul>` : ''}</div>`).join('');
 }
 // 何のイベントか（音楽・野球・バレー・客船など）：題名・出演・会場から見分ける。分からない時は出さない
 function genreOf(e) {
@@ -4201,6 +4226,9 @@ $('#infoGenre').addEventListener('click', e => {
   S.settings.infoGenres = !g ? [] : cur.includes(g) ? cur.filter(x => x !== g) : [...cur, g];
   saveSoon(); const x = $('#infoGenre').scrollLeft; renderInfo(); $('#infoGenre').scrollLeft = x; $('#infoBody').closest('.view-body')?.scrollTo?.({ top: 0 });
 });
+// 連休・祝日の帯：その日のカードへ（1か月より先は、一覧にないので何もしない）
+$('#infoTop').addEventListener('click', e => { const b = e.target.closest('[data-cd]'); if (!b) return;
+  const el = $(`#infoBody .inf-day[data-d="${b.dataset.cd}"]`); if (!el) { toast('1か月より先なので、イベントはまだ出ていません'); return; } haptic(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 $('#infoFilt').addEventListener('click', e => { const b = e.target.closest('[data-if]'); if (!b) return; haptic(); S.settings.infoAll = b.dataset.if === 'all'; saveSoon(); renderInfo(); });
 $('#infoBody').addEventListener('click', e => { const li = e.target.closest('[data-evi]'); if (li) { haptic(); openEvent(+li.dataset.evi); } });
 // 次の営業のイベントの行 → 情報ページのその日へ
