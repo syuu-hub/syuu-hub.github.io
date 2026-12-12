@@ -1856,18 +1856,13 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
         <button class="field" id="appFee"><span class="k">アプリ内決済の時</span><span class="v num">¥0</span></button>
         <button class="field" id="appFeeOther"><span class="k">それ以外の決済の時</span><span class="v num">¥0</span></button>
       </div>
+      <div class="set-note" id="appUberNote" hidden style="margin-top:8px">Uberは「それ以外の決済の時」が端末で足される手配料です。メーターの合計には入れず、現金決済は端末の表示額との差を日報で分けます</div>
     </div>
     <div class="group">
       <div class="glabel"><span>取扱手数料</span></div>
       <div class="fields">
         <button class="field" id="appHandleIn"><span class="k">アプリ内決済の時</span><span class="v num">¥0</span></button>
         <button class="field" id="appHandle"><span class="k">それ以外の決済の時</span><span class="v num">¥0</span></button>
-      </div>
-    </div>
-    <div class="group">
-      <div class="glabel"><span>現金の手配料</span><small>0で使わない</small></div>
-      <div class="fields">
-        <button class="field" id="appCashFee"><span class="k">現金決済の時（端末の表示額との差を日報で分ける）</span><span class="v num">¥0</span></button>
       </div>
     </div>
     <div class="group">
@@ -2012,7 +2007,7 @@ const KIND = [
 // payKey = そのアプリ内の決済にあたる支払い方法（GOなら GO Pay）
 // pickup = そのアプリの迎車料金（null は会社共通の迎車料金）。GO は ¥300
 const DEFAULT_APPS = [['GO', 'cash', 100, 'gopay', 100, 'GO Pay'], ['DiDi', 'app', 0, 'app', 0, 'DiDi決済'], ['S.RIDE', 'app', 0, 'app', 0, 'S.RIDE決済'], ['Uber', 'app', 0, 'app', 0, 'Uber決済']]
-  .map(([name, defaultPay, feeOther, payKey, handleOther, payName], i) => ({ id: 'app' + i, name, defaultPay, fee: 0, feeOther, payKey, handleOther, payName, cashFee: /uber/i.test(name) ? 100 : 0 }));
+  .map(([name, defaultPay, feeOther, payKey, handleOther, payName], i) => ({ id: 'app' + i, name, defaultPay, fee: 0, feeOther, payKey, handleOther, payName, feeOther: /uber/i.test(name) ? 100 : feeOther }));
 // 歩合の段階（売上〇円以上 → 〇%）。初期値は以前の固定の表。設定で編集できる
 const DEFAULT_COMM = [[480000, 61], [465000, 60], [450000, 59], [435000, 58], [420000, 57], [405000, 56], [390000, 55], [375000, 53.5], [360000, 52], [340000, 51], [320000, 50], [0, 45]];
 const isGo = a => a.payKey === 'gopay' || a.name === 'GO';
@@ -2023,7 +2018,9 @@ const isGoName = name => /^GO$/i.test((name || '').trim());
 const defPayName = name => isGoName(name) ? 'GO Pay' : (name || 'アプリ') + '決済';
 const payNameOf = a => (a && a.payName) || defPayName(a && a.name);
 const ownPayKey = name => isGoName(name) ? 'gopay' : 'app';   // GO のアプリ内決済は GO Pay（決済方法 gopay）、ほかは app
-const appFeeFor = (cfg, pay) => (pay === appPayKey(cfg) ? cfg.fee : cfg.feeOther) || 0;
+const isUberName = name => /uber/i.test(name || '');
+// Uber の「それ以外の決済の時」の手数料は、Uber端末で足される手配料（メーターの合計には入らない）。運賃の内訳からは引かず、現金決済の日報で分ける
+const appFeeFor = (cfg, pay) => (pay === appPayKey(cfg) ? cfg.fee : isUberName(cfg.name) ? 0 : cfg.feeOther) || 0;
 const handleFeeFor = (cfg, pay) => (pay === appPayKey(cfg) ? cfg.handle : cfg.handleOther) || 0;   // 取扱手数料
 const feeInFor = () => true;   // 手数料はいつも売上に含める（売上外にしない）
 // 効率の計算に使う額：売上から高速代（売上に含めた分）を除く。売上・手取り・目標は高速代を含む売上のまま
@@ -2034,9 +2031,9 @@ const tollOut = r => r.toll && !(r.fare && r.fare.tollIn) ? r.toll : 0;   // 売
 //   U ≧ G（割引が手配料以下）：日報「現金収入」は G、手配料と割引の差（U − G）は給与で回収
 //   U ＜ G（割引が手配料より多い）：日報「現金収入」は U、差額（G − U）は日報「Uber」、給与回収なし
 // 売上（合計）はいずれも G のまま。表示額を入れていない乗車は割引なし（U = G + 100）として扱う
-// 手配料は配車アプリごとの設定（cashFee：現金決済の時の手配料。0 は「扱わない」）。Uber に限らず、手配料を設定したアプリで同じ扱い
+// 手配料は Uber の配車アプリの設定「アプリ手数料：それ以外の決済の時」（0 は「扱わない」）
 const appCfgOf = app => app && (S.settings.apps.find(a => a.id === app.id) || S.settings.apps.find(a => a.name === app.name)) || null;
-const uberFee = app => (appCfgOf(app) || {}).cashFee || 0;
+const uberFee = app => { const c = appCfgOf(app); return c && isUberName(c.name) ? c.feeOther || 0 : 0; };
 const isUberApp = app => uberFee(app) > 0;
 function uberCashOf(r, G, U, app = r.app) {
   const gross = G != null ? G : r.total + tollOut(r) + feeOut(r), fee = uberFee(app);
@@ -2114,7 +2111,8 @@ function freshState() {
 }
 // 設定の引き継ぎ：機能の変更で設定の形が変わった時は、ここで古い値を新しい設定に移す（消さずに引き継ぐ）
 try { localStorage.removeItem('taxiboard.wx.v1'); localStorage.removeItem('taxiboard.wx.v1.st'); localStorage.removeItem('taxiboard.wx'); } catch (e) {}   // 以前の天気（アメダス）の保存分を消す
-const SETTINGS_VER = 18;   // 18：現金の手配料（Uber）は配車アプリごとの設定に
+const SETTINGS_VER = 19;   // 19：Uber現金の手配料は Uber のアプリ手数料（それ以外の決済の時）で設定
+//  18：   // 18：現金の手配料（Uber）は配車アプリごとの設定に
 //  17：   // 17：割引の割合・Uber現金の手配料・歩合を設定に。はじめての人だけ最初に質問形式で設定（今までの人は済み扱い）
 //     // 16：月の目標は任意の金額だけ、1日の目標は記録からステップアップ（日単位・月の自動をやめる）   // 15：高速代も売上に含める（以前の記録は fixTollIn で直す）
 //   // 14：売上の締め日の既定を20日に（末日のままだった設定も20日に）
@@ -2197,7 +2195,8 @@ function migrateSettings(st) {
   for (const x of ['fareItems', 'pickupKinds', 'longRate', 'handiRate', 'discRound', 'extras', 'uberFee', 'taxRate', 'commission']) delete st[x];
   if (v < 17) st.setupDone = true;   // 今まで使っていた人は、最初の質問はなし（設定はそのまま）
   if (v < 18) { const f = st.uberCashFee != null ? st.uberCashFee : 100; for (const a of st.apps || []) if (a.cashFee == null) a.cashFee = /uber/i.test(a.name || '') ? f : 0; }
-  delete st.uberCashFee;   // Uber現金の手配料は配車アプリごとの設定（cashFee）に移した
+  if (v < 19) for (const a of st.apps || []) { if (/uber/i.test(a.name || '') && a.cashFee && !a.feeOther) a.feeOther = a.cashFee; delete a.cashFee; }   // 手配料は Uber のアプリ手数料（それ以外の決済の時）に
+  delete st.uberCashFee;   // Uber現金の手配料は Uber のアプリ手数料（それ以外の決済の時）に移した
   st.sv = SETTINGS_VER;
   return st;
 }
@@ -4802,7 +4801,7 @@ function renderData() {
       <span class="aside" style="color:var(--accent);font-size:13px;font-weight:700">編集</span>
     </button></li>`).join('');
   $('#appList').innerHTML = S.settings.apps.length ? S.settings.apps.map(a => `<li><button class="row" data-app-edit="${esc(a.id)}">
-      <span class="body"><div class="main">${esc(a.name)}</div><div class="sub num">既定 ${esc(payLabel(a.defaultPay, a))} ・ 手数料 ${yen((a.fee || 0) + (a.handle || 0))}／他 ${yen((a.feeOther || 0) + (a.handleOther || 0))}${a.cashFee ? ` ・ 現金の手配料 ${yen(a.cashFee)}` : ''}</div></span>
+      <span class="body"><div class="main">${esc(a.name)}</div><div class="sub num">既定 ${esc(payLabel(a.defaultPay, a))} ・ 手数料 ${yen((a.fee || 0) + (a.handle || 0))}／他 ${yen((a.feeOther || 0) + (a.handleOther || 0))}</div></span>
       <span class="aside" style="color:var(--accent);font-size:13px;font-weight:700">編集</span>
     </button></li>`).join('') : '<li class="empty">配車アプリが登録されていません。</li>';
   { const mine = S.settings.places.filter(p => !p.base).length, ed = S.settings.places.length - mine;
@@ -5444,13 +5443,13 @@ function deletePay() {
 }
 
 // 配車アプリの追加・編集
-const AE = { id: null, defaultPay: 'app', fee: 0, feeOther: 0, handle: 0, handleOther: 0, cashFee: 0, payKey: 'app' };
+const AE = { id: null, defaultPay: 'app', fee: 0, feeOther: 0, handle: 0, handleOther: 0, payKey: 'app' };
 function renderAppSheet() {
   $('#appFee .v').textContent = yen(AE.fee);
   $('#appFeeOther .v').textContent = yen(AE.feeOther);
   $('#appHandle .v').textContent = yen(AE.handleOther);
   $('#appHandleIn .v').textContent = yen(AE.handle);
-  $('#appCashFee .v').textContent = AE.cashFee ? yen(AE.cashFee) : '使わない';
+  $('#appUberNote').hidden = !isUberName($('#appName').value);
   const name = $('#appName').value.trim() || 'アプリ';
   const go = isGoName($('#appName').value);
   AE.payKey = go ? 'gopay' : 'app';   // GO のアプリ内決済は GO Pay
@@ -5466,7 +5465,7 @@ function renderAppSheet() {
 }
 function openAppEditor(id) {
   const a = id ? S.settings.apps.find(x => x.id === id) : null;
-  Object.assign(AE, { id: a ? a.id : null, defaultPay: a ? a.defaultPay : 'app', fee: a ? a.fee : 0, feeOther: a ? a.feeOther : 0, handle: a ? a.handle || 0 : 0, handleOther: a ? a.handleOther || 0 : 0, cashFee: a ? a.cashFee || 0 : 0, payKey: 'app' });
+  Object.assign(AE, { id: a ? a.id : null, defaultPay: a ? a.defaultPay : 'app', fee: a ? a.fee : 0, feeOther: a ? a.feeOther : 0, handle: a ? a.handle || 0 : 0, handleOther: a ? a.handleOther || 0 : 0, payKey: 'app' });
   $('#appTitle').textContent = a ? '配車アプリの編集' : '配車アプリの追加';
   $('#appName').value = a ? a.name : '';
   $('#appPayName').value = a ? payNameOf(a) : '';
@@ -5479,7 +5478,7 @@ function saveApp() {
   const name = $('#appName').value.trim();
   if (!name) { toast('アプリ名を入力してください'); $('#appName').focus(); return; }
   const a = AE.id && S.settings.apps.find(x => x.id === AE.id);
-  const cfg = { name, defaultPay: AE.defaultPay, fee: AE.fee, feeOther: AE.feeOther, handle: AE.handle, handleOther: AE.handleOther, cashFee: AE.cashFee || 0, payKey: ownPayKey(name), payName: isGoName(name) ? 'GO Pay' : $('#appPayName').value.trim() || defPayName(name) };
+  const cfg = { name, defaultPay: AE.defaultPay, fee: AE.fee, feeOther: AE.feeOther, handle: AE.handle, handleOther: AE.handleOther, payKey: ownPayKey(name), payName: isGoName(name) ? 'GO Pay' : $('#appPayName').value.trim() || defPayName(name) };
   if (a) Object.assign(a, cfg);
   else S.settings.apps.push({ id: uid(), ...cfg });
   save(); closeSheet($('#appSheet')); renderData();
@@ -5845,7 +5844,6 @@ $('#pickupFeeBtn').addEventListener('click', () => openNumpad('迎車料金', S.
 $('#appFee').addEventListener('click', () => openNumpad('アプリ決済の手数料', AE.fee, v => { AE.fee = v; renderAppSheet(); }));
 $('#appFeeOther').addEventListener('click', () => openNumpad('他の決済の手数料', AE.feeOther, v => { AE.feeOther = v; renderAppSheet(); }));
 $('#appHandleIn').addEventListener('click', () => openNumpad('アプリ決済の取扱手数料', AE.handle, v => { AE.handle = v; renderAppSheet(); }));
-$('#appCashFee').addEventListener('click', () => openNumpad('現金の手配料', AE.cashFee, v => { AE.cashFee = v; renderAppSheet(); }, { label: '0で使わない' }));
 $('#appHandle').addEventListener('click', () => openNumpad('他の決済の取扱手数料', AE.handleOther, v => { AE.handleOther = v; renderAppSheet(); }));
 $('#appPay').addEventListener('click', e => { const b = e.target.closest('[data-pay]'); if (b) { haptic(); AE.defaultPay = b.dataset.pay; renderAppSheet(); } });
 $('#appName').addEventListener('input', renderAppSheet);
@@ -6065,7 +6063,7 @@ function suInit() {
   const st = S.settings, T = commTiers();
   SU.W = { pickupFee: st.pickupFee || 0, longOn: !!st.longOn, longFrom: st.longFrom || 9000, longPct: pctOf(st, 'longPct'), handiPct: pctOf(st, 'handiPct'),
     pays: suPayCands().filter(p => { const d = payDef(p.k); return d && !d.hidden; }).map(p => p.k),
-    apps: st.apps.map(a => a.name), uberCashFee: (st.apps.find(a => /uber/i.test(a.name)) || { cashFee: 100 }).cashFee || 0, closingDay: st.closingDay || 0,
+    apps: st.apps.map(a => a.name), uberCashFee: (st.apps.find(a => isUberName(a.name)) || { feeOther: 100 }).feeOther || 0, closingDay: st.closingDay || 0,
     commMode: !st.commOn || !T.length ? 'off' : T.length === 1 ? 'flat' : 'tier', commFlat: T.length ? T[T.length - 1][1] : 50, commExTax: st.commExTax !== false };
 }
 const SU_STEPS = [
@@ -6132,7 +6130,7 @@ function finishSetup() {
   const keep = st.apps.filter(a => W.apps.includes(a.name));
   for (const n of W.apps) if (!keep.some(a => a.name === n)) { const d = DEFAULT_APPS.find(a => a.name === n); if (d) keep.push({ ...d, id: 'app' + uid() }); }
   st.apps = keep;
-  for (const a of st.apps) if (/uber/i.test(a.name)) a.cashFee = W.uberCashFee || 0;   // 手配料は配車アプリごとの設定
+  for (const a of st.apps) if (isUberName(a.name)) a.feeOther = W.uberCashFee || 0;   // 手配料は Uber のアプリ手数料（それ以外の決済の時）
   st.commOn = W.commMode !== 'off'; st.commExTax = !!W.commExTax;
   if (W.commMode === 'flat') st.commTiers = [[0, +W.commFlat || 0]];
   st.setupDone = true;
