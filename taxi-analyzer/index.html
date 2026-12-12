@@ -429,7 +429,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .inf-cal .ct{font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;border:1px solid var(--line-2);color:var(--muted);white-space:nowrap}
 .inf-cal .ct.hol{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .inf-cal .ct.blk{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
-.inf-cal .ct.eve,.inf-cal .ct.sea{color:var(--text)}
+.inf-cal .ct.sea{color:var(--text)}
 .inf-cal .ch{flex-basis:100%;font-size:13px;color:var(--muted);line-height:1.5}
 .inf-day.slim{margin-bottom:12px;background:var(--surface-2)}
 .inf-day.slim .inf-h{position:static;font-size:15px;padding:9px 14px;border-bottom-color:transparent}
@@ -3989,7 +3989,7 @@ function loadEvents() {
 // 情報ページ：今日から1か月のイベントを日ごとに（大きい会場・夜に終わるものが分かるように）
 const INFO = { tab: 'ev' };
 /* ============================================================
-   祝日・連休（情報タブの上）：祝日法の決まりから計算（振替休日・国民の休日も）＋年末年始。休前日の夜も出す
+   祝日・連休（情報タブの上）：祝日法の決まりから計算（振替休日・国民の休日も）＋年末年始
    ============================================================ */
 const isoDay = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
@@ -4023,7 +4023,7 @@ const offDay = d => { const m = d.getMonth() + 1, x = d.getDate(); return d.getD
 // 給料日（25日。土日祝なら前の平日）
 const payday = (y, m) => { const d = new Date(y, m, 25); while (offDay(d)) d.setDate(d.getDate() - 1); return d; };
 
-// 暦：連休（休みが3日以上続く）・休前日・給料日・季節の日を、日ごとのカードに重ねて出す
+// 暦：連休（休みが3日以上続く）・給料日・季節の日を、日ごとのカードに重ねて出す
 function calendar() {
   const d0 = new Date(); d0.setHours(0, 0, 0, 0);
   const at = i => { const d = new Date(d0); d.setDate(d.getDate() + i); return d; };
@@ -4036,13 +4036,12 @@ function calendar() {
   const bname = b => { const has = (m, x) => { for (let d = new Date(b.from); d <= b.to; d.setDate(d.getDate() + 1)) if (d.getMonth() + 1 === m && d.getDate() === x) return true; return false; };
     return has(5, 3) ? 'ゴールデンウィーク' : has(1, 1) ? '年末年始' : b.hol.includes('敬老の日') && b.hol.includes('秋分の日') ? 'シルバーウィーク' : b.hol.join('・'); };
   const inB = d => blocks.find(b => d >= b.from && d <= b.to);
-  // その日の印（c：hol 祝日／blk 連休／eve 休前日／pay 給料日／sea 季節の日）と、営業の目安のひとこと
+  // その日の印（c：hol 祝日／blk 連休／pay 給料日／sea 季節の日）と、営業の目安のひとこと
   const tags = d => {
-    const out = [], hol = jpHoliday(d), b = inB(d), tom = new Date(d); tom.setDate(tom.getDate() + 1);
+    const out = [], hol = jpHoliday(d), b = inB(d);
     if (hol) out.push({ c: 'hol', t: hol });
     if (b) { const i = Math.round((d - b.from) / 864e5) + 1, n = len(b), nm = bname(b);
       out.push({ c: 'blk', t: `${nm ? nm + ' ' : ''}${n}連休・${i}日目`, h: i === n ? '連休の最終日：夕方から帰りの駅・空港が混みやすい' : i === 1 ? '連休の初日：朝の駅・空港へ向かう人が多い' : '' }); }
-    if (!offDay(d) && offDay(tom)) { const tb = inB(tom); out.push({ c: 'eve', t: '休前日', h: tb ? `明日から${len(tb)}連休。夜の繁華街が混みやすい` : '夜の繁華街が混みやすい' }); }
     if (payday(d.getFullYear(), d.getMonth()).getTime() === d.getTime()) out.push({ c: 'pay', t: '給料日', h: '月末・金曜と重なると夜が混みやすい' });
     const m = d.getMonth() + 1, x = d.getDate();
     if (m === 12 && x === 24) out.push({ c: 'sea', t: 'クリスマスイブ', h: '夜の三宮・ハーバーランド' });
@@ -4050,8 +4049,8 @@ function calendar() {
     if (m === 1 && x === 1) out.push({ c: 'sea', t: '初詣', h: '生田神社・湊川神社・長田神社のまわり' });
     return out;
   };
-  // イベントがなくても出す日：祝日・連休・給料日・季節の日（休前日は、明日が祝日・連休の時だけ）
-  const notable = d => tags(d).some(t => t.c !== 'eve' || jpHoliday(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) || inB(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)));
+  // イベントがなくても出す日：祝日・連休・給料日・季節の日
+  const notable = d => tags(d).length > 0;
   // 上の帯：これからの連休と、連休にならない祝日（約4か月）
   const ahead = [];
   for (const b of blocks) if (b.to >= d0) ahead.push({ d: b.from < d0 ? d0 : b.from, from: b.from, to: b.to, n: bname(b), len: len(b) });
@@ -4104,7 +4103,7 @@ function renderInfo() {
   const days = [...byDay].sort((a, b) => a[0].localeCompare(b[0]));
   const dayLbl = k => { const d = new Date(k + 'T00:00:00'), diff = Math.round((d - d0) / 86400e3);
     return `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）${diff === 0 ? '<em>今日</em>' : diff === 1 ? '<em>明日</em>' : ''}`; };
-  // 暦の印（祝日・連休・休前日・給料日・季節の日）と、営業の目安のひとこと（今日と明日は全部、ほかは祝日・連休・季節の日だけ）
+  // 暦の印（祝日・連休・給料日・季節の日）と、営業の目安のひとこと（今日と明日は全部、ほかは祝日・連休・季節の日だけ）
   const calRow = k => { const d = new Date(k + 'T00:00:00'), ts = C.tags(d), near = (d - d0) / 864e5 <= 1;
     if (!ts.length) return '';
     const hs = ts.filter(t => t.h && (near || t.c === 'sea' || t.c === 'blk')).map(t => t.h);
