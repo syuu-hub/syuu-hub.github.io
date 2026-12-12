@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11",
+ "updated": "2026-12-12",
  "status": {
   "world": 11,
   "kih": 25,
@@ -12,45 +12,6 @@
   "ships": 47
  },
  "events": [
-  {
-   "date": "2026-12-11",
-   "start": "09:00",
-   "end": "17:00",
-   "venue": "中突堤旅客ターミナル",
-   "cap": 2100,
-   "title": "客船 飛鳥Ⅲ",
-   "ship": true,
-   "depart": "17:00",
-   "from": "高知",
-   "to": "神戸",
-   "tons": 52265,
-   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
-   "src": "ships"
-  },
-  {
-   "date": "2026-12-11",
-   "start": "18:30",
-   "end": "21:00",
-   "venue": "神戸文化ホール 中ホール",
-   "cap": 900,
-   "title": "劇団民藝 「ローズのジレンマ」",
-   "open": "18:00",
-   "price": "6,500円・指定席・会員",
-   "contact": "神戸演劇鑑賞会 078-381-8244",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-12-11",
-   "start": null,
-   "end": "17:00",
-   "venue": "神戸国際展示場",
-   "cap": 5000,
-   "title": "進路フェスタ in 神戸会場",
-   "day": true,
-   "contact": "株式会社 さんぽう",
-   "url": "https://www.sanpou-s.net/edu-event/detail/612/",
-   "src": "kcc"
-  },
   {
    "date": "2026-12-12",
    "start": "13:30",
