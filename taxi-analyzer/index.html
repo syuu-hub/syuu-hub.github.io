@@ -446,7 +446,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .su-back{flex:none;height:60px;padding:0 20px}
 /* 祝日・連休（情報タブの上） */
 .inf-day{scroll-margin-top:84px}
-.cal-strip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px}   /* これからの連休・祝日（横に続く） */
+.cal-strip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}   /* これからの連休・祝日（横に続く） */
 .cal-strip::-webkit-scrollbar{display:none}
 .cal-strip button{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 12px;border-radius:var(--r-sm);border:1px solid var(--line-2);background:var(--surface);text-align:left}
 .cal-strip .d{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
