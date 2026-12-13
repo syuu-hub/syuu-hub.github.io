@@ -161,7 +161,7 @@ svg{display:block}
 .tab-btn[aria-current="page"]::before{content:"";position:absolute;top:-1px;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
 
 /* 一覧系の画面 */
-.view.pane{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.view.pane{overflow-y:auto;overflow-x:hidden;overscroll-behavior-x:none;-webkit-overflow-scrolling:touch}   /* 縦だけスクロール（端数の幅で横に少し動かないように） */
 .view-body{max-width:960px;margin:0 auto;padding-bottom:24px}
 .view-head{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;margin-bottom:8px}
 .view-head h2{font-size:22px;font-weight:800}
