@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-12",
+ "updated": "2026-12-13",
  "status": {
   "world": 11,
-  "kih": 25,
+  "kih": 24,
   "bunka": 32,
   "kcc": 16,
   "vissel": 3,
@@ -12,56 +12,6 @@
   "ships": 47
  },
  "events": [
-  {
-   "date": "2026-12-12",
-   "start": "13:30",
-   "end": "16:00",
-   "venue": "神戸文化ホール 中ホール",
-   "cap": 900,
-   "title": "劇団民藝 「ローズのジレンマ」",
-   "open": "13:00",
-   "price": "6,500円・指定席・会員",
-   "contact": "神戸演劇鑑賞会 078-381-8244",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-12-12",
-   "start": "14:00",
-   "end": "16:30",
-   "venue": "神戸国際会館こくさいホール",
-   "cap": 2000,
-   "title": "ミュージカル『ALICE〜不思議の国のアリスより〜』",
-   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2169",
-   "performer": "【CAST】 アリス：田中夢羽 ハートの女王：藤田朋子 帽子屋ハッター：ROLLY チェシャ猫：土屋アンナ 白ウサギ：吉田要士 チャールズ：松村雄基",
-   "price": "SS席 12,000円 S席 10,000円 A席 8,000円 （全席指定、税込）",
-   "contact": "神戸国際会館 078‐231‐8162",
-   "open": "13:00",
-   "src": "kih"
-  },
-  {
-   "date": "2026-12-12",
-   "start": "14:30",
-   "end": "17:00",
-   "venue": "神戸文化ホール 大ホール",
-   "cap": 2000,
-   "title": "主催公演情報主催公演 市民の第九2026",
-   "open": "13:45",
-   "price": "【全席自由】前売3,000円 当日3,500円 友の会2,500円",
-   "contact": "（公財）神戸市民文化振興財団",
-   "url": "https://www.kobe-bunka.jp/hall/schedule/event/20753/",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-12-12",
-   "start": "17:00",
-   "end": "19:30",
-   "venue": "ワールド記念ホール",
-   "cap": 8000,
-   "title": "LUNA SEA TOUR 2026 UNENDING JOURNEY ーTO RISEー",
-   "contact": "ｷｮｰﾄﾞｰｲﾝﾌｫﾒｰｼｮﾝ （12:00〜17:00 土日祝休業） 0570-200-888",
-   "url": "https://www.lunasea.jp/",
-   "src": "world"
-  },
   {
    "date": "2026-12-13",
    "start": "09:00",
