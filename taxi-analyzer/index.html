@@ -1157,6 +1157,9 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .adv .cat{flex:none;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
 .adv .t{font-size:15px;font-weight:700;line-height:1.45;word-break:auto-phrase}
 .adv .why{font-size:13px;color:var(--muted);line-height:1.6;word-break:auto-phrase}
+.adv .src{font-size:11px;color:var(--faint);text-align:right}
+.ana-src{display:flex;flex-wrap:wrap;align-items:baseline;font-size:12px;color:var(--faint);margin:-2px 0 12px}
+.ana-src b{font-weight:700;color:var(--muted)}
 .adv .act{font-size:14px;line-height:1.6;padding:8px 10px;border-radius:var(--r-sm);background:var(--surface-2);word-break:auto-phrase}
 .adv .act b{color:var(--accent)}
 .adv .gain{font-size:12px;color:var(--accent);font-weight:700}
@@ -4627,7 +4630,13 @@ function renderAnalysis() {
   const heatTake = bestBlock ? `一番は ${WEEKDAYS[bestBlock.d]}曜 ${bestBlock.b.label}時${dwDay && DW.length >= 2 ? `・1日では${WEEKDAYS[dwDay.dw]}曜` : ''}` : '';
   const plTake = plRows.length ? `${ps.label}の1位は ${esc(placeShort(plRows[0]))}` : '';
 
+  // 何日・何件の記録から出した数字か（期間は最初と最後の営業日）
+  const srcHtml = (() => { const a = new Date(D[0].t), b = new Date(D[D.length - 1].t), ny = new Date().getFullYear();
+    const f = (d, y) => `${y ? d.getFullYear() + '/' : ''}${d.getMonth() + 1}/${d.getDate()}`;
+    const y = a.getFullYear() !== b.getFullYear() || b.getFullYear() !== ny;
+    return `<div class="ana-src num"><span>${f(a, y)}〜${f(b, y)}</span><span>・</span><b>${D.length}日</b><span>・</span><b>${A.rides.length.toLocaleString()}件</b><span>の記録から</span></div>`; })();
   body.innerHTML = `
+    ${srcHtml}
     ${plan}
     <div id="advSlot"></div>
     ${reviewHtml()}
@@ -4778,8 +4787,9 @@ function renderAdvice() {
         <div class="t">${a.t}</div>
         <div class="why">${a.why}</div>
         <div class="act">${a.act}</div>
+        ${i ? '' : `<div class="src num">直近90日の ${R.D}日・${R.n.toLocaleString()}件から</div>`}
       </div>${i === 0 && R.items.length > 1 ? '<div class="ana-sh">ほかにできること</div>' : ''}`).join('')
-      + (slot ? '' : '<div class="ana-note">見込みは直近90日の記録からのおおよその目安です</div>');
+      + (slot ? '' : `<div class="ana-note">見込みは直近90日（${R.D}日・${R.n.toLocaleString()}件）の記録からのおおよその目安です</div>`);
   body.innerHTML = cards;
 }
 
