@@ -4629,7 +4629,7 @@ function renderAnalysis() {
     ${fold('heat', 'いつ稼げるか', heatTake, `<div class="tipgrp">
       <div class="vc-h">1時間あたりの売上（千円）</div>
       <div class="heat-wrap"><div class="heat" style="grid-template-columns:1.5em repeat(${heatCols.length},minmax(${heatCols.length > 8 ? 30 : 0}px,1fr))">
-        <span></span>${heatCols.map(b => `<span class="c num${b.hs.includes(NOW_H.h) ? ' now' : ''}">${b.head}</span>`).join('')}
+        <span></span>${heatCols.map(b => `<span class="c num${HEAT_ALL.on && b.hs.includes(NOW_H.h) ? ' now' : ''}">${b.head}</span>`).join('')}
         <span class="r all">全</span>${allBlocks.filter(c => heatCols.includes(c.b)).map(c => c.rate == null
           ? `<button class="na" aria-pressed="false" data-tip="全曜日 ${c.b.label}時　記録なし"></button>`
           : `<button class="${heatLv(c.rate / Math.max(1, perHour)).cls} all num" aria-pressed="false" data-tip="全曜日 ${c.b.label}時　${yen(Math.round(c.rate))}/時　平均の${(c.rate / Math.max(1, perHour)).toFixed(1)}倍">${(c.rate / 1000).toFixed(c.rate >= 10000 ? 0 : 1)}</button>`).join('')}
@@ -4637,7 +4637,7 @@ function renderAnalysis() {
         ${!HEAT_ALL.on && !A.duty[NOW_H.d].some(x => x > 0) ? `<span class="none">${WEEKDAYS[NOW_H.d]}曜の記録はまだありません</span>` : ''}
         ${(() => { let row = 3; return WEEKDAYS.split('').map((w, d) => { if (!A.duty[d].some(x => x > 0) || (!HEAT_ALL.on && d !== NOW_H.d)) return ''; row++;
           // 今日の曜日の行：後ろに薄い帯（帯と同じ行のマスは位置を決めて重ねる）
-          const td = d === NOW_H.d, at = i => td ? ` style="grid-row:${row};grid-column:${i}"` : '';
+          const td = d === NOW_H.d && HEAT_ALL.on, at = i => td ? ` style="grid-row:${row};grid-column:${i}"` : '';   // 強調は各曜日を開いた時だけ
           return (td ? `<span class="rowhl" style="grid-row:${row}"></span>` : '') + `<span class="r${td ? ' now' : ''}"${at(1)}>${w}</span>` + heatCols.map((b, bi) => {
           const nw = td && b.hs.includes(NOW_H.h) ? ' now' : '', pos = at(bi + 2);
           const c = blocks.find(x => x.d === d && x.b === b);
@@ -4648,7 +4648,7 @@ function renderAnalysis() {
         }).join(''); }).join(''); })()}
       </div></div>
       ${WEEKDAYS.split('').filter((w, d) => A.duty[d].some(x => x > 0)).length > 1 ? `<button class="heat-more" data-heat-all aria-expanded="${HEAT_ALL.on}">${HEAT_ALL.on ? '今日の曜日だけにする' : '各曜日を見る'}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${HEAT_ALL.on ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button>` : ''}
-      <div class="heat-legend"><span>平均より低い</span><span class="scale">${HEAT_LV.toReversed().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>高い</span><span class="avg">上の「全」はすべての曜日をまとめた値。色の帯は今日の曜日、金色の枠は今の時間</span></div>
+      <div class="heat-legend"><span>平均より低い</span><span class="scale">${HEAT_LV.toReversed().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>高い</span><span class="avg">上の「全」はすべての曜日をまとめた値${HEAT_ALL.on ? '。色の帯は今日の曜日、金色の枠は今の時間' : ''}</span></div>
       <div class="ana-tip"></div></div>
       ${dowHtml}
 `)}
