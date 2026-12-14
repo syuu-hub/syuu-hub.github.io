@@ -539,7 +539,6 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .evr .v{overflow-wrap:anywhere}
 .ev-links{display:grid;gap:8px;margin-top:14px}
 .ev-link{width:100%;text-decoration:none;color:var(--text)}
-.heat button.now{box-shadow:inset 0 0 0 2px var(--accent)}   /* 今日の今の時間 */
 .heat .r.now,.heat .c.now{color:var(--accent)}
 .heat .none{grid-column:1/-1;font-size:13px;color:var(--faint);padding:8px 2px}
 .heat-more{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:40px;margin-top:8px;border-radius:var(--r-sm);border:1px solid var(--line-2);font-size:14px;font-weight:700;color:var(--muted)}
@@ -594,7 +593,6 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .pd-grid > span.r{font-size:11px;color:var(--muted)}
 .pd-grid > span.pd-band{background:var(--accent-soft);margin:-3px;border-radius:7px;min-height:0}   /* 今日の曜日の行・今の時間の列の帯（マスの後ろ） */
 .pd-grid > span.c.now,.pd-grid > span.r.now{color:var(--accent)}
-.pd-grid > span.now:not(.c):not(.r){box-shadow:inset 0 0 0 2px var(--accent)}   /* 今の時間のマス */
 .pd-best{font-size:12px;color:var(--muted);text-align:right}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .kpi{background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);padding:var(--tile-pad);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}   /* 項目・金額を上下左右とも中央に */
@@ -4675,7 +4673,7 @@ function renderAnalysis() {
         }).join(''); }).join(''); })()}
       </div></div>
       ${WEEKDAYS.split('').filter((w, d) => A.duty[d].some(x => x > 0)).length > 1 ? `<button class="heat-more" data-heat-all aria-expanded="${HEAT_ALL.on}">${HEAT_ALL.on ? '今日の曜日だけにする' : '各曜日を見る'}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${HEAT_ALL.on ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button>` : ''}
-      <div class="heat-legend"><span>平均より低い</span><span class="scale">${HEAT_LV.toReversed().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>高い</span><span class="avg">上の「全」はすべての曜日をまとめた値${HEAT_ALL.on ? '。色の帯は今日の曜日と今の時間、金色の枠は今' : '。金色の背景は今の時間'}</span></div>
+      <div class="heat-legend"><span>平均より低い</span><span class="scale">${HEAT_LV.toReversed().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>高い</span><span class="avg">上の「全」はすべての曜日をまとめた値${HEAT_ALL.on ? '。色の帯は今日の曜日と今の時間' : '。金色の背景は今の時間'}</span></div>
       <div class="ana-tip"></div></div>
       ${dowHtml}
 `)}
