@@ -541,8 +541,10 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .ev-link{width:100%;text-decoration:none;color:var(--text)}
 .heat button.now{box-shadow:inset 0 0 0 2px var(--accent)}   /* 今日の今の時間 */
 .heat .r.now,.heat .c.now{color:var(--accent)}
+.heat .none{grid-column:1/-1;font-size:13px;color:var(--faint);padding:8px 2px}
+.heat-more{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:40px;margin-top:8px;border-radius:var(--r-sm);border:1px solid var(--line-2);font-size:14px;font-weight:700;color:var(--muted)}
 .heat .rowhl{grid-column:1/-1;margin:-3px -4px;border-radius:9px;background:var(--accent-soft)}   /* 今日の曜日の行の帯（マスの後ろ） */
-.heat-wrap{padding:0 4px}
+.heat-wrap{padding:0 4px 4px}
 .hls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
 .hl{background:var(--accent-soft);border:1px solid rgba(255,176,32,.35);border-radius:var(--r-md);padding:12px 8px;min-width:0;text-align:center}
 .hl .k{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -4443,6 +4445,7 @@ function kindEff(rides, effOf, perHour, minN = 3) {
 // 乗車地ランキングの詳細（タップで開閉）：その場所で乗せた回数を曜日×時間帯（3時間ごと）の表で
 const PL_OPEN = new Set();
 const NOW_H = { d: 0, h: 0 };
+const HEAT_ALL = { on: false };   // いつ稼げるか：各曜日を開いているか（ふだんは今日の曜日だけ）
 function placeDetail(c, rideOf) {
   const g = Array.from({ length: 7 }, () => new Array(HEAT_BLOCKS.length).fill(0));
   for (const id of c.ids) {
@@ -4630,8 +4633,9 @@ function renderAnalysis() {
         <span class="r all">全</span>${allBlocks.filter(c => heatCols.includes(c.b)).map(c => c.rate == null
           ? `<button class="na" aria-pressed="false" data-tip="全曜日 ${c.b.label}時　記録なし"></button>`
           : `<button class="${heatLv(c.rate / Math.max(1, perHour)).cls} all num" aria-pressed="false" data-tip="全曜日 ${c.b.label}時　${yen(Math.round(c.rate))}/時　平均の${(c.rate / Math.max(1, perHour)).toFixed(1)}倍">${(c.rate / 1000).toFixed(c.rate >= 10000 ? 0 : 1)}</button>`).join('')}
-        <span class="sep">曜日ごと</span>
-        ${(() => { let row = 3; return WEEKDAYS.split('').map((w, d) => { if (!A.duty[d].some(x => x > 0)) return ''; row++;
+        <span class="sep">${HEAT_ALL.on ? '曜日ごと' : `今日（${WEEKDAYS[NOW_H.d]}曜）`}</span>
+        ${!HEAT_ALL.on && !A.duty[NOW_H.d].some(x => x > 0) ? `<span class="none">${WEEKDAYS[NOW_H.d]}曜の記録はまだありません</span>` : ''}
+        ${(() => { let row = 3; return WEEKDAYS.split('').map((w, d) => { if (!A.duty[d].some(x => x > 0) || (!HEAT_ALL.on && d !== NOW_H.d)) return ''; row++;
           // 今日の曜日の行：後ろに薄い帯（帯と同じ行のマスは位置を決めて重ねる）
           const td = d === NOW_H.d, at = i => td ? ` style="grid-row:${row};grid-column:${i}"` : '';
           return (td ? `<span class="rowhl" style="grid-row:${row}"></span>` : '') + `<span class="r${td ? ' now' : ''}"${at(1)}>${w}</span>` + heatCols.map((b, bi) => {
@@ -4643,6 +4647,7 @@ function renderAnalysis() {
             data-tip="${w}曜 ${b.label}時　${yen(Math.round(c.rate))}/時　平均の${ratio.toFixed(1)}倍">${(c.rate / 1000).toFixed(c.rate >= 10000 ? 0 : 1)}</button>`;
         }).join(''); }).join(''); })()}
       </div></div>
+      ${WEEKDAYS.split('').filter((w, d) => A.duty[d].some(x => x > 0)).length > 1 ? `<button class="heat-more" data-heat-all aria-expanded="${HEAT_ALL.on}">${HEAT_ALL.on ? '今日の曜日だけにする' : '各曜日を見る'}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${HEAT_ALL.on ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button>` : ''}
       <div class="heat-legend"><span>平均より低い</span><span class="scale">${HEAT_LV.toReversed().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>高い</span><span class="avg">上の「全」はすべての曜日をまとめた値。色の帯は今日の曜日、金色の枠は今の時間</span></div>
       <div class="ana-tip"></div></div>
       ${dowHtml}
@@ -4765,6 +4770,7 @@ function renderAdvice() {
 }
 
 $('#anaBody').addEventListener('click', e => { const b = e.target.closest('[data-ps]'); if (!b) return; haptic(); S.settings.anaPlace = b.dataset.ps; saveSoon(); renderAnalysis(); });
+$('#anaBody').addEventListener('click', e => { const b = e.target.closest('[data-heat-all]'); if (!b) return; haptic(); HEAT_ALL.on = !HEAT_ALL.on; renderAnalysis(); });
 $('#anaBody').addEventListener('click', e => { const el = e.target.closest('[data-tip]'); if (el) { haptic(); anaTip(el, el.dataset.tip); } });
 $('#anaBody').addEventListener('click', e => {
   const li = e.target.closest('.prank li[data-pl]'); if (!li) return;
