@@ -543,8 +543,8 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .heat .r.now,.heat .c.now{color:var(--accent)}
 .heat .none{grid-column:1/-1;font-size:13px;color:var(--faint);padding:8px 2px}
 .heat-more{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:40px;margin-top:8px;border-radius:var(--r-sm);border:1px solid var(--line-2);font-size:14px;font-weight:700;color:var(--muted)}
-.heat .colhl{margin:-3px;border-radius:9px;background:var(--accent-soft)}   /* 今の時間の列の帯（閉じている時） */
-.heat .rowhl{grid-column:1/-1;margin:-3px -4px;border-radius:9px;background:var(--accent-soft)}   /* 今日の曜日の行の帯（マスの後ろ） */
+.heat .colhl{margin:-3px;border-radius:9px;background:var(--accent-soft)}   /* 今の時間の列の帯 */
+.heat .rowhl{grid-column:1/-1;margin:-3px -4px;border-radius:9px;background:var(--accent-soft)}   /* 今日の曜日の行・今の時間の列の帯（マスの後ろ） */
 .heat-wrap{padding:4px;margin:-4px -4px 0}   /* 帯（今日の行・今の時間の列）が端で切れないように */
 .hls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
 .hl{background:var(--accent-soft);border:1px solid rgba(255,176,32,.35);border-radius:var(--r-md);padding:12px 8px;min-width:0;text-align:center}
@@ -592,7 +592,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .pd-grid > span{display:flex;align-items:center;justify-content:center;min-height:26px;border-radius:4px;font-size:12px;font-weight:800;background:var(--surface-3)}
 .pd-grid > span.c,.pd-grid > span.r,.pd-grid > span:first-child{background:none;font-size:10px;font-weight:600;color:var(--faint);min-height:0}
 .pd-grid > span.r{font-size:11px;color:var(--muted)}
-.pd-grid > span.hl{background:var(--accent-soft);margin:-3px;border-radius:7px;min-height:0}   /* 今日の曜日の行の帯（マスの後ろ） */
+.pd-grid > span.pd-band{background:var(--accent-soft);margin:-3px;border-radius:7px;min-height:0}   /* 今日の曜日の行・今の時間の列の帯（マスの後ろ） */
 .pd-grid > span.c.now,.pd-grid > span.r.now{color:var(--accent)}
 .pd-grid > span.now:not(.c):not(.r){box-shadow:inset 0 0 0 2px var(--accent)}   /* 今の時間のマス */
 .pd-best{font-size:12px;color:var(--muted);text-align:right}
@@ -4467,14 +4467,16 @@ function placeDetail(c, rideOf) {
   const P = (r, cl) => ` style="grid-row:${r};grid-column:${cl}"`;
   let best = null, hl = '';
   const rows = [1, 2, 3, 4, 5, 6, 0].filter(d => g[d].some(x => x)).map((d, ri) => { const R = ri + 2, td = d === NOW_H.d;
-    if (td) hl = `<span class="hl"${P(R, '1/-1')}></span>`;   // 今日の曜日の行：後ろに薄い帯
+    if (td) hl = `<span class="pd-band"${P(R, '1/-1')}></span>`;   // 今日の曜日の行：後ろに薄い帯
     return `<span class="r${td ? ' now' : ''}"${P(R, 1)}>${WEEKDAYS[d]}</span>` + cols.map((i, ci) => { const n = g[d][i];
       if (n === mx && (!best)) best = { d, i };
       const cl = td && isNow(i) ? 'now' : '';   // 多いマスの枠はなし（色の濃さで分かる）
       return `<span class="${cl}"${P(R, ci + 2).slice(0, -1)};${n ? `background:rgba(255,176,32,${(0.12 + 0.6 * n / mx).toFixed(2)})` : ''}">${n || ''}</span>`;
     }).join(''); }).join('');
+  const nc = cols.findIndex(isNow), nRows = [1, 2, 3, 4, 5, 6, 0].filter(d => g[d].some(x => x)).length;
+  if (nc >= 0) hl = `<span class="pd-band"${P(`1/${nRows + 2}`, nc + 2)}></span>` + hl;   // 今の時間の列：後ろに薄い帯
   return `<div class="pdet">
-      <div class="pd-grid num" style="grid-template-columns:1.4em repeat(${cols.length},minmax(${cols.length > 8 ? 26 : 0}px,1fr))"><span${P(1, 1)}></span>${cols.map((i, ci) => `<span class="c${isNow(i) ? ' now' : ''}"${P(1, ci + 2)}>${HEAT_BLOCKS[i].head}</span>`).join('')}${hl}${rows}</div>
+      <div class="pd-grid num" style="grid-template-columns:1.4em repeat(${cols.length},minmax(${cols.length > 8 ? 26 : 0}px,1fr))">${hl}<span class="c"${P(1, 1)}></span>${cols.map((i, ci) => `<span class="c${isNow(i) ? ' now' : ''}"${P(1, ci + 2)}>${HEAT_BLOCKS[i].head}</span>`).join('')}${rows}</div>
       ${best ? `<div class="pd-best">多い ${WEEKDAYS[best.d]}曜 ${HEAT_BLOCKS[best.i].label}時</div>` : ''}
     </div>`;
 }
@@ -4624,9 +4626,11 @@ function renderAnalysis() {
   const fold = (id, title, take, inner, cls = '') => `<div class="ana-card ana-fold ${cls}" data-af="${id}">
       <div class="af-h"><span class="t">${title}</span><span class="tk">${take}</span></div><div class="af-b">${inner}</div></div>`;
   // 閉じている時：今の時間の列の後ろに帯（見出し〜今日の行）。帯と重ねるため、マスはすべて位置を決めて置く
-  const P = (r, c) => HEAT_ALL.on ? '' : ` style="grid-row:${r};grid-column:${c}"`;
+  const P = (r, c) => ` style="grid-row:${r};grid-column:${c}"`;   // 帯（列・行）と重ねるので、すべてのマスの位置を決める
   const nowCol = heatCols.findIndex(b => b.hs.includes(NOW_H.h));
-  const colHl = !HEAT_ALL.on && nowCol >= 0 ? `<span class="colhl" style="grid-row:1/5;grid-column:${nowCol + 2}"></span>` : '';
+  // 今の時間の列：後ろに薄い帯（開いている時は今日の行の帯と交わる）。最後の行まで
+  const heatRows = HEAT_ALL.on ? 3 + WEEKDAYS.split('').filter((w, d) => A.duty[d].some(x => x > 0)).length : 4;
+  const colHl = nowCol >= 0 ? `<span class="colhl" style="grid-row:1/${heatRows + 1};grid-column:${nowCol + 2}"></span>` : '';
   const heatTake = bestBlock ? `一番は ${WEEKDAYS[bestBlock.d]}曜 ${bestBlock.b.label}時${dwDay && DW.length >= 2 ? `・1日では${WEEKDAYS[dwDay.dw]}曜` : ''}` : '';
   const plTake = plRows.length ? `${ps.label}の1位は ${esc(placeShort(plRows[0]))}` : '';
 
@@ -4660,7 +4664,7 @@ function renderAnalysis() {
         ${!HEAT_ALL.on && !A.duty[NOW_H.d].some(x => x > 0) ? `<span class="none"${P(4, '1/-1')}>${WEEKDAYS[NOW_H.d]}曜の記録はまだありません</span>` : ''}
         ${(() => { let row = 3; return WEEKDAYS.split('').map((w, d) => { if (!A.duty[d].some(x => x > 0) || (!HEAT_ALL.on && d !== NOW_H.d)) return ''; row++;
           // 今日の曜日の行：後ろに薄い帯（帯と同じ行のマスは位置を決めて重ねる）
-          const td = d === NOW_H.d && HEAT_ALL.on, at = i => td || !HEAT_ALL.on ? ` style="grid-row:${row};grid-column:${i}"` : '';   // 行の強調は各曜日を開いた時だけ
+          const td = d === NOW_H.d && HEAT_ALL.on, at = i => ` style="grid-row:${row};grid-column:${i}"`;   // 行の強調は各曜日を開いた時だけ
           return (td ? `<span class="rowhl" style="grid-row:${row}"></span>` : '') + `<span class="r${td ? ' now' : ''}"${at(1)}>${w}</span>` + heatCols.map((b, bi) => {
           const nw = td && b.hs.includes(NOW_H.h) ? ' now' : '', pos = at(bi + 2);
           const c = blocks.find(x => x.d === d && x.b === b);
@@ -4671,7 +4675,7 @@ function renderAnalysis() {
         }).join(''); }).join(''); })()}
       </div></div>
       ${WEEKDAYS.split('').filter((w, d) => A.duty[d].some(x => x > 0)).length > 1 ? `<button class="heat-more" data-heat-all aria-expanded="${HEAT_ALL.on}">${HEAT_ALL.on ? '今日の曜日だけにする' : '各曜日を見る'}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${HEAT_ALL.on ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button>` : ''}
-      <div class="heat-legend"><span>平均より低い</span><span class="scale">${HEAT_LV.toReversed().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>高い</span><span class="avg">上の「全」はすべての曜日をまとめた値${HEAT_ALL.on ? '。色の帯は今日の曜日、金色の枠は今の時間' : '。金色の背景は今の時間'}</span></div>
+      <div class="heat-legend"><span>平均より低い</span><span class="scale">${HEAT_LV.toReversed().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>高い</span><span class="avg">上の「全」はすべての曜日をまとめた値${HEAT_ALL.on ? '。色の帯は今日の曜日と今の時間、金色の枠は今' : '。金色の背景は今の時間'}</span></div>
       <div class="ana-tip"></div></div>
       ${dowHtml}
 `)}
