@@ -587,12 +587,15 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .prank li.open{background:var(--surface-2);margin:0 -8px;padding:10px 8px}
 .prank .pdet{display:none;grid-column:1 / -1;margin-top:10px}
 .prank li.open .pdet{display:grid;gap:6px}
-.pdet{overflow-x:auto}
+.pdet{overflow-x:auto;padding:3px;margin-left:-3px;margin-right:-3px}   /* 帯が端で切れないように */
 .pd-grid{display:grid;grid-template-columns:1.4em repeat(8,minmax(0,1fr));gap:2px}
 .pd-grid > span{display:flex;align-items:center;justify-content:center;min-height:26px;border-radius:4px;font-size:12px;font-weight:800;background:var(--surface-3)}
 .pd-grid > span.c,.pd-grid > span.r,.pd-grid > span:first-child{background:none;font-size:10px;font-weight:600;color:var(--faint);min-height:0}
 .pd-grid > span.r{font-size:11px;color:var(--muted)}
 .pd-grid > span.mx{box-shadow:inset 0 0 0 2px var(--text)}
+.pd-grid > span.hl{background:var(--accent-soft);margin:-3px;border-radius:7px;min-height:0}   /* 今日の曜日の行の帯（マスの後ろ） */
+.pd-grid > span.c.now,.pd-grid > span.r.now{color:var(--accent)}
+.pd-grid > span.now:not(.c):not(.r){box-shadow:inset 0 0 0 2px var(--accent)}   /* 今の時間のマス */
 .pd-best{font-size:12px;color:var(--muted);text-align:right}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .kpi{background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);padding:var(--tile-pad);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}   /* 項目・金額を上下左右とも中央に */
@@ -4452,17 +4455,23 @@ function placeDetail(c, rideOf) {
   for (const id of c.ids) {
     const r = rideOf.get(id); if (!r) continue;
     const d = new Date(r.start || r.ts), bi = HEAT_BLOCKS.findIndex(b => b.hs.includes(d.getHours()));
+    if (d.getHours() < 5) d.setDate(d.getDate() - 1);   // 曜日は5時始まり（深夜は前の日の続き。いつ稼げるかと同じ）
     g[d.getDay()][bi]++;
   }
   const mx = Math.max(...g.flat(), 1);
   const cols = HEAT_BLOCKS.map((b, i) => i).filter(i => g.some(row => row[i]));   // 記録のない時間は出さない
-  let best = null;
-  const rows = [1, 2, 3, 4, 5, 6, 0].filter(d => g[d].some(x => x)).map(d => `<span class="r">${WEEKDAYS[d]}</span>` + cols.map(i => { const n = g[d][i];
-    if (n === mx && (!best)) best = { d, i };
-    return `<span class="${n === mx ? 'mx' : ''}" style="${n ? `background:rgba(255,176,32,${(0.12 + 0.6 * n / mx).toFixed(2)})` : ''}">${n || ''}</span>`;
-  }).join('')).join('');
+  const isNow = i => HEAT_BLOCKS[i].hs.includes(NOW_H.h);
+  const P = (r, cl) => ` style="grid-row:${r};grid-column:${cl}"`;
+  let best = null, hl = '';
+  const rows = [1, 2, 3, 4, 5, 6, 0].filter(d => g[d].some(x => x)).map((d, ri) => { const R = ri + 2, td = d === NOW_H.d;
+    if (td) hl = `<span class="hl"${P(R, '1/-1')}></span>`;   // 今日の曜日の行：後ろに薄い帯
+    return `<span class="r${td ? ' now' : ''}"${P(R, 1)}>${WEEKDAYS[d]}</span>` + cols.map((i, ci) => { const n = g[d][i];
+      if (n === mx && (!best)) best = { d, i };
+      const cl = [n === mx ? 'mx' : '', td && isNow(i) ? 'now' : ''].filter(Boolean).join(' ');
+      return `<span class="${cl}"${P(R, ci + 2).slice(0, -1)};${n ? `background:rgba(255,176,32,${(0.12 + 0.6 * n / mx).toFixed(2)})` : ''}">${n || ''}</span>`;
+    }).join(''); }).join('');
   return `<div class="pdet">
-      <div class="pd-grid num" style="grid-template-columns:1.4em repeat(${cols.length},minmax(${cols.length > 8 ? 26 : 0}px,1fr))">${cols.map(i => `<span class="c">${HEAT_BLOCKS[i].head}</span>`).join('').replace(/^/, '<span></span>')}${rows}</div>
+      <div class="pd-grid num" style="grid-template-columns:1.4em repeat(${cols.length},minmax(${cols.length > 8 ? 26 : 0}px,1fr))"><span${P(1, 1)}></span>${cols.map((i, ci) => `<span class="c${isNow(i) ? ' now' : ''}"${P(1, ci + 2)}>${HEAT_BLOCKS[i].head}</span>`).join('')}${hl}${rows}</div>
       ${best ? `<div class="pd-best">多い ${WEEKDAYS[best.d]}曜 ${HEAT_BLOCKS[best.i].label}時</div>` : ''}
     </div>`;
 }
