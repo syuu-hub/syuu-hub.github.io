@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13",
+ "updated": "2026-12-14",
  "status": {
   "world": 11,
   "kih": 24,
@@ -12,58 +12,6 @@
   "ships": 47
  },
  "events": [
-  {
-   "date": "2026-12-13",
-   "start": "09:00",
-   "end": "17:00",
-   "venue": "中突堤旅客ターミナル",
-   "cap": 2100,
-   "title": "客船 飛鳥Ⅲ",
-   "ship": true,
-   "depart": "17:00",
-   "from": "神戸",
-   "to": "東京",
-   "tons": 52265,
-   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
-   "src": "ships"
-  },
-  {
-   "date": "2026-12-13",
-   "start": "16:00",
-   "end": "18:30",
-   "venue": "ワールド記念ホール",
-   "cap": 8000,
-   "title": "LUNA SEA TOUR 2026 UNENDING JOURNEY ーTO RISEー",
-   "contact": "ｷｮｰﾄﾞｰｲﾝﾌｫﾒｰｼｮﾝ （12:00〜17:00 土日祝休業） 0570-200-888",
-   "url": "https://www.lunasea.jp/",
-   "src": "world"
-  },
-  {
-   "date": "2026-12-13",
-   "start": "18:00",
-   "end": "20:30",
-   "venue": "神戸文化ホール 大ホール",
-   "cap": 2000,
-   "title": "C＆K TOUR 2026-2027 「日本全国地元化計画～引き続きシンプルにライブします！でも3パターンあります！」",
-   "open": "17:00",
-   "price": "9,000円・指定席",
-   "contact": "キョードー関西 0570-200-888 12:00～17:00（土日祝休業）",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-12-13",
-   "start": null,
-   "end": "20:30",
-   "venue": "GLION ARENA KOBE",
-   "cap": 10000,
-   "title": "BreakingDown 22",
-   "url": "https://www.totteikobe.jp/event/article/29943",
-   "contact": "はこちら",
-   "official": "https://breakingdown.jp/",
-   "open": "11:00",
-   "sport": true,
-   "src": "glion"
-  },
   {
    "date": "2026-12-14",
    "start": "18:00",
@@ -221,7 +169,7 @@
    "title": "ØMI MOON NIGHT 2026 \"Ø to 3\" ～今年もお世話になりました!!大忘年会SPECIAL～",
    "url": "https://www.totteikobe.jp/event/article/29467",
    "performer": "ØMI",
-   "contact": "サウンドクリエーター TEL：06-6357-4400（月～金12 :00～15:00 ※祝日を除く）",
+   "contact": "受付について一覧 ホーム イベント情報ØMI MOON NIGHT 2026 \"Ø to 3\" ～今年もお世話になりました!!大忘年会SPECIAL～ØMI MOON NIGHT 2026 \"Ø t…",
    "official": "https://m.tribe-m.jp/news/detail?news_id=55161&group_id=21",
    "open": "16:30",
    "src": "glion"
@@ -261,7 +209,7 @@
    "title": "ØMI MOON NIGHT 2026 \"Ø to 3\" ～今年もお世話になりました!!大忘年会SPECIAL～",
    "url": "https://www.totteikobe.jp/event/article/29467",
    "performer": "ØMI",
-   "contact": "サウンドクリエーター TEL：06-6357-4400（月～金12 :00～15:00 ※祝日を除く）",
+   "contact": "受付について一覧 ホーム イベント情報ØMI MOON NIGHT 2026 \"Ø to 3\" ～今年もお世話になりました!!大忘年会SPECIAL～ØMI MOON NIGHT 2026 \"Ø t…",
    "official": "https://m.tribe-m.jp/news/detail?news_id=55161&group_id=21",
    "open": "16:00",
    "src": "glion"
@@ -311,7 +259,7 @@
    "cap": 10000,
    "title": "【参加者特典あり】施設管理担当と巡るGアリ見学ツアー",
    "url": "https://www.totteikobe.jp/event/article/19256",
-   "contact": "フォームよりお問い合わせいただけます。 ※注意事項 ・動きやすい服装・靴でご参加ください。 ・ツアー中はスタッフの案内に従い、ご案内のないエリアへの立ち入りはご遠慮ください。 ・ツアーの様子の撮影や…",
+   "contact": "受付について一覧 ホーム イベント情報【参加者特典あり】施設管理担当と巡るGアリ見学ツアー【参加者特典あり】施設管理担当と巡るGアリ見学ツアー2026.12.21 (月) -12.22 (火) EV…",
    "src": "glion"
   },
   {
@@ -322,7 +270,7 @@
    "cap": 10000,
    "title": "【参加者特典あり】施設管理担当と巡るGアリ見学ツアー",
    "url": "https://www.totteikobe.jp/event/article/19256",
-   "contact": "フォームよりお問い合わせいただけます。 ※注意事項 ・動きやすい服装・靴でご参加ください。 ・ツアー中はスタッフの案内に従い、ご案内のないエリアへの立ち入りはご遠慮ください。 ・ツアーの様子の撮影や…",
+   "contact": "受付について一覧 ホーム イベント情報【参加者特典あり】施設管理担当と巡るGアリ見学ツアー【参加者特典あり】施設管理担当と巡るGアリ見学ツアー2026.12.21 (月) -12.22 (火) EV…",
    "src": "glion"
   },
   {
@@ -470,7 +418,7 @@
    "title": "マーベル・スタジオ インフィニティ・サーガ コンサート・エクスペリエンス 2026",
    "url": "https://www.totteikobe.jp/event/article/30847",
    "performer": "栗田博文 / 関西フィルハーモニー管弦楽団",
-   "contact": "キョードーインフォメーション 0570-200-888（土日祝除く12:00~17:00）",
+   "contact": "受付について一覧 ホーム イベント情報マーベル・スタジオ インフィニティ・サーガ コンサート・エクスペリエンス 2026マーベル・スタジオ インフィニティ・サーガ コンサート・エクスペリエンス 20…",
    "official": "https://www.koacreative.co.jp/marvel-isce/",
    "open": "14:00",
    "src": "glion"
@@ -533,7 +481,7 @@
    "title": "マーベル・スタジオ インフィニティ・サーガ コンサート・エクスペリエンス 2026",
    "url": "https://www.totteikobe.jp/event/article/30847",
    "performer": "栗田博文 / 関西フィルハーモニー管弦楽団",
-   "contact": "キョードーインフォメーション 0570-200-888（土日祝除く12:00~17:00）",
+   "contact": "受付について一覧 ホーム イベント情報マーベル・スタジオ インフィニティ・サーガ コンサート・エクスペリエンス 2026マーベル・スタジオ インフィニティ・サーガ コンサート・エクスペリエンス 20…",
    "official": "https://www.koacreative.co.jp/marvel-isce/",
    "open": "12:00",
    "src": "glion"
@@ -780,7 +728,7 @@
    "title": "Koshi Inaba LIVE 2026-2027 ～enV～",
    "url": "https://www.totteikobe.jp/event/article/27166",
    "performer": "稲葉浩志",
-   "contact": "サウンドクリエーター 06-6357-4400",
+   "contact": "受付について一覧 ホーム イベント情報Koshi Inaba LIVE 2026-2027 ～enV～Koshi Inaba LIVE 2026-2027 ～enV～2027.1.9 (土) -1.…",
    "official": "https://bz-vermillion.com/en5/",
    "open": "15:30",
    "src": "glion"
@@ -831,7 +779,7 @@
    "title": "Koshi Inaba LIVE 2026-2027 ～enV～",
    "url": "https://www.totteikobe.jp/event/article/27166",
    "performer": "稲葉浩志",
-   "contact": "サウンドクリエーター 06-6357-4400",
+   "contact": "受付について一覧 ホーム イベント情報Koshi Inaba LIVE 2026-2027 ～enV～Koshi Inaba LIVE 2026-2027 ～enV～2027.1.9 (土) -1.…",
    "official": "https://bz-vermillion.com/en5/",
    "open": "15:30",
    "src": "glion"
@@ -1010,7 +958,7 @@
    "title": "GLAY ARENA TOUR 2026-2027 “EXOFIRE”",
    "url": "https://www.totteikobe.jp/event/article/24556",
    "performer": "GLAY",
-   "contact": "YUMEBANCHI(大阪) 06-6341-3525",
+   "contact": "受付について一覧 ホーム イベント情報GLAY ARENA TOUR 2026-2027 “EXOFIRE”GLAY ARENA TOUR 2026-2027 “EXOFIRE”2027.1.16 …",
    "official": "https://www.glay.co.jp/feature/arenatour2026_27",
    "open": "16:00",
    "src": "glion"
@@ -1048,7 +996,7 @@
    "title": "GLAY ARENA TOUR 2026-2027 “EXOFIRE”",
    "url": "https://www.totteikobe.jp/event/article/24556",
    "performer": "GLAY",
-   "contact": "YUMEBANCHI(大阪) 06-6341-3525",
+   "contact": "受付について一覧 ホーム イベント情報GLAY ARENA TOUR 2026-2027 “EXOFIRE”GLAY ARENA TOUR 2026-2027 “EXOFIRE”2027.1.16 …",
    "official": "https://www.glay.co.jp/feature/arenatour2026_27",
    "open": "15:00",
    "src": "glion"
@@ -1062,7 +1010,7 @@
    "title": "HIRAIDAI presents HOMECOMING 2027",
    "url": "https://www.totteikobe.jp/event/article/28649",
    "performer": "平井大",
-   "contact": "サウンドクリエーター 06-6357-4400（平日 12:00〜15:00 ※祝日を除く）",
+   "contact": "受付について一覧 ホーム イベント情報HIRAIDAI presents HOMECOMING 2027HIRAIDAI presents HOMECOMING 20272027.1.20 (水) …",
    "official": "https://hiraidai.com/homecoming2027/",
    "open": "17:00",
    "src": "glion"
@@ -1076,7 +1024,7 @@
    "title": "HIRAIDAI presents HOMECOMING 2027",
    "url": "https://www.totteikobe.jp/event/article/28649",
    "performer": "平井大",
-   "contact": "サウンドクリエーター 06-6357-4400（平日 12:00〜15:00 ※祝日を除く）",
+   "contact": "受付について一覧 ホーム イベント情報HIRAIDAI presents HOMECOMING 2027HIRAIDAI presents HOMECOMING 20272027.1.20 (水) …",
    "official": "https://hiraidai.com/homecoming2027/",
    "open": "17:00",
    "src": "glion"
@@ -1127,7 +1075,7 @@
    "title": "TATSUYA KITANI ONEMAN ARENA TOUR \"DEKAI / PURE\"",
    "url": "https://www.totteikobe.jp/event/article/27962",
    "performer": "キタニタツヤ",
-   "contact": "キョードーインフォメーション 0570-200-888 (月〜土 11:00〜18:00)",
+   "contact": "受付について一覧 ホーム イベント情報TATSUYA KITANI ONEMAN ARENA TOUR \"DEKAI / PURE\"TATSUYA KITANI ONEMAN ARENA TOUR …",
    "official": "https://tatsuyakitani.com/news/2500/",
    "open": "17:00",
    "src": "glion"
@@ -1178,7 +1126,7 @@
    "title": "TATSUYA KITANI ONEMAN ARENA TOUR \"DEKAI / PURE\"",
    "url": "https://www.totteikobe.jp/event/article/27962",
    "performer": "キタニタツヤ",
-   "contact": "キョードーインフォメーション 0570-200-888 (月〜土 11:00〜18:00)",
+   "contact": "受付について一覧 ホーム イベント情報TATSUYA KITANI ONEMAN ARENA TOUR \"DEKAI / PURE\"TATSUYA KITANI ONEMAN ARENA TOUR …",
    "official": "https://tatsuyakitani.com/news/2500/",
    "open": "16:00",
    "src": "glion"
@@ -1246,6 +1194,7 @@
    "cap": 10000,
    "title": "PRIVATE",
    "url": "https://www.totteikobe.jp/event/article/34249",
+   "contact": "受付について一覧 ホーム イベント情報PRIVATEPRIVATE2027.1.28 (木) PRIVATEARENAItem 1 of 1 開催日 2027.1.28 (木)",
    "src": "glion"
   },
   {
