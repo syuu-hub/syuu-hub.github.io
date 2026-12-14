@@ -541,6 +541,8 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .ev-link{width:100%;text-decoration:none;color:var(--text)}
 .heat button.now{box-shadow:inset 0 0 0 2px var(--accent)}   /* 今日の今の時間 */
 .heat .r.now,.heat .c.now{color:var(--accent)}
+.heat .rowhl{grid-column:1/-1;margin:-3px -4px;border-radius:9px;background:var(--accent-soft)}   /* 今日の曜日の行の帯（マスの後ろ） */
+.heat-wrap{padding:0 4px}
 .hls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
 .hl{background:var(--accent-soft);border:1px solid rgba(255,176,32,.35);border-radius:var(--r-md);padding:12px 8px;min-width:0;text-align:center}
 .hl .k{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -4629,16 +4631,19 @@ function renderAnalysis() {
           ? `<button class="na" aria-pressed="false" data-tip="全曜日 ${c.b.label}時　記録なし"></button>`
           : `<button class="${heatLv(c.rate / Math.max(1, perHour)).cls} all num" aria-pressed="false" data-tip="全曜日 ${c.b.label}時　${yen(Math.round(c.rate))}/時　平均の${(c.rate / Math.max(1, perHour)).toFixed(1)}倍">${(c.rate / 1000).toFixed(c.rate >= 10000 ? 0 : 1)}</button>`).join('')}
         <span class="sep">曜日ごと</span>
-        ${WEEKDAYS.split('').map((w, d) => !A.duty[d].some(x => x > 0) ? '' : `<span class="r${d === NOW_H.d ? ' now' : ''}">${w}</span>` + heatCols.map(b => {
-          const nw = d === NOW_H.d && b.hs.includes(NOW_H.h) ? ' now' : '';
+        ${(() => { let row = 3; return WEEKDAYS.split('').map((w, d) => { if (!A.duty[d].some(x => x > 0)) return ''; row++;
+          // 今日の曜日の行：後ろに薄い帯（帯と同じ行のマスは位置を決めて重ねる）
+          const td = d === NOW_H.d, at = i => td ? ` style="grid-row:${row};grid-column:${i}"` : '';
+          return (td ? `<span class="rowhl" style="grid-row:${row}"></span>` : '') + `<span class="r${td ? ' now' : ''}"${at(1)}>${w}</span>` + heatCols.map((b, bi) => {
+          const nw = td && b.hs.includes(NOW_H.h) ? ' now' : '', pos = at(bi + 2);
           const c = blocks.find(x => x.d === d && x.b === b);
-          if (!c) return `<button class="na${nw}" aria-pressed="false" aria-label="${w}曜${b.label}時 記録なし" data-tip="${w}曜 ${b.label}時　記録なし"></button>`;
+          if (!c) return `<button class="na${nw}"${pos} aria-pressed="false" aria-label="${w}曜${b.label}時 記録なし" data-tip="${w}曜 ${b.label}時　記録なし"></button>`;
           const ratio = c.rate / Math.max(1, perHour), lv = heatLv(ratio);
-          return `<button class="${lv.cls}${nw} ${c.du < LOW_H * 60 ? 'low' : ''} num" aria-pressed="false" aria-label="${w}曜${b.label}時 ${yen(Math.round(c.rate))}/時"
+          return `<button class="${lv.cls}${nw} ${c.du < LOW_H * 60 ? 'low' : ''} num"${pos} aria-pressed="false" aria-label="${w}曜${b.label}時 ${yen(Math.round(c.rate))}/時"
             data-tip="${w}曜 ${b.label}時　${yen(Math.round(c.rate))}/時　平均の${ratio.toFixed(1)}倍">${(c.rate / 1000).toFixed(c.rate >= 10000 ? 0 : 1)}</button>`;
-        }).join('')).join('')}
+        }).join(''); }).join(''); })()}
       </div></div>
-      <div class="heat-legend"><span>平均より低い</span><span class="scale">${HEAT_LV.toReversed().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>高い</span><span class="avg">上の「全」はすべての曜日をまとめた値。金色の枠は今日の今の時間</span></div>
+      <div class="heat-legend"><span>平均より低い</span><span class="scale">${HEAT_LV.toReversed().map(l => `<i class="${l.cls}" title="${l.label}"></i>`).join('')}</span><span>高い</span><span class="avg">上の「全」はすべての曜日をまとめた値。色の帯は今日の曜日、金色の枠は今の時間</span></div>
       <div class="ana-tip"></div></div>
       ${dowHtml}
 `)}
