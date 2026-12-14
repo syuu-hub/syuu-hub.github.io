@@ -18,6 +18,7 @@ export const VENUES = {
   hotto: { name: 'ほっともっとフィールド神戸', alias: ['ほっともっとフィールド'], addr: /神戸市須磨区|緑台/ },
   portT: { name: '神戸ポートターミナル', alias: ['神戸ポートターミナル'], addr: /神戸市中央区|港島/ },
   nakaT: { name: '中突堤旅客ターミナル', alias: ['中突堤旅客ターミナル', '中突堤'], addr: /神戸市中央区|波止場/ },
+  sanbo: { name: '神戸サンボーホール', alias: ['サンボーホール', 'サンボホール'], addr: /神戸市中央区|浜辺通/ },
 };
 
 const norm = (s) => String(s || '').normalize('NFKC').replace(/\s+/g, ' ').trim();

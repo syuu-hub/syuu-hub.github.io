@@ -4304,6 +4304,7 @@ function openEvent(i) {
     </div>
     <div class="ev-rows">
       ${row(e.sport ? '大会' : '出演', esc(e.performer || ''))}
+      ${row('場所', esc(e.room || ''))}
       ${row('前の港', esc(e.from || ''))}
       ${row('次の港', esc(e.to || ''))}
       ${row('総トン数', e.tons ? e.tons.toLocaleString() + 'トン（乗客 約' + (e.cap || 0).toLocaleString() + '人）' : '')}

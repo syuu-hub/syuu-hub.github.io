@@ -48,6 +48,7 @@ const V = {
   hotto: { venue: 'ほっともっとフィールド神戸', cap: 30000, dur: 210 },
   portT: { venue: '神戸ポートターミナル', cap: 2000 },
   nakaT: { venue: '中突堤旅客ターミナル', cap: 1000 },
+  sanbo: { venue: '神戸サンボーホール', cap: 1000, dur: 150 },
 };
 const cut = (s, n = 100) => { s = clean(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const absUrl = (u, base) => { try { return u ? new URL(u.replace(/&amp;/g, '&'), base).href : undefined; } catch (e) { return undefined; } };
@@ -348,7 +349,35 @@ async function ships() {
   return out;
 }
 
-const SOURCES = { world, kih, bunka, kcc, vissel, storks, glion, npb, ships };
+// 神戸サンボーホール：催事一覧（今後の催事。名前・期間・会場・連絡先）→ 詳細ページで開催時間
+//   開催時間は「13：00〜17：00」（毎日同じ）か「12月26日 17:00～、12月27日 15:00～」（日ごと）
+async function sanbo() {
+  const out = [], html = await get('https://kobe-sanbo.net/event/');
+  for (const a of html.split(/<article\b[^>]*>/).slice(1)) {
+    const href = (/href="([^"]+)"/.exec(a) || [])[1], title = clean((/_item_ttl">([\s\S]*?)<\/h3>/.exec(a) || [])[1]);
+    const dt = /datetime="(\d{4})-(\d{2})-(\d{2})">([^<]*)/.exec(a);
+    if (!title || !dt) continue;
+    const from = ymd(+dt[1], +dt[2], +dt[3]), e2 = /[〜～~]\s*(\d{1,2})月(\d{1,2})日/.exec(dt[4]);
+    const to = e2 ? ymd(+dt[1] + (+e2[1] < +dt[2] ? 1 : 0), +e2[1], +e2[2]) : from;
+    const dd = [...a.matchAll(/_content_dt">([^<]*)<\/span>\s*<span[^>]*_content_dd">([\s\S]*?)<\/span>/g)].reduce((o, m) => (o[clean(m[1])] = m[2], o), {});
+    if (to < TODAY) continue;
+    let tt = '';
+    try { const d = await get(absUrl(href, 'https://kobe-sanbo.net/').replace(/#.*$/, '')); tt = clean(((/開催時間<\/dt>\s*<dd>([\s\S]*?)<\/dd>/.exec(d) || [])[1] || '').replace(/<br\s*\/?>/gi, '、')); } catch (e) {}
+    // 日ごとの時刻（「12月26日 17:00～」）、なければ全日同じ「開始〜終了」
+    const perDay = new Map([...tt.matchAll(/(\d{1,2})月(\d{1,2})日\s*(\d{1,2}[:：]\d{2})(?:\s*[〜～~\-－]\s*(\d{1,2}[:：]\d{2}))?/g)].map(m => [withYear(+m[1], +m[2]), [hm(m[3]), hm(m[4])]]));
+    const all = /(\d{1,2}[:：]\d{2})(?:\s*[〜～~\-－]\s*(\d{1,2}[:：]\d{2}))?/.exec(tt);
+    const sport = /プロレス|ボクシング|格闘|キックボクシング/.test(title);
+    const det = info({ sport, room: cut(dd['会場'], 40), contact: cut(dd['連絡先'], 80), url: absUrl(href, 'https://kobe-sanbo.net/') });
+    for (let d = from; d <= to; d = next(d)) {
+      const [st, en] = perDay.size ? perDay.get(d) || [] : all ? [hm(all[1]), hm(all[2])] : [];
+      if (perDay.size && !st) continue;   // 日ごとの時刻がある時は、載っている日だけ
+      out.push(st ? ev('sanbo', d, st, title, en ? { ...det, end: en } : det) : ev('sanbo', d, null, title, { end: '17:00', day: true, ...det }));
+    }
+  }
+  return out;
+}
+
+const SOURCES = { world, kih, bunka, kcc, vissel, storks, glion, npb, ships, sanbo };
 const prev = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : { events: [] };
 const all = [], status = {};
 for (const [k, fn] of Object.entries(SOURCES)) {
