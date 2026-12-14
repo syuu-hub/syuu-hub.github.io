@@ -545,7 +545,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .heat-more{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:40px;margin-top:8px;border-radius:var(--r-sm);border:1px solid var(--line-2);font-size:14px;font-weight:700;color:var(--muted)}
 .heat .colhl{margin:-3px;border-radius:9px;background:var(--accent-soft)}   /* 今の時間の列の帯（閉じている時） */
 .heat .rowhl{grid-column:1/-1;margin:-3px -4px;border-radius:9px;background:var(--accent-soft)}   /* 今日の曜日の行の帯（マスの後ろ） */
-.heat-wrap{padding:0 4px 4px}
+.heat-wrap{padding:4px;margin:-4px -4px 0}   /* 帯（今日の行・今の時間の列）が端で切れないように */
 .hls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
 .hl{background:var(--accent-soft);border:1px solid rgba(255,176,32,.35);border-radius:var(--r-md);padding:12px 8px;min-width:0;text-align:center}
 .hl .k{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
