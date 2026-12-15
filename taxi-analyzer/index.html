@@ -423,7 +423,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .ana-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--card-pad);margin-bottom:12px}
 .ana-card h3{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.04em;display:flex;justify-content:space-between;gap:12px;margin-bottom:10px;white-space:nowrap}
 .ana-card h3 small{font-weight:500;letter-spacing:0;color:var(--faint);overflow:hidden;text-overflow:ellipsis}
-.ana-tip{font-size:13px;color:var(--text);min-height:1.5em;margin-top:8px;line-height:1.5}   /* 数値の説明は省略せず折り返す */
+.ana-tip{font-size:13px;color:var(--text);min-height:1.5em;margin-top:8px;line-height:1.5;white-space:pre-line}   /* 数値の説明は省略せず折り返す */
 .ana-tip:empty{display:none}
 .ana-note{font-size:12px;color:var(--faint);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ana-empty{padding:28px 8px;text-align:center;color:var(--faint);font-size:14px;line-height:1.7}
@@ -4086,12 +4086,14 @@ function analyze(range, back = 0) {   // back：何日前までの期間か（�
   for (const [k, v] of wOf) wOf.set(k, v / wMean);
   const wduty = Array.from({ length: 7 }, () => new Array(24).fill(0));
   const wsales = Array.from({ length: 7 }, () => new Array(24).fill(0));
+  const hourDays = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => new Set()));   // その曜日×時に営業した日（出庫日）
   for (const sh of shifts) {
     const dow = new Date(sh.start).getDay(), end = sh.end || now, w = wOf.get(sh.id);
     for (let t = sh.start; t < end;) {
       const d = new Date(t), next = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1).getTime();
       const m = (Math.min(next, end) - t) / 60000;
       duty[dow][d.getHours()] += m; wduty[dow][d.getHours()] += m * w;
+      if (m >= 5) hourDays[dow][d.getHours()].add(dayKey(new Date(sh.start)));
       t = next;
     }
   }
@@ -4099,7 +4101,7 @@ function analyze(range, back = 0) {   // back：何日前までの期間か（�
     const sh = byId.get(r.shiftId), dow = new Date(sh.start).getDay(), h = new Date(r.start || r.ts).getHours();
     sales[dow][h] += earnOf(r); cnt[dow][h]++; wsales[dow][h] += earnOf(r) * wOf.get(sh.id);   // 時間帯の1時間あたりは高速代を除く
   }
-  return { shifts, rides, dayList, duty, sales, cnt, wduty, wsales };
+  return { shifts, rides, dayList, duty, sales, cnt, wduty, wsales, hourDays };
 }
 // グラフの値の表示：同じカード（.tipgrp があればその中）の .ana-tip に出す
 const anaTip = (el, text) => { const card = el.closest('.ana-card'), box = el.closest('.tipgrp') || card; card.querySelectorAll('[aria-pressed]').forEach(x => x.setAttribute('aria-pressed', x === el)); card.querySelectorAll('.ana-tip').forEach(x => { x.textContent = box.contains(x) ? text : ''; }); };
@@ -4593,14 +4595,17 @@ function renderAnalysis() {
   // 3時間ずつのマス：その3時間の売上 ÷ 営業時間。全曜日の同じ時間（全体の平均へ寄せる）→ 曜日ごと（全曜日の同じ時間へ寄せる）の順に推定
   //   次の営業プランの時間割と同じ計算（同じ数字になる）
   const sum3 = (rows, hs) => hs.reduce((a, h) => a + rows.reduce((x, r) => x + r[h], 0), 0);
+  // 何日・何回・何時間の記録から出した値か（マスを押すと出す）
+  const nDays = (ds, hs) => new Set(ds.flatMap(d => hs.flatMap(h => [...A.hourDays[d][h]]))).size;
+  const basis = (n, c, du) => `${n}日・${c}回・営業${Math.round(du / 60)}時間の記録から`;
   const allBlocks = HEAT_BLOCKS.map(b => { const du = sum3(A.duty, b.hs), sa = sum3(A.sales, b.hs), c = sum3(A.cnt, b.hs);
-    return { b, du, c, raw: du ? sa / (du / 60) : 0, rate: du >= 60 ? shrink(sum3(A.wsales, b.hs), sum3(A.wduty, b.hs) / 60, perHour, 2) : null }; });
+    return { b, du, c, n: nDays([0, 1, 2, 3, 4, 5, 6], b.hs), raw: du ? sa / (du / 60) : 0, rate: du >= 60 ? shrink(sum3(A.wsales, b.hs), sum3(A.wduty, b.hs) / 60, perHour, 2) : null }; });
   const LOW_H = 3;   // 営業が3時間に満たないマスは「記録が少ない」として薄く見せる
   const blocks = [];
   for (let d = 0; d < 7; d++) HEAT_BLOCKS.forEach((b, i) => {
     const du = b.hs.reduce((a, h) => a + A.duty[d][h], 0), sa = b.hs.reduce((a, h) => a + A.sales[d][h], 0), c = b.hs.reduce((a, h) => a + A.cnt[d][h], 0);
     const wdu = b.hs.reduce((a, h) => a + A.wduty[d][h], 0), wsa = b.hs.reduce((a, h) => a + A.wsales[d][h], 0);
-    if (du >= 60 && allBlocks[i].rate != null) blocks.push({ d, b, du, c, raw: sa / (du / 60), rate: shrink(wsa, wdu / 60, allBlocks[i].rate, 3) });
+    if (du >= 60 && allBlocks[i].rate != null) blocks.push({ d, b, du, c, n: nDays([d], b.hs), raw: sa / (du / 60), rate: shrink(wsa, wdu / 60, allBlocks[i].rate, 3) });
   });
   const bestBlock = (blocks.filter(c => c.du >= 180).length ? blocks.filter(c => c.du >= 180) : blocks).toSorted((a, b) => b.rate - a.rate)[0];   // 記録が十分あるマスから選ぶ
   const heatCols = allBlocks.filter(c => c.c > 0).map(c => c.b);   // 乗車の記録のない時間は出さない（出庫前後の数分だけの営業では出さない）
@@ -4740,7 +4745,7 @@ function renderAnalysis() {
         ${colHl}<span${P(1, 1)}></span>${heatCols.map((b, i) => `<span class="c num${b.hs.includes(NOW_H.h) ? ' now' : ''}"${P(1, i + 2)}>${b.head}</span>`).join('')}
         <span class="r all"${P(2, 1)}>全</span>${allBlocks.filter(c => heatCols.includes(c.b)).map((c, i) => c.rate == null
           ? `<button class="na"${P(2, i + 2)} aria-pressed="false" data-tip="全曜日 ${c.b.label}時　記録なし"></button>`
-          : `<button class="${heatLv(c.rate / Math.max(1, perHour)).cls} all num"${P(2, i + 2)} aria-pressed="false" data-tip="全曜日 ${c.b.label}時　${yen(Math.round(c.rate))}/時　平均の${(c.rate / Math.max(1, perHour)).toFixed(1)}倍">${(c.rate / 1000).toFixed(c.rate >= 10000 ? 0 : 1)}</button>`).join('')}
+          : `<button class="${heatLv(c.rate / Math.max(1, perHour)).cls} all num"${P(2, i + 2)} aria-pressed="false" data-tip="全曜日 ${c.b.label}時　${yen(Math.round(c.rate))}/時　平均の${(c.rate / Math.max(1, perHour)).toFixed(1)}倍&#10;${basis(c.n, c.c, c.du)}">${(c.rate / 1000).toFixed(c.rate >= 10000 ? 0 : 1)}</button>`).join('')}
         <span class="sep"${P(3, '1/-1')}>${HEAT_ALL.on ? '曜日ごと' : `今日（${WEEKDAYS[NOW_H.d]}曜）`}</span>
         ${!HEAT_ALL.on && !A.duty[NOW_H.d].some(x => x > 0) ? `<span class="none"${P(4, '1/-1')}>${WEEKDAYS[NOW_H.d]}曜の記録はまだありません</span>` : ''}
         ${(() => { let row = 3; return WEEKDAYS.split('').map((w, d) => { if (!A.duty[d].some(x => x > 0) || (!HEAT_ALL.on && d !== NOW_H.d)) return ''; row++;
@@ -4749,10 +4754,11 @@ function renderAnalysis() {
           return (td ? `<span class="rowhl" style="grid-row:${row}"></span>` : '') + `<span class="r${td ? ' now' : ''}"${at(1)}>${w}</span>` + heatCols.map((b, bi) => {
           const nw = td && b.hs.includes(NOW_H.h) ? ' now' : '', pos = at(bi + 2);
           const c = blocks.find(x => x.d === d && x.b === b);
-          if (!c) return `<button class="na${nw}"${pos} aria-pressed="false" aria-label="${w}曜${b.label}時 記録なし" data-tip="${w}曜 ${b.label}時　記録なし"></button>`;
+          if (!c) { const du = b.hs.reduce((a, h) => a + A.duty[d][h], 0), cn = b.hs.reduce((a, h) => a + A.cnt[d][h], 0);   // 1時間未満の営業は値を出さない
+            return `<button class="na${nw}"${pos} aria-pressed="false" aria-label="${w}曜${b.label}時 記録なし" data-tip="${w}曜 ${b.label}時　${du ? `営業${Math.round(du)}分・${cn}回だけ（1時間未満は出しません）` : '記録なし'}"></button>`; }
           const ratio = c.rate / Math.max(1, perHour), lv = heatLv(ratio);
           return `<button class="${lv.cls}${nw} ${c.du < LOW_H * 60 ? 'low' : ''} num"${pos} aria-pressed="false" aria-label="${w}曜${b.label}時 ${yen(Math.round(c.rate))}/時"
-            data-tip="${w}曜 ${b.label}時　${yen(Math.round(c.rate))}/時　平均の${ratio.toFixed(1)}倍">${(c.rate / 1000).toFixed(c.rate >= 10000 ? 0 : 1)}</button>`;
+            data-tip="${w}曜 ${b.label}時　${yen(Math.round(c.rate))}/時　平均の${ratio.toFixed(1)}倍&#10;${basis(c.n, c.c, c.du)}">${(c.rate / 1000).toFixed(c.rate >= 10000 ? 0 : 1)}</button>`;
         }).join(''); }).join(''); })()}
       </div></div>
       ${WEEKDAYS.split('').filter((w, d) => A.duty[d].some(x => x > 0)).length > 1 ? `<button class="heat-more" data-heat-all aria-expanded="${HEAT_ALL.on}">${HEAT_ALL.on ? '今日の曜日だけにする' : '各曜日を見る'}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${HEAT_ALL.on ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button>` : ''}
