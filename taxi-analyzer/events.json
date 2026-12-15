@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-14",
+ "updated": "2026-12-15",
  "status": {
   "world": 11,
   "kih": 24,
@@ -9,22 +9,10 @@
   "storks": 1,
   "glion": 21,
   "npb": 0,
-  "ships": 47
+  "ships": 47,
+  "sanbo": 13
  },
  "events": [
-  {
-   "date": "2026-12-14",
-   "start": "18:00",
-   "end": "20:30",
-   "venue": "神戸国際会館こくさいホール",
-   "cap": 2000,
-   "title": "【延期】REBECCA『Cosmic Autonomy Tour 2026-2027』",
-   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2201",
-   "performer": "【延期】REBECCA",
-   "price": "全席指定 ¥13,200",
-   "contact": "キョードーインフォメーション 0570-200-888 (11:00～18:00日祝休業)",
-   "src": "kih"
-  },
   {
    "date": "2026-12-15",
    "start": "13:30",
@@ -185,6 +173,18 @@
    "contact": "日本公衆衛生看護学会",
    "url": "https://japhn15.yupia.net/",
    "src": "kcc"
+  },
+  {
+   "date": "2026-12-20",
+   "start": "13:00",
+   "end": "17:00",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "マイナビ 12月20日 看護学生就職セミナー【仕事研究】神戸会場",
+   "room": "2階 大展示場 / 小展示場",
+   "contact": "株式会社マイナビ メディカルイベント運営事務局",
+   "url": "https://kobe-sanbo.net/event/1768#hall",
+   "src": "sanbo"
   },
   {
    "date": "2026-12-20",
@@ -439,6 +439,19 @@
   },
   {
    "date": "2026-12-26",
+   "start": "17:00",
+   "end": "19:30",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "DRAGONGATEプロレス 神戸大会",
+   "sport": true,
+   "room": "2階 大展示場",
+   "contact": "DRAGONGATE株式会社",
+   "url": "https://kobe-sanbo.net/event/1770#hall",
+   "src": "sanbo"
+  },
+  {
+   "date": "2026-12-26",
    "start": null,
    "end": "17:00",
    "venue": "神戸国際展示場",
@@ -485,6 +498,19 @@
    "official": "https://www.koacreative.co.jp/marvel-isce/",
    "open": "12:00",
    "src": "glion"
+  },
+  {
+   "date": "2026-12-27",
+   "start": "15:00",
+   "end": "17:30",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "DRAGONGATEプロレス 神戸大会",
+   "sport": true,
+   "room": "2階 大展示場",
+   "contact": "DRAGONGATE株式会社",
+   "url": "https://kobe-sanbo.net/event/1770#hall",
+   "src": "sanbo"
   },
   {
    "date": "2026-12-27",
@@ -666,6 +692,19 @@
    "src": "ships"
   },
   {
+   "date": "2027-01-08",
+   "start": "18:00",
+   "end": "20:30",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "DRAGONGATEプロレス 神戸大会",
+   "sport": true,
+   "room": "2階 大展示場",
+   "contact": "DRAGONGATE株式会社",
+   "url": "https://kobe-sanbo.net/event/1779#hall",
+   "src": "sanbo"
+  },
+  {
    "date": "2027-01-09",
    "start": "06:30",
    "end": "17:00",
@@ -682,12 +721,12 @@
   },
   {
    "date": "2027-01-09",
-   "start": "10:15",
-   "end": "12:45",
+   "start": "10:00",
+   "end": "12:30",
    "venue": "神戸文化ホール 中ホール",
    "cap": 900,
    "title": "第32回 KOBE国際音楽コンクール",
-   "open": "10:00",
+   "open": "09:55",
    "price": "無料・関係者",
    "contact": "KOBE国際音楽コンクール実行委員会 090-9113-8638",
    "src": "bunka"
@@ -735,6 +774,31 @@
   },
   {
    "date": "2027-01-09",
+   "start": "17:00",
+   "end": "19:30",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "DRAGONGATEプロレス 神戸大会",
+   "sport": true,
+   "room": "2階 大展示場",
+   "contact": "DRAGONGATE株式会社",
+   "url": "https://kobe-sanbo.net/event/1779#hall",
+   "src": "sanbo"
+  },
+  {
+   "date": "2027-01-09",
+   "start": "18:00",
+   "end": "20:00",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "MAGA LOVE FES",
+   "room": "1階 大展示場 / 商談スペース",
+   "contact": "MAGA LOVE FES実行委員会",
+   "url": "https://kobe-sanbo.net/event/1777#hall",
+   "src": "sanbo"
+  },
+  {
+   "date": "2027-01-09",
    "start": null,
    "end": "17:00",
    "venue": "神戸国際会議場",
@@ -747,12 +811,12 @@
   },
   {
    "date": "2027-01-10",
-   "start": "10:15",
-   "end": "12:45",
+   "start": "10:10",
+   "end": "12:40",
    "venue": "神戸文化ホール 中ホール",
    "cap": 900,
    "title": "第32回 KOBE国際音楽コンクール",
-   "open": "10:00",
+   "open": "10:05",
    "price": "無料・関係者",
    "contact": "KOBE国際音楽コンクール実行委員会 090-9113-8638",
    "src": "bunka"
@@ -827,12 +891,12 @@
   },
   {
    "date": "2027-01-11",
-   "start": "10:15",
-   "end": "12:45",
+   "start": "10:30",
+   "end": "13:00",
    "venue": "神戸文化ホール 中ホール",
    "cap": 900,
    "title": "第32回 KOBE国際音楽コンクール",
-   "open": "10:00",
+   "open": "10:25",
    "price": "無料・関係者",
    "contact": "KOBE国際音楽コンクール実行委員会 090-9113-8638",
    "src": "bunka"
@@ -937,6 +1001,30 @@
    "contact": "IEEE,計測自動制御学会",
    "url": "https://sii2027.sice-si.org/",
    "src": "kcc"
+  },
+  {
+   "date": "2027-01-15",
+   "start": "12:00",
+   "end": "16:00",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "KOBE就職・転職フェア",
+   "room": "2階 大展示場",
+   "contact": "神戸市「KOBE就職・転職フェア」運営事務局（株式会社学情） TEL : 06-6346-6303",
+   "url": "https://kobe-sanbo.net/event/1782#hall",
+   "src": "sanbo"
+  },
+  {
+   "date": "2027-01-16",
+   "start": "12:00",
+   "end": "16:00",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "KOBE就職・転職フェア",
+   "room": "2階 大展示場",
+   "contact": "神戸市「KOBE就職・転職フェア」運営事務局（株式会社学情） TEL : 06-6346-6303",
+   "url": "https://kobe-sanbo.net/event/1782#hall",
+   "src": "sanbo"
   },
   {
    "date": "2027-01-16",
@@ -1044,6 +1132,18 @@
   },
   {
    "date": "2027-01-23",
+   "start": "12:00",
+   "end": "16:00",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "ひょうごで働こう！合同企業説明会in神戸",
+   "room": "1階 大展示場 / 商談スペース",
+   "contact": "兵庫県「ひょうごで働こう！社会人インターンシップ」運営事務局 （株式会社学情） TEL : 06-6346-6303 （受付10：00～17：00※土・日・祝…",
+   "url": "https://kobe-sanbo.net/event/1781#hall",
+   "src": "sanbo"
+  },
+  {
+   "date": "2027-01-23",
    "start": "12:30",
    "end": "15:00",
    "venue": "ワールド記念ホール",
@@ -1065,6 +1165,19 @@
    "contact": "株式会社 MAGIC ISLAND 080-1036-3686 magicisland414@yahoo.co.jp",
    "url": "https://www.kobe-bunka.jp/hall/wordpress/wp-content/uploads/2026/09/leo-kamaaina-p-002.jpg",
    "src": "bunka"
+  },
+  {
+   "date": "2027-01-23",
+   "start": "17:00",
+   "end": "19:30",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "DRAGONGATEプロレス 神戸大会",
+   "sport": true,
+   "room": "2階 大展示場",
+   "contact": "DRAGONGATE株式会社",
+   "url": "https://kobe-sanbo.net/event/1780#hall",
+   "src": "sanbo"
   },
   {
    "date": "2027-01-23",
@@ -1130,6 +1243,18 @@
    "official": "https://tatsuyakitani.com/news/2500/",
    "open": "16:00",
    "src": "glion"
+  },
+  {
+   "date": "2027-01-26",
+   "start": "11:00",
+   "end": "16:00",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "第4回泉平のヘルスケア給食食育展",
+   "room": "2階 大展示場 / 小展示場",
+   "contact": "株式会社泉平 営業本部 TEL : 078-998-1088",
+   "url": "https://kobe-sanbo.net/event/1788#hall",
+   "src": "sanbo"
   },
   {
    "date": "2027-01-26",
@@ -1263,6 +1388,18 @@
    "price": "当日2,000円・自由席・関係者",
    "contact": "ヴィクトワールバレエ企画 06-6351-5224 ※内容は予告なく変更する場合がございます。 前の月へ 次の月へ カスタマーハラスメント対策方針 プライバシーポリシー リンク･著作権について サイ…",
    "src": "bunka"
+  },
+  {
+   "date": "2027-02-09",
+   "start": "13:00",
+   "end": "16:00",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "パート・アルバイト就職相談面接会（中央会場）",
+   "room": "1階 大展示場 / 商談スペース",
+   "contact": "公益財団法人こうべ産業・就労支援財団 TEL : 078-360-3219",
+   "url": "https://kobe-sanbo.net/event/1785#hall",
+   "src": "sanbo"
   },
   {
    "date": "2027-02-16",

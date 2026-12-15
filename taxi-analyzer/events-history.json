@@ -83,4 +83,6 @@
 {"date":"2026-12-13","start":"16:00","venue":"ワールド記念ホール","cap":8000,"title":"LUNA SEA TOUR 2026 UNENDING JOURNEY ーTO RISEー","src":"world"},
 {"date":"2026-12-13","start":"18:00","open":"17:00","venue":"神戸文化ホール 大ホール","cap":2000,"title":"C＆K TOUR 2026-2027 「日本全国地元化計画～引き続きシンプルにライブします！でも3パターンあります！」","src":"bunka"},
 {"date":"2026-12-13","open":"11:00","venue":"GLION ARENA KOBE","cap":10000,"title":"BreakingDown 22","src":"glion"},
-{"date":"2026-12-14","start":"18:00","venue":"神戸国際会館こくさいホール","cap":2000,"title":"【延期】REBECCA『Cosmic Autonomy Tour 2026-2027』","src":"kih"}]}
+{"date":"2026-12-14","start":"18:00","venue":"神戸国際会館こくさいホール","cap":2000,"title":"【延期】REBECCA『Cosmic Autonomy Tour 2026-2027』","src":"kih"},
+{"date":"2026-12-15","start":"13:30","open":"13:00","venue":"神戸文化ホール 大ホール","cap":2000,"title":"学校法人和弘学園 設立60周年記念発表会","src":"bunka"},
+{"date":"2026-12-15","start":"18:00","venue":"神戸国際会館こくさいホール","cap":2000,"title":"【延期】REBECCA『Cosmic Autonomy Tour 2026-2027』","src":"kih"}]}
