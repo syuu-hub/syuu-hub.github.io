@@ -136,11 +136,6 @@ svg{display:block}
 .d-row .v{font-size:22px;font-weight:700}
 .d-row .sub{display:block;font-size:12px;color:var(--faint);font-weight:500}
 .d-row .chev{font-size:13px;color:var(--accent);font-weight:700}
-.d-fc .v{font-size:18px}
-.d-fc .v.ok{color:var(--ok)}
-.d-fc .chev{font-style:normal;font-size:18px;color:var(--faint);font-weight:400}
-.d-fc .sub .pm{display:inline-block}
-.d-fc:active{background:var(--surface-2)}
 .depart-btn{width:100%;height:clamp(64px,9vh,80px);font-size:clamp(22px,3vh,28px);letter-spacing:.2em;border-radius:var(--r-lg)}
 .d-gps{display:flex;justify-content:center;gap:16px;color:var(--muted);font-size:13px}
 /* 目標の見直し・安定度 */
@@ -223,13 +218,8 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .remain{font-size:13px;color:var(--muted);text-align:right}
 .goal-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-height:1.4em}
 .goal-row .goal-line{margin-top:0}
-/* 見込みの答え合わせ：前回の見込み → 実際（目標の下に1行。タップで一覧） */
-.fc-row{margin-top:2px;width:100%;text-align:left;min-height:32px;border-radius:var(--r-sm)}
-.fc-row:active{background:var(--surface-2)}
-.fc-row .goal-line{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.fc-row .remain{flex:none;white-space:nowrap}
-.fc-row .remain.clear{color:var(--ok)}
-.fc-row .chev,.pcheck .chev{font-style:normal;color:var(--faint);margin-left:6px;font-size:16px}
+/* 見込みの答え合わせ（分析の「次の営業」の1行。タップで一覧） */
+.pcheck .chev{font-style:normal;color:var(--faint);margin-left:6px;font-size:16px}
 .pcheck{display:flex;align-items:baseline;gap:6px;width:100%;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);text-align:left}
 .pcheck b{color:var(--text);font-weight:700}
 .pcheck span{color:var(--faint);margin-left:auto}
@@ -1319,7 +1309,6 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
     </div>
     <div class="d-info">
       <div class="d-row" id="dGoal"><span class="k">本日の必要額</span><span class="v num" id="dGoalVal">¥0</span></div>
-      <button class="d-row d-fc" id="dFc" hidden aria-label="見込みの答え合わせを開く"></button>
     </div>
     <div>
       <button class="btn primary depart-btn" id="departBtn">出庫</button>
@@ -1348,7 +1337,6 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
     </div>
     <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="barWrap"><div class="bar-fill" id="bar"></div></div>
     <div class="goal-row"><span class="goal-line"><span id="goalLbl">1日の目標</span> <b class="num pm" id="goal">¥0</b><small class="goal-sub num pm" id="goalSub"></small></span><span class="remain num pm" id="remain"></span></div>
-    <button class="goal-row fc-row" id="fcRow" hidden aria-label="見込みの答え合わせを開く"></button>
     <div class="stats">
       <div class="stat"><div class="k">乗車</div><div class="v num" id="stCount">0<small>回</small></div></div>
       <div class="stat"><div class="k">1回あたり</div><div class="v num pm" id="stAvg">—</div></div>
@@ -3274,14 +3262,6 @@ function renderHud() {
   $('#barWrap').setAttribute('aria-valuenow', Math.round(clamp(ratio * 100, 0, 100)));
   $('#hud').classList.toggle('done', goal > 0 && sales >= goal);
   $('#remain').textContent = goal <= 0 ? '' : sales >= goal ? `達成 ＋${yen(sales - goal)}` : `あと ${yen(goal - sales)}`;
-  // 見込みの答え合わせ：前回の営業の「見込み → 実際」。タップで日ごとの一覧
-  const B = backtest(), last = B.rows[B.rows.length - 1], fr = $('#fcRow');
-  fr.hidden = !last;
-  if (last) {
-    const d = new Date(last.t), html = `<span class="goal-line">前回 ${d.getMonth() + 1}/${d.getDate()} 見込み <b class="num pm">${yen(Math.round(last.est / 100) * 100)}</b> → <b class="num pm">${yen(last.act)}</b></span>`
-      + `<span class="remain num ${Math.abs(last.err) <= .1 ? 'clear' : ''}">${sgnPct(last.err)}<i class="chev" aria-hidden="true">›</i></span>`;
-    if (fr.dataset.h !== html) { fr.dataset.h = html; fr.innerHTML = html; }
-  }
   // 桁が増えても右の％と重ならないよう、枠に収まるまで売上の文字を小さくする（金額・％・画面幅が変わった時だけ）
   const fk = [sales, $('#pct').textContent, $('#pct').style.display, innerWidth, innerHeight].join('|');
   if (se.dataset.fit !== fk && se.clientWidth) {
@@ -4408,6 +4388,7 @@ ${goal ? `<div class="pbar"><i style="width:${Math.min(100, sales / goal * 100).
         <div class="kpi"><div class="k">1時間あたり</div><div class="v num">${st.hourly != null ? kv(Math.round(st.hourly)) : '—'}</div>${perHour ? `<span class="dl">いつも ${kv(Math.round(perHour))}</span>` : ''}</div>
         <div class="kpi"><div class="k">乗車</div><div class="v num">${st.count}<small>回</small></div>${uCount != null ? `<span class="dl">いつも ${Math.round(uCount)}回</span>` : ''}</div>
       </div>
+      ${fcLine()}
     </div>`;
 }
 function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
@@ -4428,7 +4409,7 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
   // 見込み売上（今日の記録は入れない：今日の入力で見込みや目標が動かないように）
   const tk = dayKey(new Date()), past = D.filter(d => d.k !== tk), PD = past.length >= 3 ? past : D;
   const est = forecastOf(PD, dow).est;
-  const bt = backtest(), btLine = bt.recent.length >= 3 ? `<button class="pcheck num" data-fc-open>見込みの当たり具合 <b>平均 ±${Math.round(bt.mape * 100)}%</b><span>直近${bt.recent.length}日</span><i class="chev" aria-hidden="true">›</i></button>` : '';
+  const btLine = fcLine();
   // 目標は今日の必要額（前日までの売上で決まるので、今日の入力では変わらない）
   const goal = dayTarget(cur ? cur.start : Date.now());
   const html = `<div class="ana-card plan">
@@ -4447,6 +4428,8 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
    ・範囲：見込みに使った日の、真ん中の半分（25〜75%）。当たっていれば、範囲に入る日はおよそ5割
    ・ずれ：|実際 − 見込み| ÷ 見込み。直近30日の平均を「当たり具合」に
    ============================================================ */
+// 分析の「次の営業」「今日の営業」の下の1行（タップで答え合わせの一覧）
+const fcLine = () => { const bt = backtest(); return bt.recent.length >= 3 ? `<button class="pcheck num" data-fc-open>見込みの当たり具合 <b>平均 ±${Math.round(bt.mape * 100)}%</b><span>直近${bt.recent.length}日</span><i class="chev" aria-hidden="true">›</i></button>` : ''; };
 function forecastOf(prev, dow) {
   if (prev.length < 3) return null;
   const sameV = prev.filter(d => d.dow === dow).map(d => d.sales), allV = prev.map(d => d.sales);
@@ -4896,8 +4879,6 @@ function renderAdvice() {
 }
 
 $('#anaBody').addEventListener('click', e => { const b = e.target.closest('[data-ps]'); if (!b) return; haptic(); S.settings.anaPlace = b.dataset.ps; saveSoon(); renderAnalysis(); });
-$('#fcRow').addEventListener('click', openFc);
-$('#dFc').addEventListener('click', openFc);
 $('#anaBody').addEventListener('click', e => { if (e.target.closest('[data-fc-open]')) openFc(); });
 $('#fcSheet [data-close]').addEventListener('click', () => closeSheet($('#fcSheet')));
 $('#fcSheet').addEventListener('click', e => { if (e.target.id === 'fcSheet') closeSheet($('#fcSheet')); });
@@ -4986,14 +4967,6 @@ function renderDepart() {
   $('#dClock').textContent = hhmm(d);
   $('#dGoal .k').textContent = dayStep() ? '本日の目標' : '本日の必要額';
   $('#dGoalVal').textContent = hasGoal() ? (dayTarget() ? yen(dayTarget()) : '月の目標達成') : `あと${autoGoalCalc().need || 0}日の記録で自動`;
-  // 見込みの答え合わせ：前回の営業の「見込み → 実際」。タップで日ごとの一覧
-  const B = backtest(), last = B.rows[B.rows.length - 1], fe = $('#dFc');
-  fe.hidden = !last;
-  if (last) {
-    const t = new Date(last.t), html = `<span class="k">見込みの答え合わせ<span class="sub">前回 ${t.getMonth() + 1}/${t.getDate()}　<span class="num pm">${yen(Math.round(last.est / 100) * 100)}</span> → <span class="num pm">${yen(last.act)}</span></span></span>`
-      + `<span class="v num ${Math.abs(last.err) <= .1 ? 'ok' : ''}">${sgnPct(last.err)}</span><i class="chev" aria-hidden="true">›</i>`;
-    if (fe.dataset.h !== html) { fe.dataset.h = html; fe.innerHTML = html; }
-  }
 }
 
 // 各画面右上のステータス表示（タップでホームへ）
