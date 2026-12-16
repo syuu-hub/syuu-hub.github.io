@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-15",
+ "updated": "2026-12-16",
  "status": {
-  "world": 11,
-  "kih": 24,
+  "world": 13,
+  "kih": 22,
   "bunka": 32,
   "kcc": 16,
   "vissel": 3,
@@ -13,31 +13,6 @@
   "sanbo": 13
  },
  "events": [
-  {
-   "date": "2026-12-15",
-   "start": "13:30",
-   "end": "16:00",
-   "venue": "神戸文化ホール 大ホール",
-   "cap": 2000,
-   "title": "学校法人和弘学園 設立60周年記念発表会",
-   "open": "13:00",
-   "price": "無料・指定席・関係者",
-   "contact": "学校法人和弘学園 塩屋幼稚園 078-751-4114",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-12-15",
-   "start": "18:00",
-   "end": "20:30",
-   "venue": "神戸国際会館こくさいホール",
-   "cap": 2000,
-   "title": "【延期】REBECCA『Cosmic Autonomy Tour 2026-2027』",
-   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2201",
-   "performer": "【延期】REBECCA",
-   "price": "全席指定 ¥13,200",
-   "contact": "キョードーインフォメーション 0570-200-888 (11:00～18:00日祝休業)",
-   "src": "kih"
-  },
   {
    "date": "2026-12-16",
    "start": "07:00",
@@ -800,6 +775,16 @@
   {
    "date": "2027-01-09",
    "start": null,
+   "end": null,
+   "venue": "ワールド記念ホール",
+   "cap": 8000,
+   "title": "第12回リアルチャンピオンシップ決勝大会",
+   "url": "https://karaterealchampionships.com/",
+   "src": "world"
+  },
+  {
+   "date": "2027-01-09",
+   "start": null,
    "end": "17:00",
    "venue": "神戸国際会議場",
    "cap": 3000,
@@ -861,6 +846,16 @@
    "contact": "GREENS 06-6882-1224（平日12:00～18:00） https://www.greens-corp.co.jp",
    "open": "17:00",
    "src": "kih"
+  },
+  {
+   "date": "2027-01-10",
+   "start": null,
+   "end": null,
+   "venue": "ワールド記念ホール",
+   "cap": 8000,
+   "title": "第12回リアルチャンピオンシップ決勝大会",
+   "url": "https://karaterealchampionships.com/",
+   "src": "world"
   },
   {
    "date": "2027-01-10",
