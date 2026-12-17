@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "status": {
   "world": 13,
   "kih": 22,
@@ -13,21 +13,6 @@
   "sanbo": 13
  },
  "events": [
-  {
-   "date": "2026-12-17",
-   "start": "10:30",
-   "end": "17:00",
-   "venue": "中突堤旅客ターミナル",
-   "cap": 2000,
-   "title": "客船 飛鳥Ⅱ",
-   "ship": true,
-   "depart": "17:00",
-   "from": "名古屋",
-   "to": "博多",
-   "tons": 50444,
-   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
-   "src": "ships"
-  },
   {
    "date": "2026-12-18",
    "start": "18:30",
