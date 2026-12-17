@@ -36,7 +36,9 @@ main.single .cam:not(.on){display:none}
 .live{color:#ff4d4d;font-size:12px;font-weight:700}
 .vid{position:relative;aspect-ratio:16/9;background:#000}
 .vid iframe,.thumb{position:absolute;inset:0;width:100%;height:100%;border:0}
-.thumb img{width:100%;height:100%;object-fit:cover;opacity:.6}
+.thumb img{width:100%;height:100%;object-fit:cover;opacity:.85}
+.thumb .note{position:absolute;left:8px;bottom:8px;background:#000a;color:#fff;font-style:normal;font-size:12px;padding:2px 8px;border-radius:6px}
+.thumb span{text-shadow:0 1px 4px #000}
 .thumb span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;font-size:18px;text-decoration:none}
 /* 1画面モードでは画面いっぱいに */
 main.single .vid{aspect-ratio:auto;height:calc(100dvh - 150px);max-height:calc((100vw - 16px)*9/16);margin:auto;width:100%}
@@ -65,7 +67,7 @@ footer{color:var(--sub);font-size:12px;padding:4px 12px 8px;text-align:center}
 {
 const CAMS=[
   {id:'vJ_SpJeyRog', tag:'T1', name:'第1ターミナル'},
-  {id:'1FPpY-LSfzw', tag:'T2', name:'第2ターミナル'}
+  {id:'1FPpY-LSfzw', tag:'T2', name:'第2ターミナル', noEmbed:true} // 配信者が埋め込み再生を禁止
 ];
 const AUTO_RELOAD_MIN=5;
 const grid=document.getElementById('grid');
@@ -73,9 +75,11 @@ const LOCAL=location.protocol==='file:'||location.origin==='null';
 const ORIGIN=LOCAL?'':`&origin=${encodeURIComponent(location.origin)}`;
 const src=id=>`https://www.youtube.com/embed/${id}?autoplay=1&mute=1&playsinline=1&rel=0${ORIGIN}`;
 /* ファイルを直接開いた場合はYouTubeがエラー153を返すので、サムネイル＋リンクに切替 */
-const player=c=>LOCAL
+const thumbUrl=id=>`https://i.ytimg.com/vi/${id}/maxresdefault_live.jpg?t=${Date.now()}`;
+const player=c=>(LOCAL||c.noEmbed)
   ? `<a class="thumb" href="https://www.youtube.com/watch?v=${c.id}" target="_blank" rel="noopener">
-       <img src="https://i.ytimg.com/vi/${c.id}/hqdefault_live.jpg" alt=""><span>▶ YouTubeで見る</span></a>`
+       <img data-id="${c.id}" src="${thumbUrl(c.id)}" alt="${c.name}の最新静止画" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${c.id}/hqdefault_live.jpg?t='+Date.now()">
+       <span>▶ タップでYouTubeのライブを開く</span><em class="note">静止画（数分ごとに更新）</em></a>`
   : `<iframe src="${src(c.id)}" title="${c.name} ライブ映像" referrerpolicy="strict-origin-when-cross-origin"
       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>`;
 
@@ -91,7 +95,8 @@ grid.innerHTML=CAMS.map((c,i)=>`
   </section>`).join('');
 
 const cams=[...grid.querySelectorAll('.cam')];
-const reload=sec=>{const f=sec.querySelector('iframe');if(f)f.src=src(CAMS[sec.dataset.i].id)};
+const reload=sec=>{const id=CAMS[sec.dataset.i].id,f=sec.querySelector('iframe'),im=sec.querySelector('.thumb img');if(f)f.src=src(id);if(im)im.src=thumbUrl(id)};
+setInterval(()=>{if(!document.hidden)grid.querySelectorAll('.thumb img').forEach(im=>im.src=thumbUrl(im.dataset.id))},60000);
 if(LOCAL)document.querySelector('footer').textContent='ファイルを直接開いているため、YouTubeの仕様で埋め込み再生ができません（エラー153）。Netlify DropやGitHub Pagesに置いてhttpsで開くと、この画面で再生されます。';
 
 grid.addEventListener('click',e=>{
