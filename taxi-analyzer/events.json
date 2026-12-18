@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "status": {
   "world": 13,
-  "kih": 22,
+  "kih": 21,
   "bunka": 32,
   "kcc": 16,
   "vissel": 3,
@@ -10,23 +10,9 @@
   "glion": 21,
   "npb": 0,
   "ships": 47,
-  "sanbo": 13
+  "sanbo": 14
  },
  "events": [
-  {
-   "date": "2026-12-18",
-   "start": "18:30",
-   "end": "21:00",
-   "venue": "神戸国際会館こくさいホール",
-   "cap": 2000,
-   "title": "BUCK∞TICK TOUR 2026 -ナイショの薔薇の下-",
-   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2248",
-   "performer": "BUCK∞TICK",
-   "price": "指定 11,000円（税込） 1階立見(立ち位置指定) 11,000円（税込） 2階立見(立ち位置指定) 11,000円（税込）",
-   "contact": "ソーゴー大阪 http://www.sogoosaka.com/ 06-6344-3326（平日14：00～16：00 ※土日祝休）",
-   "open": "17:30",
-   "src": "kih"
-  },
   {
    "date": "2026-12-19",
    "start": "14:00",
@@ -1282,6 +1268,18 @@
    "title": "清塚信也 Piano Trio ツアー 2026-2027 「Harmony」",
    "url": "https://www.kih.co.jp/kokusaihall/event/detail/2264",
    "src": "kih"
+  },
+  {
+   "date": "2027-01-30",
+   "start": "11:00",
+   "end": "17:00",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "マイナビ転職フェア神戸",
+   "room": "2階 大展示場",
+   "contact": "マイナビ転職フェア運営事務局",
+   "url": "https://kobe-sanbo.net/event/1790#hall",
+   "src": "sanbo"
   },
   {
    "date": "2027-01-30",

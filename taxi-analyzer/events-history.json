@@ -90,4 +90,9 @@
 {"date":"2026-12-16","start":"13:00","venue":"神戸ポートターミナル","cap":3100,"title":"客船 PACIFIC WORLD","src":"ships"},
 {"date":"2026-12-16","start":"19:05","venue":"GLION ARENA KOBE","cap":10000,"title":"神戸ストークス vs 島根","src":"storks"},
 {"date":"2026-12-17","start":"10:30","venue":"中突堤旅客ターミナル","cap":2000,"title":"客船 飛鳥Ⅱ","src":"ships"},
-{"date":"2026-12-18","start":"18:30","open":"17:30","venue":"神戸国際会館こくさいホール","cap":2000,"title":"BUCK∞TICK TOUR 2026 -ナイショの薔薇の下-","src":"kih"}]}
+{"date":"2026-12-18","start":"18:30","open":"17:30","venue":"神戸国際会館こくさいホール","cap":2000,"title":"BUCK∞TICK TOUR 2026 -ナイショの薔薇の下-","src":"kih"},
+{"date":"2026-12-19","start":"14:00","open":"13:15","venue":"神戸国際会館こくさいホール","cap":2000,"title":"手嶌葵 20th Anniversary Concert 2026","src":"kih"},
+{"date":"2026-12-19","start":"15:00","venue":"ノエビアスタジアム神戸","cap":30000,"title":"ヴィッセル神戸 vs 横浜FM","src":"vissel"},
+{"date":"2026-12-19","start":"15:00","open":"14:15","venue":"神戸文化ホール 大ホール","cap":2000,"title":"ダンス共催公演 貞松・浜田バレエ団 クリスマス特別公演『くるみ割り人形と秘密の花園』全2幕","src":"bunka"},
+{"date":"2026-12-19","start":"17:30","open":"16:30","venue":"GLION ARENA KOBE","cap":10000,"title":"ØMI MOON NIGHT 2026 \"Ø to 3\" ～今年もお世話になりました!!大忘年会SPECIAL～","src":"glion"},
+{"date":"2026-12-19","venue":"神戸国際会議場","cap":3000,"title":"第15回日本公衆衛生看護学会学術集会","src":"kcc"}]}
