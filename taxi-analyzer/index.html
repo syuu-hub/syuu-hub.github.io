@@ -920,11 +920,11 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .np-inner .keypad{grid-auto-rows:64px}
 
 /* 日報（入庫後の振り返り） */
-.rp-kinds{display:grid;grid-template-columns:repeat(var(--kc,4),minmax(0,1fr));gap:10px 12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-2);font-size:var(--kf,13px)}   /* 乗車種別：件数の内訳。出庫・入庫と同じ「小さい見出し＋数字」の並び（5つ以上は2段） */
-.rp-kinds > span{display:flex;flex-direction:column;gap:1px;min-width:0;white-space:nowrap}
-.rp-kinds em{font-style:normal;font-size:.92em;font-weight:700;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
-.rp-kinds .n{line-height:1.15}
-.rp-kinds b{font-size:1.4em;font-weight:800}
+.rp-kinds{display:grid;grid-template-columns:repeat(var(--kc,4),minmax(0,1fr));gap:6px 12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-2);font-size:var(--kf,13px)}   /* 乗車種別：件数の内訳。見出しと数字を1行に並べ、2段でも低く収める（5つ以上は2段） */
+.rp-kinds > span{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap}
+.rp-kinds em{font-style:normal;font-size:.92em;font-weight:700;color:var(--muted);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rp-kinds .n{flex:none;line-height:1.2}
+.rp-kinds b{font-size:1.3em;font-weight:800}
 .rp-kinds i{font-style:normal;font-size:.85em;color:var(--muted);margin-left:2px}
 .rp-inner{max-width:720px}
 .rp-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:12px}
@@ -3223,12 +3223,16 @@ function openReport(id, keep) {
   if (!keep) openSheet($('#reportSheet'));
   fitKinds();
 }
-// 日報の乗車種別の表：種別の名前がマスに収まるまで文字を小さくする（13px → 10px）
+// 日報の乗車種別：名前と件数が欄に収まるまで文字を小さくする（13px → 11px）。それでも入らない狭い画面は列を減らす
 function fitKinds() {
   const el = $('#rpBody .rp-kinds'); if (!el || !el.clientWidth) return;
-  const cells = [...el.querySelectorAll('em, .n')], over = () => cells.some(c => c.scrollWidth > c.clientWidth + 0.5);
-  let fs = 13; el.style.setProperty('--kf', fs + 'px');
-  while (over() && fs > 10) el.style.setProperty('--kf', (fs -= .5) + 'px');
+  const n = el.children.length, cells = [...el.querySelectorAll('em')], over = () => cells.some(c => c.scrollWidth > c.clientWidth + 0.5);
+  for (let kc = n <= 4 ? 4 : Math.ceil(n / 2); kc >= 2; kc--) {
+    el.style.setProperty('--kc', kc);
+    let fs = 13; el.style.setProperty('--kf', fs + 'px');
+    while (over() && fs > 11) el.style.setProperty('--kf', (fs -= .5) + 'px');
+    if (!over()) return;
+  }
 }
 addEventListener('resize', () => { if (!$('#reportSheet').hidden) fitKinds(); });
 
