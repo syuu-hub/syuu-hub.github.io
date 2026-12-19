@@ -920,8 +920,10 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .np-inner .keypad{grid-auto-rows:64px}
 
 /* 日報（入庫後の振り返り） */
-.rp-kinds{display:flex;flex-wrap:wrap;gap:6px}   /* 乗車種別：件数だけを小さく並べる */
-.rp-kinds span{display:inline-flex;align-items:baseline;gap:4px;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px}
+.rp-kinds{display:flex;align-items:baseline;gap:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap;padding:12px 16px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--line)}   /* 乗車種別：件数だけを横一列に（入りきらない時は横にスクロール） */
+.rp-kinds::-webkit-scrollbar{display:none}
+.rp-kinds span{flex:none;display:inline-flex;align-items:baseline;gap:3px;font-size:13px}
+.rp-kinds span + span::before{content:'';align-self:center;width:1px;height:14px;margin:0 12px;background:var(--line-2)}
 .rp-kinds em{font-style:normal;color:var(--muted)}
 .rp-kinds b{font-size:15px;font-weight:700}
 .rp-kinds i{font-style:normal;font-size:11px;color:var(--faint)}
