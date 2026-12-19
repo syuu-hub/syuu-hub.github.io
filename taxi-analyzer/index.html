@@ -967,6 +967,13 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .rr.pay-fold[aria-expanded="true"]{background:var(--surface-2)}
 .rr.pay-fold::after{content:'';width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);justify-self:end;margin-bottom:3px;transition:transform .15s}
 .rr.pay-fold[aria-expanded="true"]::after{transform:rotate(-135deg);margin:3px 0 0}
+@media (max-width:360px){   /* 狭い画面：件数・金額の列を詰めて、名前（クレジットなど）が折り返さないように */
+  .rr{grid-template-columns:minmax(0,1fr) 2.6em 5.4em 10px;column-gap:6px}
+  .rr .l{font-size:14px}
+  .rr .n{font-size:15px}
+  .rr b{font-size:16px}
+  .rr.sum b{font-size:18px}
+}
 .rp-rides{display:grid;margin:0 -14px;padding:0 14px 6px;background:var(--surface-2)}
 .rp-ride{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:9px 0 9px 4px;text-align:left;width:100%;font-size:14px;border-top:1px solid var(--line)}
 .rp-ride .i{font-size:11px;color:var(--faint);text-align:center}
