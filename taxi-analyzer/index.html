@@ -920,13 +920,17 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .np-inner .keypad{grid-auto-rows:64px}
 
 /* 日報（入庫後の振り返り） */
-.rp-kinds{display:flex;align-items:baseline;overflow-x:auto;scrollbar-width:none;white-space:nowrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-2)}   /* 乗車種別：合計金額の下に件数だけを横一列に（入りきらない時は横にスクロール） */
-.rp-kinds::-webkit-scrollbar{display:none}
-.rp-kinds span{flex:none;display:inline-flex;align-items:baseline;gap:3px;font-size:13px}
-.rp-kinds span + span::before{content:'';align-self:center;width:1px;height:14px;margin:0 12px;background:var(--line-2)}
+.rp-kinds{display:flex;overflow:hidden;white-space:nowrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-2);font-size:var(--kf,14px)}   /* 乗車種別：合計金額の下に件数だけを横一列に。横幅ぴったりに等分し、入りきらない時は文字を小さく（fitKinds） */
+.rp-kinds span{flex:1 0 auto;display:flex;align-items:baseline;justify-content:center;gap:.25em;padding:0 .5em}
+.rp-kinds span + span{border-left:1px solid var(--line-2)}
+.rp-kinds span:first-child{justify-content:flex-start;padding-left:0}
+.rp-kinds span:last-child{justify-content:flex-end;padding-right:0}
 .rp-kinds em{font-style:normal;color:var(--muted)}
-.rp-kinds b{font-size:15px;font-weight:700}
-.rp-kinds i{font-style:normal;font-size:11px;color:var(--faint)}
+.rp-kinds b{font-size:1.15em;font-weight:700}
+.rp-kinds i{font-style:normal;font-size:.8em;color:var(--faint)}
+.rp-kinds.nou i{display:none}   /* 入りきらない時は「件」を省く */
+.rp-kinds.wrap{flex-wrap:wrap;row-gap:6px}
+.rp-kinds.wrap span,.rp-kinds.wrap span:first-child,.rp-kinds.wrap span:last-child{flex:0 0 25%;justify-content:center;padding:0 .4em;border-left:0}
 .rp-inner{max-width:720px}
 .rp-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:12px}
 .rp-head{background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);padding:var(--card-pad);margin-bottom:16px}
@@ -3222,7 +3226,22 @@ function openReport(id, keep) {
     </section>` : ''}`;
   body.scrollTop = top;
   if (!keep) openSheet($('#reportSheet'));
+  fitKinds();
 }
+// 日報の乗車種別：スクロールさせず、1行が横幅ぴったりに収まるよう文字の大きさを決める
+//   15px → 11px と小さくし、まだ入らなければ「件」を省いて 13px → 10px。それでも入らない（種別が多く画面が狭い）時は2行に
+function fitKinds() {
+  const el = $('#rpBody .rp-kinds'); if (!el || !el.clientWidth) return;
+  const over = () => el.scrollWidth > el.clientWidth + 0.5, set = fs => el.style.setProperty('--kf', fs + 'px');
+  el.classList.remove('nou', 'wrap');
+  let fs = 15; set(fs);
+  while (over() && fs > 11) set(fs -= .5);
+  if (!over()) return;
+  el.classList.add('nou'); fs = 13; set(fs);
+  while (over() && fs > 10) set(fs -= .5);
+  if (over()) { el.classList.add('wrap'); set(12); }
+}
+addEventListener('resize', () => { if (!$('#reportSheet').hidden) fitKinds(); });
 
 /* ============================================================
    集計
