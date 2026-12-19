@@ -787,7 +787,8 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .sheet-head{display:flex;align-items:center;gap:12px;height:56px;flex:none}
 .sheet-head h2{font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sheet-head .sub{font-size:13px;color:var(--muted);white-space:nowrap}
-.rp-top{display:flex;justify-content:center}   /* 日報の上：画面の真ん中に日付、左右に前後の切り替え（閉じるは見出しを下へスワイプ・戻る・外側タップ） */
+.rp-top{display:grid;grid-template-columns:1fr auto 1fr}   /* 日報の上：左に閉じる、真ん中に日付と前後の切り替え */
+.rp-top .close-btn{justify-self:start}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* 画面には出さない（読み上げ用） */
 .rp-nav{display:flex;align-items:center;gap:4px}
 .rp-nav #rpDate{font-size:17px;font-weight:800;white-space:nowrap;min-width:5.6em;text-align:center}
@@ -1788,7 +1789,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 <div class="sheet" id="reportSheet" hidden role="dialog" aria-modal="true" aria-labelledby="rpTitle">
   <div class="sheet-inner rp-inner">
     <header class="sheet-head rp-top">
-      <button class="close-btn" data-close hidden>
+      <button class="close-btn" data-close>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>閉じる
       </button>
       <h2 id="rpTitle" class="vh">日報</h2>
