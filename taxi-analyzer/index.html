@@ -920,6 +920,11 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .np-inner .keypad{grid-auto-rows:64px}
 
 /* 日報（入庫後の振り返り） */
+.rp-kinds{display:flex;flex-wrap:wrap;gap:6px}   /* 乗車種別：件数だけを小さく並べる */
+.rp-kinds span{display:inline-flex;align-items:baseline;gap:4px;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px}
+.rp-kinds em{font-style:normal;color:var(--muted)}
+.rp-kinds b{font-size:15px;font-weight:700}
+.rp-kinds i{font-style:normal;font-size:11px;color:var(--faint)}
 .rp-inner{max-width:720px}
 .rp-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:12px}
 .rp-head{background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);padding:var(--card-pad);margin-bottom:16px}
@@ -3209,8 +3214,8 @@ function openReport(id, keep) {
       </div>
     </section>
     ${kinds.length ? `<section class="rp-sec">
-      <h3><span>乗車種別</span><span>件数・金額</span></h3>
-      <div class="rp-card num">${kinds.map(k => row(k.l, k.n, k.amt)).join('')}</div>
+      <h3><span>乗車種別</span><span>件数</span></h3>
+      <div class="rp-kinds num">${kinds.map(k => `<span><em>${esc(k.l)}</em><b>${k.n}</b><i>件</i></span>`).join('')}</div>
     </section>` : ''}
     ${extras.length ? `<section class="rp-sec">
       <h3><span>迎車・手数料・高速代・割引</span><span>件数・金額</span></h3>
@@ -5722,13 +5727,13 @@ function exportSummary() {
   const csvKinds = kindTotals(S.rides).map(k => k.l);
   const head = ['営業日', '締め期間', '出庫', '入庫', '営業時間', '乗車回数', '営業収入合計',
     '運賃', '迎車料金', 'アプリ手数料', '取扱手数料', '遠距離割', '障害者割', ...csvPays.map(p => p.label), '高速代（売上に含む）',
-    ...csvKinds.flatMap(l => [`${l}（件数）`, `${l}（金額）`]),
+    ...csvKinds.map(l => `${l}（件数）`),
     '実車時間', '空車時間', '待機時間', '実車率(%)', '目標', '達成率(%)'];
   const rows = shifts.map(s => {
     const st = shiftStats(s);
     return [ymd(s.start), periodName(periodOf(s.start)), stamp(s.start), s.end ? stamp(s.end) : '営業中', dur(st.elapsed), st.count, st.sales,
       st.fare.meter, st.fare.pickup, st.fare.appFee, st.fare.handleFee, st.fare.long, st.fare.handi, ...csvPays.map(p => st.byPay[p.k] || 0), st.toll,
-      ...(K => csvKinds.flatMap(l => { const k = K.find(x => x.l === l); return [k ? k.n : 0, k ? k.amt : 0]; }))(kindTotals(st.rides)),
+      ...(K => csvKinds.map(l => (K.find(x => x.l === l) || { n: 0 }).n))(kindTotals(st.rides)),
       dur(st.time.occupied), dur(st.time.vacant), dur(st.time.wait),
       st.occRate != null ? (st.occRate * 100).toFixed(1) : '',
       s.goal, s.goal ? (st.sales / s.goal * 100).toFixed(1) : ''];
