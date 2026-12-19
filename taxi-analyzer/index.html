@@ -920,13 +920,13 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .np-inner .keypad{grid-auto-rows:64px}
 
 /* 日報（入庫後の振り返り） */
-.rp-kinds{display:grid;grid-template-columns:repeat(var(--kc,4),minmax(0,1fr));margin-top:12px;border:1px solid var(--line-2);border-radius:var(--r-sm);overflow:hidden;font-size:var(--kf,14px)}   /* 乗車種別：種別（上）と件数（下）の表。5つ以上は2段 */
+.rp-kinds{display:grid;grid-template-columns:repeat(var(--kc,4),minmax(0,1fr));margin-top:10px;border:1px solid var(--line-2);border-radius:var(--r-sm);overflow:hidden;font-size:var(--kf,13px)}   /* 乗車種別：種別（上）と件数（下）の表。5つ以上は2段 */
 .rp-kinds > span{display:grid;grid-template-rows:auto auto;min-width:0;text-align:center;white-space:nowrap;border-left:1px solid var(--line-2);border-top:1px solid var(--line-2)}
 .rp-kinds > span.c1{border-left:0}   /* 段の始まり */
 .rp-kinds > span.r1{border-top:0}    /* 1段目 */
-.rp-kinds em{font-style:normal;font-size:.85em;color:var(--muted);padding:5px 4px;background:var(--surface-3);overflow:hidden;text-overflow:ellipsis}
-.rp-kinds .n{padding:6px 4px;overflow:hidden}
-.rp-kinds b{font-size:1.2em;font-weight:700}
+.rp-kinds em{font-style:normal;font-size:.85em;color:var(--muted);padding:2px 4px;background:var(--surface-3);overflow:hidden;text-overflow:ellipsis}
+.rp-kinds .n{padding:2px 4px 3px;overflow:hidden;line-height:1.3}
+.rp-kinds b{font-size:1.05em;font-weight:700}
 .rp-kinds i{font-style:normal;font-size:.75em;color:var(--faint);margin-left:2px}
 .rp-kinds > span.fill{background:none}
 .rp-inner{max-width:720px}
@@ -3227,11 +3227,11 @@ function openReport(id, keep) {
   if (!keep) openSheet($('#reportSheet'));
   fitKinds();
 }
-// 日報の乗車種別の表：種別の名前がマスに収まるまで文字を小さくする（15px → 10px）
+// 日報の乗車種別の表：種別の名前がマスに収まるまで文字を小さくする（13px → 10px）
 function fitKinds() {
   const el = $('#rpBody .rp-kinds'); if (!el || !el.clientWidth) return;
   const cells = [...el.querySelectorAll('em, .n')], over = () => cells.some(c => c.scrollWidth > c.clientWidth + 0.5);
-  let fs = 15; el.style.setProperty('--kf', fs + 'px');
+  let fs = 13; el.style.setProperty('--kf', fs + 'px');
   while (over() && fs > 10) el.style.setProperty('--kf', (fs -= .5) + 'px');
 }
 addEventListener('resize', () => { if (!$('#reportSheet').hidden) fitKinds(); });
