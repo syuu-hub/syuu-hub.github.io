@@ -787,6 +787,12 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .sheet-head{display:flex;align-items:center;gap:12px;height:56px;flex:none}
 .sheet-head h2{font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sheet-head .sub{font-size:13px;color:var(--muted);white-space:nowrap}
+.rp-nav{display:flex;align-items:center;gap:2px;margin-right:-8px}   /* 日報：前後の営業日へ */
+.rp-nav #rpDate{font-size:15px;font-weight:700;white-space:nowrap;min-width:4.6em;text-align:center}
+.rp-step{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;color:var(--text)}
+.rp-step:active{background:var(--surface-2)}
+.rp-step:disabled{opacity:.25}
+@media (max-width:360px){ .rp-step{width:28px} .rp-nav{margin-right:0} .rp-nav #rpDate{font-size:14px;min-width:0} }   /* 狭い画面：見出しが1行に収まるよう詰める */
 .close-btn{flex:none}
 .sheet-head .spacer{flex:1}
 .close-btn{height:48px;padding:0 14px 0 8px;border-radius:var(--r-sm);display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:600}
@@ -1785,7 +1791,11 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
       </button>
       <h2 id="rpTitle">日報</h2>
       <span class="spacer"></span>
-      <span class="sub num" id="rpDate"></span>
+      <div class="rp-nav">
+        <button class="rp-step" id="rpPrev" aria-label="前の営業日の日報"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span class="num" id="rpDate"></span>
+        <button class="rp-step" id="rpNext" aria-label="次の営業日の日報"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
     </header>
     <div class="rp-body" id="rpBody"></div>
   </div>
@@ -3186,7 +3196,8 @@ function kindTotals(rides) {
 // 日報：紙の日報に書き写す項目だけ（支払い種別ごとの件数・金額、合計、高速代、遠距離割、障害者割）
 // keep：修正後の描き直し（開いている支払い種別とスクロール位置をそのままにする）
 let RP_ID = null;
-function openReport(id, keep) {
+// nav：前後の日へ切り替えた時（シートは開いたまま、上から表示）
+function openReport(id, keep, nav) {
   const sh = S.shifts.find(s => s.id === id);
   if (!sh) return;
   RP_ID = id;
@@ -3211,7 +3222,9 @@ function openReport(id, keep) {
   const ucs = rides.map(uberCash).filter(Boolean), ucSal = ucs.filter(u => u.salary);
   for (const nm of [...new Set(ucs.map(u => u.name))]) { const us = ucSal.filter(u => u.name === nm); extras.push(row(nm + '手配料', us.length, us.reduce((a, u) => a + u.salary, 0), 'out', '給与で回収・納金しない')); }
   const kinds = kindTotals(rides);
-  $('#rpDate').textContent = ymdShow(sh.start);
+  { const d = new Date(sh.start), L = reportShifts(), i = L.findIndex(x => x.id === id);
+    $('#rpDate').textContent = `${ymdShow(sh.start)}（${WEEKDAYS[d.getDay()]}）`;
+    $('#rpPrev').disabled = i <= 0; $('#rpNext').disabled = i < 0 || i >= L.length - 1; }
   $('#rpBody').innerHTML = `
     <div class="rp-head">
       <div class="rp-times num"><span><small>出庫</small>${hhmm(sh.start)}</span><i>→</i><span><small>入庫</small>${sh.end ? hhmm(sh.end) : '営業中'}</span><span class="du"><small>営業時間</small>${dur(st.elapsed)}</span></div>
@@ -3238,7 +3251,14 @@ function openReport(id, keep) {
       <div class="rp-card num">${extras.join('')}</div>
     </section>` : ''}`;
   body.scrollTop = top;
-  if (!keep) openSheet($('#reportSheet'));
+  if (!keep && !nav) openSheet($('#reportSheet'));
+}
+// 日報の前後：出庫の順（入庫前の営業も含む）
+const reportShifts = () => S.shifts.toSorted((a, b) => a.start - b.start);
+function stepReport(d) {
+  const L = reportShifts(), i = L.findIndex(x => x.id === RP_ID), t = L[i + d];
+  if (!t) return;
+  haptic(); openReport(t.id, false, true);
 }
 
 /* ============================================================
@@ -6460,6 +6480,18 @@ $('#rpBody').addEventListener('click', e => {
 $('#rideSheet [data-close]').addEventListener('click', () => closeSheet($('#rideSheet')));
 $('#rdPrev').addEventListener('click', () => stepRide(-1));
 $('#rdNext').addEventListener('click', () => stepRide(1));
+$('#rpPrev').addEventListener('click', () => stepReport(-1));
+$('#rpNext').addEventListener('click', () => stepReport(1));
+{ // 日報の左右スワイプで前後の営業日へ
+  let sx = null, sy = 0;
+  const body = $('#rpBody');
+  body.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
+  body.addEventListener('touchend', e => {
+    if (sx == null) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) stepReport(dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
 { // 乗車詳細の左右スワイプで前後の乗車へ
   let sx = null, sy = 0;
   const body = $('#rdBody');
@@ -6648,6 +6680,7 @@ document.addEventListener('keydown', e => {
   if (!open) return;
   if (e.key === 'Escape') { if (open.id === 'entry') E = null; closeSheet(open); return; }
   if (open.id === 'rideSheet' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); stepRide(e.key === 'ArrowLeft' ? -1 : 1); return; }
+  if (open.id === 'reportSheet' && $('#rideSheet').hidden && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); stepReport(e.key === 'ArrowLeft' ? -1 : 1); return; }
   if (e.target.tagName === 'INPUT' || open.id === 'placeSheet' || open.id === 'placeDbSheet' || open.id === 'appSheet' || open.id === 'calSheet' || open.id === 'capSheet' || open.id === 'planSheet' || open.id === 'findSheet' || open.id === 'reportSheet' || open.id === 'rideSheet' || open.id === 'shiftSheet' || open.id === 'pauseSheet' || open.id === 'paySheet' || open.id === 'stepSheet' || open.id === 'fcSheet' || open.id === 'commSheet' || open.id === 'setupSheet') return;
   const k = /^[0-9]$/.test(e.key) ? e.key : e.key === 'Backspace' ? 'del' : null;
   if (!k) { if (e.key === 'Enter') (open.id === 'entry' ? $('#eSave') : $('#npOk')).click(); return; }
