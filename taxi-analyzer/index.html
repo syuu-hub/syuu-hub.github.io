@@ -920,12 +920,22 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .np-inner .keypad{grid-auto-rows:64px}
 
 /* 日報（入庫後の振り返り） */
-.rp-kinds{display:grid;grid-template-columns:repeat(var(--kc,4),minmax(0,1fr));gap:6px 12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-2);font-size:var(--kf,13px)}   /* 乗車種別：件数の内訳。見出しと数字を1行に並べ、2段でも低く収める（5つ以上は2段） */
-.rp-kinds > span{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap}
-.rp-kinds em{font-style:normal;font-size:.92em;font-weight:700;color:var(--muted);overflow:hidden;text-overflow:ellipsis;min-width:0}
-.rp-kinds .n{flex:none;line-height:1.2}
-.rp-kinds b{font-size:1.3em;font-weight:800}
-.rp-kinds i{font-style:normal;font-size:.85em;color:var(--muted);margin-left:2px}
+.rp-sum{position:relative}
+.rp-cnt{display:inline-flex;align-items:center;gap:2px;margin:-6px -8px -6px 0;padding:6px 6px 6px 10px;border-radius:var(--r-sm);font-size:14px;color:var(--muted);white-space:nowrap}   /* 総件数：押すと乗車種別の内訳 */
+.rp-cnt b{font-size:22px;color:var(--text);margin-right:2px}
+.rp-cnt svg{color:var(--faint);transition:transform .15s}
+.rp-cnt[aria-expanded="true"]{background:var(--surface-3)}
+.rp-cnt[aria-expanded="true"] svg{transform:rotate(180deg)}
+.rp-cnt:active{background:var(--surface-3)}
+.rp-kpop{position:absolute;right:-8px;top:calc(100% + 6px);z-index:5;min-width:168px;padding:10px 14px;border-radius:var(--r-md);background:var(--surface-3);border:1px solid var(--line-2);box-shadow:0 10px 28px rgba(0,0,0,.45)}   /* 乗車種別の吹き出し */
+.rp-kpop::before{content:'';position:absolute;right:22px;top:-6px;width:10px;height:10px;background:var(--surface-3);border-left:1px solid var(--line-2);border-top:1px solid var(--line-2);transform:rotate(45deg)}
+.rp-kpop .h{font-size:11px;font-weight:700;color:var(--faint);letter-spacing:.04em;margin-bottom:4px}
+.rp-kpop ul{list-style:none;display:grid}
+.rp-kpop li{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:5px 0;font-size:14px;white-space:nowrap}
+.rp-kpop li + li{border-top:1px solid var(--line)}
+.rp-kpop li span{color:var(--muted)}
+.rp-kpop li b{font-size:16px;font-weight:700}
+.rp-kpop li i{font-style:normal;font-size:11px;color:var(--faint);margin-left:2px}
 .rp-inner{max-width:720px}
 .rp-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:12px}
 .rp-head{background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);padding:var(--card-pad);margin-bottom:16px}
@@ -3200,9 +3210,10 @@ function openReport(id, keep) {
       <div class="rp-times num"><span><small>出庫</small>${hhmm(sh.start)}</span><i>→</i><span><small>入庫</small>${sh.end ? hhmm(sh.end) : '営業中'}</span><span class="du"><small>営業時間</small>${dur(st.elapsed)}</span></div>
       <div class="rp-sum">
         <div><div class="k">合計金額（営業収入）</div><div class="v num">${yen(st.sales)}</div></div>
-        <div class="c num"><b>${st.count}</b>件</div>
+        ${kinds.length ? `<button class="rp-cnt num" id="rpCnt" aria-expanded="false" aria-controls="rpKpop" aria-label="${st.count}件。乗車種別ごとの件数を見る"><b>${st.count}</b>件<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="rp-kpop num" id="rpKpop" hidden role="dialog" aria-label="乗車種別ごとの件数"><div class="h">乗車種別</div><ul>${kinds.map(k => `<li><span>${esc(k.l)}</span><b>${k.n}<i>件</i></b></li>`).join('')}</ul></div>`
+          : `<div class="c num"><b>${st.count}</b>件</div>`}
       </div>
-      ${kinds.length ? `<div class="rp-kinds num" style="--kc:${kinds.length <= 4 ? 4 : Math.ceil(kinds.length / 2)}" aria-label="乗車種別ごとの件数">${kinds.map(k => `<span><em>${esc(k.l)}</em><span class="n"><b>${k.n}</b><i>件</i></span></span>`).join('')}</div>` : ''}
     </div>
     <section class="rp-sec">
       <h3><span>支払い種別</span><span>件数・金額</span></h3>
@@ -3221,20 +3232,7 @@ function openReport(id, keep) {
     </section>` : ''}`;
   body.scrollTop = top;
   if (!keep) openSheet($('#reportSheet'));
-  fitKinds();
 }
-// 日報の乗車種別：名前と件数が欄に収まるまで文字を小さくする（13px → 11px）。それでも入らない狭い画面は列を減らす
-function fitKinds() {
-  const el = $('#rpBody .rp-kinds'); if (!el || !el.clientWidth) return;
-  const n = el.children.length, cells = [...el.querySelectorAll('em')], over = () => cells.some(c => c.scrollWidth > c.clientWidth + 0.5);
-  for (let kc = n <= 4 ? 4 : Math.ceil(n / 2); kc >= 2; kc--) {
-    el.style.setProperty('--kc', kc);
-    let fs = 13; el.style.setProperty('--kf', fs + 'px');
-    while (over() && fs > 11) el.style.setProperty('--kf', (fs -= .5) + 'px');
-    if (!over()) return;
-  }
-}
-addEventListener('resize', () => { if (!$('#reportSheet').hidden) fitKinds(); });
 
 /* ============================================================
    集計
@@ -6437,7 +6435,14 @@ $('#findSheet').addEventListener('click', e => {
   renderFind();
 });
 // 日報：支払い種別の行で乗車の一覧を開閉、乗車をタップで詳細
+// 総件数を押すと乗車種別の吹き出し。外を押すと閉じる
+const kpopShow = on => { const b = $('#rpCnt'), p = $('#rpKpop'); if (!b || !p) return; p.hidden = !on; b.setAttribute('aria-expanded', on); };
+document.addEventListener('click', e => {
+  const p = $('#rpKpop'); if (!p || p.hidden) return;
+  if (!e.target.closest('#rpKpop, #rpCnt')) kpopShow(false);
+}, true);
 $('#rpBody').addEventListener('click', e => {
+  if (e.target.closest('#rpCnt')) { haptic(); kpopShow($('#rpKpop').hidden); return; }
   const rd = e.target.closest('[data-rd]');
   if (rd) { haptic(); openRide(rd.dataset.rd); return; }
   const pf = e.target.closest('[data-pf]'); if (!pf) return;
