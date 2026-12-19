@@ -787,12 +787,14 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .sheet-head{display:flex;align-items:center;gap:12px;height:56px;flex:none}
 .sheet-head h2{font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sheet-head .sub{font-size:13px;color:var(--muted);white-space:nowrap}
-.rp-nav{display:flex;align-items:center;gap:2px;margin-right:-8px}   /* 日報：前後の営業日へ */
-.rp-nav #rpDate{font-size:15px;font-weight:700;white-space:nowrap;min-width:4.6em;text-align:center}
-.rp-step{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;color:var(--text)}
-.rp-step:active{background:var(--surface-2)}
-.rp-step:disabled{opacity:.25}
-@media (max-width:360px){ .rp-step{width:28px} .rp-nav{margin-right:0} .rp-nav #rpDate{font-size:14px;min-width:0} }   /* 狭い画面：見出しが1行に収まるよう詰める */
+.rp-top{display:flex;justify-content:center}   /* 日報の上：画面の真ん中に日付、左右に前後の切り替え（閉じるは見出しを下へスワイプ・戻る・外側タップ） */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* 画面には出さない（読み上げ用） */
+.rp-nav{display:flex;align-items:center;gap:4px}
+.rp-nav #rpDate{font-size:17px;font-weight:800;white-space:nowrap;min-width:5.6em;text-align:center}
+.rp-step{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;color:var(--text);background:var(--surface-2);border:1px solid var(--line)}
+.rp-step:active{background:var(--surface-3)}
+.rp-step:disabled{opacity:.3}
+@media (max-width:360px){ .rp-step{width:34px;height:34px} .rp-nav #rpDate{font-size:15px;min-width:5em} }
 .close-btn{flex:none}
 .sheet-head .spacer{flex:1}
 .close-btn{height:48px;padding:0 14px 0 8px;border-radius:var(--r-sm);display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:600}
@@ -1785,12 +1787,11 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 
 <div class="sheet" id="reportSheet" hidden role="dialog" aria-modal="true" aria-labelledby="rpTitle">
   <div class="sheet-inner rp-inner">
-    <header class="sheet-head">
-      <button class="close-btn" data-close>
+    <header class="sheet-head rp-top">
+      <button class="close-btn" data-close hidden>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>閉じる
       </button>
-      <h2 id="rpTitle">日報</h2>
-      <span class="spacer"></span>
+      <h2 id="rpTitle" class="vh">日報</h2>
       <div class="rp-nav">
         <button class="rp-step" id="rpPrev" aria-label="前の営業日の日報"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
         <span class="num" id="rpDate"></span>
@@ -6420,6 +6421,7 @@ $('#calTiles').addEventListener('click', e => { const b = e.target.closest('[dat
 $('#capSheet [data-close]').addEventListener('click', () => closeSheet($('#capSheet')));
 $('#capSheet').addEventListener('click', e => { if (e.target.id === 'capSheet') closeSheet($('#capSheet')); });
 $('#reportSheet [data-close]').addEventListener('click', () => closeSheet($('#reportSheet')));
+$('#reportSheet').addEventListener('click', e => { if (e.target.id === 'reportSheet') closeSheet($('#reportSheet')); });
 // 乗車の検索：日をまたいで全記録を曜日・時間帯・金額・文字で絞り込み、並べ替える
 const FD = { q: '', dows: new Set(), blks: new Set(), min: 0, sort: 'new' };
 function openFind() {
