@@ -95,4 +95,10 @@
 {"date":"2026-12-19","start":"15:00","venue":"ノエビアスタジアム神戸","cap":30000,"title":"ヴィッセル神戸 vs 横浜FM","src":"vissel"},
 {"date":"2026-12-19","start":"15:00","open":"14:15","venue":"神戸文化ホール 大ホール","cap":2000,"title":"ダンス共催公演 貞松・浜田バレエ団 クリスマス特別公演『くるみ割り人形と秘密の花園』全2幕","src":"bunka"},
 {"date":"2026-12-19","start":"17:30","open":"16:30","venue":"GLION ARENA KOBE","cap":10000,"title":"ØMI MOON NIGHT 2026 \"Ø to 3\" ～今年もお世話になりました!!大忘年会SPECIAL～","src":"glion"},
-{"date":"2026-12-19","venue":"神戸国際会議場","cap":3000,"title":"第15回日本公衆衛生看護学会学術集会","src":"kcc"}]}
+{"date":"2026-12-19","venue":"神戸国際会議場","cap":3000,"title":"第15回日本公衆衛生看護学会学術集会","src":"kcc"},
+{"date":"2026-12-20","start":"13:00","venue":"神戸サンボーホール","cap":1000,"title":"マイナビ 12月20日 看護学生就職セミナー【仕事研究】神戸会場","src":"sanbo"},
+{"date":"2026-12-20","start":"16:00","open":"15:15","venue":"神戸国際会館こくさいホール","cap":2000,"title":"バンドー化学株式会社 presents 第九コンサート2026","src":"kih"},
+{"date":"2026-12-20","start":"17:00","open":"16:00","venue":"GLION ARENA KOBE","cap":10000,"title":"ØMI MOON NIGHT 2026 \"Ø to 3\" ～今年もお世話になりました!!大忘年会SPECIAL～","src":"glion"},
+{"date":"2026-12-20","start":"18:30","open":"17:30","venue":"神戸文化ホール 中ホール","cap":900,"title":"RAVENS CHEER FESTIVAL 2026","src":"bunka"},
+{"date":"2026-12-20","venue":"神戸国際会議場","cap":3000,"title":"第15回日本公衆衛生看護学会学術集会","src":"kcc"},
+{"date":"2026-12-20","venue":"神戸国際展示場","cap":5000,"title":"マイナビ インターンシップ＆キャリア発見フェア 神戸会場","src":"kcc"}]}
