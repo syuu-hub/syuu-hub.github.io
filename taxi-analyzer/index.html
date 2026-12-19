@@ -920,18 +920,15 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .np-inner .keypad{grid-auto-rows:64px}
 
 /* 日報（入庫後の振り返り） */
-.rp-kinds{display:flex;overflow:hidden;white-space:nowrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-2);font-size:var(--kf,14px)}   /* 乗車種別：合計金額の下に件数だけを横一列に。横幅ぴったりに等分し、入りきらない時は文字を小さく（fitKinds） */
-.rp-kinds span{flex:1 0 auto;display:flex;align-items:baseline;justify-content:center;gap:.25em;padding:0 .5em}
-.rp-kinds span + span{border-left:1px solid var(--line-2)}
-.rp-kinds span:first-child{justify-content:flex-start;padding-left:0}
-.rp-kinds span:last-child{justify-content:flex-end;padding-right:0}
-.rp-kinds em{font-style:normal;color:var(--muted)}
-.rp-kinds b{font-size:1.15em;font-weight:700}
-.rp-kinds i{font-style:normal;font-size:.8em;color:var(--faint)}
-.rp-kinds.nou i{display:none}   /* 入りきらない時は「件」を省く */
-.rp-kinds.wrap{flex-wrap:wrap;row-gap:8px}   /* 2段：上下で同じ数ずつ、列をそろえる */
-.rp-kinds.wrap span,.rp-kinds.wrap span:first-child,.rp-kinds.wrap span:last-child{flex:0 0 calc(100% / var(--kc,4));min-width:0;overflow:hidden;justify-content:center;padding:0 .4em}
-.rp-kinds.wrap span.rs{border-left:0}   /* 段の始まりは区切り線なし */
+.rp-kinds{display:grid;grid-template-columns:repeat(var(--kc,4),minmax(0,1fr));margin-top:12px;border:1px solid var(--line-2);border-radius:var(--r-sm);overflow:hidden;font-size:var(--kf,14px)}   /* 乗車種別：種別（上）と件数（下）の表。5つ以上は2段 */
+.rp-kinds > span{display:grid;grid-template-rows:auto auto;min-width:0;text-align:center;white-space:nowrap;border-left:1px solid var(--line-2);border-top:1px solid var(--line-2)}
+.rp-kinds > span.c1{border-left:0}   /* 段の始まり */
+.rp-kinds > span.r1{border-top:0}    /* 1段目 */
+.rp-kinds em{font-style:normal;font-size:.85em;color:var(--muted);padding:5px 4px;background:var(--surface-3);overflow:hidden;text-overflow:ellipsis}
+.rp-kinds .n{padding:6px 4px;overflow:hidden}
+.rp-kinds b{font-size:1.2em;font-weight:700}
+.rp-kinds i{font-style:normal;font-size:.75em;color:var(--faint);margin-left:2px}
+.rp-kinds > span.fill{background:none}
 .rp-inner{max-width:720px}
 .rp-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:12px}
 .rp-head{background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);padding:var(--card-pad);margin-bottom:16px}
@@ -3208,7 +3205,8 @@ function openReport(id, keep) {
         <div><div class="k">合計金額（営業収入）</div><div class="v num">${yen(st.sales)}</div></div>
         <div class="c num"><b>${st.count}</b>件</div>
       </div>
-      ${kinds.length ? `<div class="rp-kinds num" aria-label="乗車種別ごとの件数">${kinds.map(k => `<span><em>${esc(k.l)}</em><b>${k.n}</b><i>件</i></span>`).join('')}</div>` : ''}
+      ${kinds.length ? (kc => `<div class="rp-kinds num" style="--kc:${kc}" aria-label="乗車種別ごとの件数">${[...kinds, ...Array((kc - kinds.length % kc) % kc).fill(null)].map((k, i) =>
+        `<span class="${i % kc ? '' : 'c1'} ${i < kc ? 'r1' : ''} ${k ? '' : 'fill'}">${k ? `<em>${esc(k.l)}</em><span class="n"><b>${k.n}</b><i>件</i></span>` : ''}</span>`).join('')}</div>`)(kinds.length <= 4 ? kinds.length : Math.ceil(kinds.length / 2)) : ''}
     </div>
     <section class="rp-sec">
       <h3><span>支払い種別</span><span>件数・金額</span></h3>
@@ -3229,19 +3227,12 @@ function openReport(id, keep) {
   if (!keep) openSheet($('#reportSheet'));
   fitKinds();
 }
-// 日報の乗車種別：スクロールさせず、横幅ぴったりに収まるよう文字の大きさを決める
-//   1行で 15px → 13px。入らなければ2段（上下で同じ数ずつ）にして 15px → 11px。それでも入らなければ「件」を省く
+// 日報の乗車種別の表：種別の名前がマスに収まるまで文字を小さくする（15px → 10px）
 function fitKinds() {
   const el = $('#rpBody .rp-kinds'); if (!el || !el.clientWidth) return;
-  const spans = [...el.children], set = fs => el.style.setProperty('--kf', fs + 'px');
-  const over = () => el.classList.contains('wrap') ? spans.some(c => c.scrollWidth > c.clientWidth + 0.5) : el.scrollWidth > el.clientWidth + 0.5;
-  const fit = (from, to) => { let fs = from; set(fs); while (over() && fs > to) set(fs -= .5); return !over(); };
-  el.classList.remove('nou', 'wrap'); el.style.removeProperty('--kc');
-  if (fit(15, 13)) return;
-  const kc = Math.ceil(spans.length / 2);
-  el.classList.add('wrap'); el.style.setProperty('--kc', kc); spans.forEach((c, i) => c.classList.toggle('rs', i % kc === 0));
-  if (fit(15, 11)) return;
-  el.classList.add('nou'); fit(13, 9);
+  const cells = [...el.querySelectorAll('em, .n')], over = () => cells.some(c => c.scrollWidth > c.clientWidth + 0.5);
+  let fs = 15; el.style.setProperty('--kf', fs + 'px');
+  while (over() && fs > 10) el.style.setProperty('--kf', (fs -= .5) + 'px');
 }
 addEventListener('resize', () => { if (!$('#reportSheet').hidden) fitKinds(); });
 
