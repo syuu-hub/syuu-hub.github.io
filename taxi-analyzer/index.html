@@ -1185,12 +1185,12 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .cap-body{overflow-y:auto;min-height:0}
 .inc-card{background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);padding:var(--card-pad);margin-bottom:10px}
 .inc-card .row1{display:flex;justify-content:space-between;align-items:baseline;gap:10px;white-space:nowrap;font-size:13px;color:var(--muted)}
-.inc-card .row1 b{font-size:clamp(24px,7.4vw,32px);font-weight:800;color:var(--text)}   /* 推定手取りと同じ大きさ */
+.inc-card .row1 b{font-size:clamp(22px,6.6vw,28px);font-weight:800;color:var(--text)}   /* 推定手取りと同じ大きさ（右端に余裕を残す） */
 .inc-card .row2{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-2);white-space:nowrap}
 .inc-card .row2 .k{font-size:13px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:6px}
 .inc-card .row2 .k em{font-style:normal;font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--accent);color:var(--accent-ink)}
-.inc-card .row2 b{font-size:clamp(24px,7.4vw,32px);font-weight:800;color:var(--accent)}
-@media (max-width:340px){ .inc-card .row1 b,.inc-card .row2 b{font-size:22px} .inc-card .row2 .k{gap:4px} .inc-card .row2 .k em{padding:2px 5px} }   /* 狭い画面で推定手取りがはみ出さない */
+.inc-card .row2 b{font-size:clamp(22px,6.6vw,28px);font-weight:800;color:var(--accent)}
+@media (max-width:340px){ .inc-card .row1 b,.inc-card .row2 b{font-size:21px} .inc-card .row2 .k{gap:4px} .inc-card .row2 .k em{padding:2px 5px} }   /* 狭い画面で推定手取りがはみ出さない */
 .inc-card .nx{font-size:12px;color:var(--muted);margin-top:6px}
 .inc-card .nx b{color:var(--text)}
 .inc-card .pd{font-size:11px;color:var(--faint);margin-top:2px}
