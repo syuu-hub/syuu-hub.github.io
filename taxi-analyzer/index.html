@@ -443,6 +443,10 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .comm-list .pc{position:relative}
 .comm-list .pc::after{content:'%';position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:15px;pointer-events:none}
 .comm-list .pc .text-in{padding-right:30px}
+.cut-list li{grid-template-columns:minmax(0,1fr) 6.5em}
+.cut-list .nm{font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cut-list .nm small{margin-left:6px;font-size:11px;color:var(--faint)}
+.comm-list .pc.yn::after{content:'円'}
 .comm-list .del{height:44px;border-radius:var(--r-sm);color:var(--muted);font-size:20px}
 .pay-hid{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--faint)}
 .pay-hid:empty{display:none}
@@ -1882,6 +1886,8 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
       <div class="comm-head"><span>売上（以上）</span><span>歩合</span><span></span></div>
       <ul class="comm-list" id="commList"></ul>
       <button class="btn sm" style="width:100%;margin-top:8px" id="commAdd">＋ 段階を追加</button>
+      <div class="glabel" style="margin-top:18px"><span>水揚げ引きの手数料</span><small>引いてから歩合を掛ける</small></div>
+      <ul class="comm-list cut-list" id="cutList"></ul>
     </div>
     <footer class="e-foot"><button class="btn primary" id="commOk">保存</button></footer>
   </div>
@@ -2070,6 +2076,9 @@ const LOCKED_PAYS = ['cash', 'app'];   // 外せない決済方法（GO Pay は�
 // タクシーチケットの種類（決済方法「チケット」で選ぶ）。設定で追加・名前変更・削除できる
 const DEFAULT_TICKETS = ['JCB', '三井住友カード', 'UC', 'DC', '自社チケット', '福祉タクシー券'].map((name, i) => ({ id: 't' + i, name }));
 const TICKETS = () => S.settings.tickets;
+// 会社の表のチケットと水揚げ引きの手数料（%）。設定の版 20 で、ない種類は足し、率を入れる
+const COMPANY_TICKETS = [[/JCB/i, 'JCB', 2], [/VJ|三井住友/i, 'VJ', 2], [/DC/i, 'DC', 2], [/楽天/, '楽天', 2], [/MUFG|三菱/i, 'MUFG', 2], [/T.?s\s*cube/i, "T's cube", 2],
+  [/JTB/i, 'JTB', 3.5], [/オムロン/, 'オムロン', 5], [/デイリー|神戸新聞/, 'デイリー・神戸新聞', 10], [/クレセント/, 'クレセント', 10]];
 // 決済方法の表示（チケットは種類まで）
 const rideLabel = (pay, app, ticket) => payLabel(pay, app) + (pay === 'ticket' && ticket ? '（' + ticket.name + '）' : '');
 const allPays = () => S.settings.pays;                       // 削除済み（hidden）も含む：過去の記録の表示用
@@ -2194,7 +2203,7 @@ function freshState() {
 }
 // 設定の引き継ぎ：機能の変更で設定の形が変わった時は、ここで古い値を新しい設定に移す（消さずに引き継ぐ）
 try { localStorage.removeItem('taxiboard.wx.v1'); localStorage.removeItem('taxiboard.wx.v1.st'); localStorage.removeItem('taxiboard.wx'); } catch (e) {}   // 以前の天気（アメダス）の保存分を消す
-const SETTINGS_VER = 19;   // 19：Uber現金の手配料は Uber のアプリ手数料（それ以外の決済の時）で設定
+const SETTINGS_VER = 20;   // 20：水揚げ引きの手数料（決済方法・チケットの種類ごとの率、GOの配車1回の額）   // 19：Uber現金の手配料は Uber のアプリ手数料（それ以外の決済の時）で設定
 //  18：   // 18：現金の手配料（Uber）は配車アプリごとの設定に
 //  17：   // 17：割引の割合・Uber現金の手配料・歩合を設定に。はじめての人だけ最初に質問形式で設定（今までの人は済み扱い）
 //     // 16：月の目標は任意の金額だけ、1日の目標は記録からステップアップ（日単位・月の自動をやめる）   // 15：高速代も売上に含める（以前の記録は fixTollIn で直す）
@@ -2280,6 +2289,12 @@ function migrateSettings(st) {
   if (v < 18) { const f = st.uberCashFee != null ? st.uberCashFee : 100; for (const a of st.apps || []) if (a.cashFee == null) a.cashFee = /uber/i.test(a.name || '') ? f : 0; }
   if (v < 19) for (const a of st.apps || []) { if (/uber/i.test(a.name || '') && a.cashFee && !a.feeOther) a.feeOther = a.cashFee; delete a.cashFee; }   // 手配料は Uber のアプリ手数料（それ以外の決済の時）に
   delete st.uberCashFee;   // Uber現金の手配料は Uber のアプリ手数料（それ以外の決済の時）に移した
+  if (v < 20) {   // 会社の表：クレジット・GO Pay・交通系IC・QR は 2%、チケットは種類ごと、GO の配車は1回¥50 を水揚げから引く
+    for (const p of st.pays || (st.pays = DEFAULT_PAYS.map(x => ({ ...x })))) if (p.cut == null && ['card', 'ic', 'gopay', 'qr'].includes(p.k)) p.cut = 2;
+    const T = st.tickets || (st.tickets = DEFAULT_TICKETS.map(t => ({ ...t })));
+    for (const [re, name, pct] of COMPANY_TICKETS) { let t = T.find(x => re.test(x.name || '')); if (!t) T.push(t = { id: 't' + uid(), name }); if (t.cut == null) t.cut = pct; }
+    if (st.goDisp == null) st.goDisp = 50;
+  }
   st.sv = SETTINGS_VER;
   return st;
 }
@@ -3651,19 +3666,30 @@ const planTotal = pdays => pdays.reduce((a, k) => a + planMsOf(k), 0);
 // 推定手取り：締め期間の売上に応じた歩合（段階と、消費税を引いてから掛けるかは設定で決める）
 const commTiers = () => (S.settings.commTiers || DEFAULT_COMM).filter(t => t[1] > 0).toSorted((a, b) => b[0] - a[0]);
 const exTax = v => Math.floor(v / 1.1);   // 税込 → 税抜（消費税10%）
-function commission(sales) {
+// 水揚げ引きの手数料：決済方法・チケットの種類ごとの率（%）と、GO の配車1回ごとの額（給与の締めで引かれる）
+const ticketOf = tk => tk && (TICKETS().find(t => t.id === tk.id) || TICKETS().find(t => t.name === tk.name));
+const cutPct = r => +((r.pay === 'ticket' ? ticketOf(r.ticket) : payDef(r.pay)) || {}).cut || 0;
+function cutsOf(rides) {
+  let fee = 0, go = 0;
+  for (const r of rides) { fee += r.total * cutPct(r) / 100; if (r.kind === 'app' && r.app && isGo(r.app)) go++; }
+  fee = Math.round(fee); const disp = go * (+S.settings.goDisp || 0);
+  return { fee, go, disp, total: fee + disp };
+}
+// 歩合の段階は売上（水揚げ）で決め、水揚げ引きの手数料を引いてから掛ける
+function commission(sales, cut = 0) {
   const T = commTiers(); if (!S.settings.commOn || !T.length) return null;
   let i = T.findIndex(([from]) => sales >= from); if (i < 0) i = T.length - 1;
-  const rate = T[i][1], next = T[i - 1], ex = S.settings.commExTax !== false, base = ex ? exTax(sales) : sales;
+  const net = Math.max(0, sales - cut), rate = T[i][1], next = T[i - 1], ex = S.settings.commExTax !== false, base = ex ? exTax(net) : net;
   return { rate, base, ex, income: Math.floor(base * rate / 100), next: next && sales < next[0] ? { left: next[0] - sales, rate: next[1] } : null };
 }
-function incomeHtml(sales, from, to) {
-  const c = commission(sales), md = d => `${d.getMonth() + 1}/${d.getDate()}`;
+function incomeHtml(sales, from, to, cut) {
+  const c = commission(sales, cut ? cut.total : 0), md = d => `${d.getMonth() + 1}/${d.getDate()}`;
   return `<div class="inc-card num">
     <div class="row1"><span>売上（${md(from)}〜${md(to)}）</span><b>${yen(sales)}</b></div>
     ${c ? `<div class="row2"><span class="k">推定手取り<em>歩合 ${c.rate}%</em></span><b>${yen(c.income)}</b></div>
     ${c.next ? `<div class="nx">あと <b>${yen(c.next.left)}</b> で歩合 ${c.next.rate}%</div>` : ''}
-    <div class="pd">${c.ex ? `<span>税抜の売上 ${yen(c.base)} × 歩合</span> <span>（消費税 ${yen(sales - c.base)} を除く）</span>` : `<span>売上 × 歩合</span>`}</div>` : ''}
+    ${cut && cut.total ? `<div class="pd"><span>水揚げ引き −${yen(cut.total)}</span> <span>（${[cut.fee && `決済の手数料 ${yen(cut.fee)}`, cut.disp && `GO配車 ${cut.go}回 ${yen(cut.disp)}`].filter(Boolean).join('・')}）</span></div>` : ''}
+    <div class="pd">${c.ex ? `<span>${cut && cut.total ? '引いた後の' : ''}税抜の売上 ${yen(c.base)} × 歩合</span> <span>（消費税 ${yen(sales - (cut ? cut.total : 0) - c.base)} を除く）</span>` : `<span>${cut && cut.total ? '引いた後の売上' : '売上'} × 歩合</span>`}</div>` : ''}
   </div>`;
 }
 const CLOCK_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
@@ -3698,7 +3724,7 @@ function hoursPopHtml(c) {
 // 売上：期間合計・推定手取り（歩合）・目標まで残り・締め日まで必要/日
 function salesPopHtml(c) {
   const g = S.settings.monthGoal, left = g - c.sales, gd = planDays(c.y, c.m, c.from, c.to).length;
-  return incomeHtml(c.sales, c.from, c.to) + `<div class="pop-card num">
+  return incomeHtml(c.sales, c.from, c.to, c.cut) + `<div class="pop-card num">
     ${g ? `<div class="pop-row"><span class="k"><span>目標まで残り<small>月の目標 ${yen(g)}</small></span></span><span class="v ${left <= 0 ? 'ok' : ''}">${left > 0 ? yen(left) : '達成'}</span></div>
       ${left > 0 ? `<div class="pop-row"><span class="k"><span>締め日まで必要/日<small>残り出勤 ${gd}日</small></span></span><span class="v ac">${gd ? yen(Math.ceil(left / gd)) : '—'}</span></div>` : ''}` : ''}
     <div class="pop-row"><span class="k">乗車・出勤</span><span class="v">${c.count}<small>回</small> ・ ${c.days}<small>日</small></span></div>
@@ -3743,7 +3769,9 @@ function renderCal() {
   const now = new Date(), cur = now >= from && now < +to + 86400000;
   const pdays = planDays(y, m), used = monthWorkMs(y, m);
   // 上の2枚（予想労働時間・売上）とポップアップ用。目標は締め期間・固定休を除く
-  CAL.pop = { sales: tot.sales, count: tot.count, days: inPeriod.length, from, to, y, m, hy: y, hm: m, used, pdays, cur };
+  const inP = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d >= from && d <= to; };
+  const cut = cutsOf(S.shifts.filter(sh => inP(sh.start)).flatMap(sh => ridesOf(sh.id)));
+  CAL.pop = { sales: tot.sales, count: tot.count, days: inPeriod.length, from, to, y, m, hy: y, hm: m, used, pdays, cur, cut };
   $('#calTiles').innerHTML = calTilesHtml(CAL.pop);
 
   // 表示：時間（労働時間）か売上を1つだけ。実績は緑、予定はオレンジ、固定休は「休」
@@ -4989,7 +5017,7 @@ function renderData() {
   $('#longPctBtn').textContent = pctOf(S.settings, 'longPct') + '%';
   $('#longPctRow').hidden = !S.settings.longOn;
   $('#handiPctBtn').textContent = pctOf(S.settings, 'handiPct') ? pctOf(S.settings, 'handiPct') + '%' : 'なし';
-  { const T = commTiers(); $('#commSub').textContent = !S.settings.commOn || !T.length ? '出さない' : (T.length === 1 ? `一律 ${T[0][1]}%` : `${T.length}段階・${T[T.length - 1][1]}〜${T[0][1]}%`) + (S.settings.commExTax !== false ? '・税抜' : ''); }
+  { const T = commTiers(); $('#commSub').textContent = !S.settings.commOn || !T.length ? '出さない' : (T.length === 1 ? `一律 ${T[0][1]}%` : `${T.length}段階・${T[T.length - 1][1]}〜${T[0][1]}%`) + (S.settings.commExTax !== false ? '・税抜' : '') + (S.settings.goDisp || PAYS().some(p => p.cut) || TICKETS().some(t => t.cut) ? '・手数料を引く' : ''); }
   { const hid = S.settings.pays.filter(p => p.hidden && !LOCKED_PAYS.includes(p.k));
     $('#payHidden').innerHTML = hid.length ? '外した決済方法：' + hid.map(p => `<button data-pay-restore="${esc(p.k)}">＋ ${esc(p.label)}</button>`).join('') : ''; }
   $('#ticketList').innerHTML = TICKETS().length ? TICKETS().map(t => `<li><button class="row" data-ticket-edit="${esc(t.id)}">
@@ -6224,9 +6252,13 @@ $('#eTicket').addEventListener('click', e => {
 });
 $('#payOk').addEventListener('click', savePay);
 // 歩合の段階の編集（売上〇円以上 → 〇%。一律なら1行）
-const CE = { on: true, ex: true, rows: [] };
+const CE = { on: true, ex: true, rows: [], cut: {} };
+// 水揚げ引きの手数料の行：現金・チケット（種類ごとに出す）以外の決済方法、チケットの種類、GO の配車
+const cutRows = () => [...PAYS().filter(p => p.k !== 'cash' && p.k !== 'ticket').map(p => ({ key: 'p:' + p.k, label: payLabel(p.k), obj: p })),
+  ...(PAYS().some(p => p.k === 'ticket') ? TICKETS().map(t => ({ key: 't:' + t.id, label: 'チケット（' + t.name + '）', obj: t })) : [])];
 function openComm(rows) {
-  Object.assign(CE, { on: S.settings.commOn !== false, ex: S.settings.commExTax !== false, rows: (rows || commTiers()).map(t => [...t]) });
+  const cut = { go: S.settings.goDisp || 0 }; for (const x of cutRows()) cut[x.key] = x.obj.cut || 0;
+  Object.assign(CE, { on: S.settings.commOn !== false, ex: S.settings.commExTax !== false, rows: (rows || commTiers()).map(t => [...t]), cut });
   if (!CE.rows.length) CE.rows = [[0, 50]];
   renderComm(); openSheet($('#commSheet'));
 }
@@ -6238,12 +6270,18 @@ function renderComm() {
     <input class="text-in num" inputmode="numeric" data-ci="${i}" data-cf="0" value="${from || 0}" aria-label="売上（以上）">
     <span class="pc"><input class="text-in num" inputmode="decimal" data-ci="${i}" data-cf="1" value="${rate}" aria-label="歩合（%）"></span>
     <button class="del" data-cdel="${i}" aria-label="この段階を消す"${CE.rows.length < 2 ? ' hidden' : ''}>×</button></li>`).join('');
+  $('#cutList').innerHTML = cutRows().map(x => `<li><span class="nm">${esc(x.label)}</span>
+    <span class="pc"><input class="text-in num" inputmode="decimal" data-cut="${esc(x.key)}" value="${CE.cut[x.key]}" aria-label="${esc(x.label)}の手数料（%）"></span></li>`).join('')
+    + `<li><span class="nm">GOの配車<small>1回ごと</small></span><span class="pc yn"><input class="text-in num" inputmode="numeric" data-cut="go" value="${CE.cut.go}" aria-label="GOの配車1回の手数料（円）"></span></li>`;
 }
 function saveComm() {
   const rows = CE.rows.map(([f, r]) => [Math.max(0, Math.round(+String(f).replace(/[^\d.]/g, '') || 0)), +String(r).replace(/[^\d.]/g, '') || 0]).filter(t => t[1] > 0 && t[1] <= 100);
   if (CE.on && !rows.length) { toast('歩合を入れてください'); return; }
   const uniq = [...new Map(rows.map(t => [t[0], t])).values()].sort((a, b) => b[0] - a[0]);
   Object.assign(S.settings, { commOn: CE.on, commExTax: CE.ex, commTiers: uniq.length ? uniq : S.settings.commTiers });
+  const n = v => Math.max(0, +String(v).replace(/[^\d.]/g, '') || 0);
+  for (const x of cutRows()) x.obj.cut = Math.min(100, n(CE.cut[x.key]));
+  S.settings.goDisp = Math.round(n(CE.cut.go));
   save(); closeSheet($('#commSheet')); renderData(); renderHome();
   toast(CE.on ? '歩合を保存しました' : '推定手取りを出さないようにしました');
 }
@@ -6363,6 +6401,7 @@ $('#commOnSw').addEventListener('click', () => { CE.on = !CE.on; renderComm(); }
 $('#commTaxSw').addEventListener('click', () => { CE.ex = !CE.ex; renderComm(); });
 $('#commAdd').addEventListener('click', () => { const top = CE.rows.reduce((m, r) => Math.max(m, +r[0] || 0), 0); CE.rows.unshift([top + 20000, (+(CE.rows[0] || [0, 50])[1] || 50) + 1]); renderComm(); });
 $('#commList').addEventListener('input', e => { const i = e.target.closest('[data-ci]'); if (i) CE.rows[+i.dataset.ci][+i.dataset.cf] = i.value; });
+$('#cutList').addEventListener('input', e => { const i = e.target.closest('[data-cut]'); if (i) CE.cut[i.dataset.cut] = i.value; });
 $('#commList').addEventListener('click', e => { const b = e.target.closest('[data-cdel]'); if (b) { CE.rows.splice(+b.dataset.cdel, 1); renderComm(); } });
 $('#commOk').addEventListener('click', saveComm);
 $('#commSheet [data-close]').addEventListener('click', () => closeSheet($('#commSheet')));
