@@ -4498,17 +4498,18 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
     if (S.shifts.some(sh => sh.end && dayKey(new Date(sh.start)) === dayKey(nd))) nd.setDate(nd.getDate() + 1);
     for (let i = 0; i < 7 && isHoliday(nd); i++) nd.setDate(nd.getDate() + 1);
   }
-  const dow = nd.getDay(), wname = WEEKDAYS[dow] + '曜';
+  const dow = nd.getDay(); let wname = WEEKDAYS[dow] + '曜';
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const dayLbl = cur ? 'いまの営業' : nd.getTime() === today.getTime() ? '今日' : nd.getTime() - today.getTime() === 86400e3 ? '明日' : '';
   // 見込み売上（今日の記録は入れない：今日の入力で見込みや目標が動かないように）
   const tk = dayKey(new Date()), past = D.filter(d => d.k !== tk), PD = past.length >= 3 ? past : D;
-  const est = forecastOf(PD, dow).est;
+  const F = forecastOf(PD, nd.getTime()), est = F.est;
+  if (F.fest) wname = F.kind === 'hol' ? '祝日・年末年始' : '日曜・祝日';   // 祝日は曜日でなく、祝日（少ないうちは日曜も）の記録から
   const btLine = fcLine();
   // 目標は今日の必要額（前日までの売上で決まるので、今日の入力では変わらない）
   const goal = dayTarget(cur ? cur.start : Date.now());
   const html = `<div class="ana-card plan">
-      <div class="phead"><span class="pk">次の営業</span><span class="pday">${dayLbl ? dayLbl + ' ' : ''}${nd.getMonth() + 1}/${nd.getDate()}（${WEEKDAYS[dow]}）</span></div>
+      <div class="phead"><span class="pk">次の営業</span><span class="pday">${dayLbl ? dayLbl + ' ' : ''}${nd.getMonth() + 1}/${nd.getDate()}（${WEEKDAYS[dow]}${F.fest ? '・祝' : ''}）</span></div>
       ${goal ? `<div class="pexp"><span class="v num">${r100(goal)}</span><span class="r">稼げば目標どおり</span></div>
       <div class="plbl num"><span>いつもの${wname}は ${r100(est)}${est >= goal ? '・届く見込み' : '・届かない見込み'}</span></div>`
         : `<div class="pexp"><span class="v num">${r100(est)}</span><span class="r">いつもの${wname}の売上</span></div>`}
@@ -4525,12 +4526,17 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
    ============================================================ */
 // 分析の「次の営業」「今日の営業」の下の1行（タップで答え合わせの一覧）
 const fcLine = () => { const bt = backtest(); return bt.recent.length >= 3 ? `<button class="pcheck num" data-fc-open>見込みの当たり具合 <b>平均 ±${Math.round(bt.mape * 100)}%</b><span>直近${bt.recent.length}日</span><i class="chev" aria-hidden="true">›</i></button>` : ''; };
-function forecastOf(prev, dow) {
+// 祝日・年末年始（12/30〜1/3）は、同じ曜日のふだんの日と動きが違う（日曜に近い）。見込みでは別の種類として扱い、
+// ふだんの曜日の見込みにも混ぜない。祝日の記録が3日に満たないうちは、日曜（祝日でない）の記録で補う
+const festive = t => { const d = new Date(t), m = d.getMonth() + 1, x = d.getDate(); return !!jpHoliday(d) || (m === 12 && x >= 30) || (m === 1 && x <= 3); };
+function forecastOf(prev, t) {
   if (prev.length < 3) return null;
-  const sameV = prev.filter(d => d.dow === dow).map(d => d.sales), allV = prev.map(d => d.sales);
+  const dow = new Date(t).getDay(), fest = festive(t), hol = fest ? prev.filter(d => festive(d.t)) : [];
+  const sameD = fest ? (hol.length >= 3 ? hol : [...hol, ...prev.filter(d => d.dow === 0 && !festive(d.t))]) : prev.filter(d => d.dow === dow && !festive(d.t));
+  const sameV = sameD.map(d => d.sales), allV = prev.map(d => d.sales);
   const useV = sameV.length >= 3 ? sameV : allV, med = quant(useV, .5);
   const est = sameV.length >= 3 ? med : sameV.length ? (sameV.reduce((a, b) => a + b, 0) + 3 * mean(allV)) / (sameV.length + 3) : med;
-  return { est, lo: quant(useV, .25), hi: quant(useV, .75), same: sameV.length >= 3 };
+  return { est, lo: quant(useV, .25), hi: quant(useV, .75), same: sameV.length >= 3, fest, kind: !fest ? 'dow' : hol.length >= 3 ? 'hol' : 'sun' };
 }
 let BT = { k: '', v: null };
 function backtest() {
@@ -4540,7 +4546,7 @@ function backtest() {
   const open = new Set(S.shifts.filter(sh => !sh.end).map(sh => dayKey(new Date(sh.start))));
   const D = analyze('all').dayList.filter(d => !open.has(d.k)).sort((a, b) => a.t - b.t), rows = [];
   for (let i = 3; i < D.length; i++) {
-    const f = forecastOf(D.slice(0, i), D[i].dow); if (!f || f.est <= 0) continue;
+    const f = forecastOf(D.slice(0, i), D[i].t); if (!f || f.est <= 0) continue;
     const d = D[i]; rows.push({ k: d.k, t: d.t, dow: d.dow, est: f.est, lo: f.lo, hi: f.hi, act: d.sales, err: (d.sales - f.est) / f.est, inR: d.sales >= f.lo && d.sales <= f.hi });
   }
   const recent = rows.slice(-30);
@@ -4559,10 +4565,10 @@ function fcListHtml() {
       <div class="kpi"><div class="k">±10%以内</div><div class="v num">${Math.round(B.near * 100)}<small>%</small></div><div class="s">ほぼ当たった日</div></div>
       <div class="kpi"><div class="k">範囲に入った</div><div class="v num">${Math.round(B.inR * 100)}<small>%</small></div><div class="s">めやす 5割</div></div>
     </div>
-    <div class="sl-note">直近${B.recent.length}日の営業。見込みは、その日より前の記録だけで「次の営業」と同じ計算をし直した金額です（後から知った記録は使いません）。範囲は見込みに使った日の真ん中の半分。${biasTxt}。</div>
+    <div class="sl-note">直近${B.recent.length}日の営業。見込みは、その日より前の記録だけで「次の営業」と同じ計算をし直した金額です（後から知った記録は使いません。祝日・年末年始は祝日の記録から、少ないうちは日曜も使います）。範囲は見込みに使った日の真ん中の半分。${biasTxt}。</div>
     <ol class="sl fc">
       <li class="hd"><span>日付</span><span>見込み</span><span>実際</span><span>ずれ</span></li>
-      ${B.recent.toReversed().map(r => `<li class="${Math.abs(r.err) <= .1 ? 'hit' : 'miss'}"><span class="num">${md(r.t)}<small>${WEEKDAYS[r.dow]}</small></span><span class="num pm">${yen(Math.round(r.est / 100) * 100)}</span><span class="num pm">${yen(r.act)}</span><span class="r num">${sgnPct(r.err)}</span></li>`).join('')}
+      ${B.recent.toReversed().map(r => `<li class="${Math.abs(r.err) <= .1 ? 'hit' : 'miss'}"><span class="num">${md(r.t)}<small>${WEEKDAYS[r.dow]}${festive(r.t) ? '・祝' : ''}</small></span><span class="num pm">${yen(Math.round(r.est / 100) * 100)}</span><span class="num pm">${yen(r.act)}</span><span class="r num">${sgnPct(r.err)}</span></li>`).join('')}
     </ol>`;
 }
 function openFc() { haptic(); const el = $('#fcList'); el.innerHTML = fcListHtml(); openSheet($('#fcSheet')); el.closest('.np-inner').scrollTop = 0; }
