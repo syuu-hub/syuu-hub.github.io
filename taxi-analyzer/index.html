@@ -5066,15 +5066,6 @@ function renderAnalysis() {
     ${plan}
     ${goNowHtml()}
     <div id="advSlot"></div>
-    ${reviewHtml()}
-    <div class="ana-sh">成績<small>記録全体の平均</small></div>
-    <div class="kpis k3 kpi-sp">
-      <div class="kpi main"><div class="k">1時間あたり</div><div class="v num">${kv(Math.round(K.perHour))}</div>${recent('perHour', v => kv(Math.round(v)))}</div>
-      <div class="kpi"><div class="k">実車率</div><div class="v num">${pct0(K.occ)}</div>${recent('occ', pct0)}</div>
-      <div class="kpi"><div class="k">1回あたり</div><div class="v num">${kv(Math.round(K.perRide))}</div>${recent('perRide', v => kv(Math.round(v)))}</div>
-    </div>
-
-
     <div class="ana-sh">稼ぎ方のくせ<small>あなたの記録の中での比べ</small></div>
     ${fold('heat', 'いつ稼げるか', heatTake, `<div class="tipgrp">
       <div class="vc-h">1時間あたりの売上（千円）</div>
@@ -5103,7 +5094,6 @@ function renderAnalysis() {
       <div class="ana-tip"></div></div>
       ${dowHtml}
 `)}
-    ${fold('kind', 'どの乗せ方が稼げるか', kindTake, kindHtml)}
     ${fold('place', 'どこで乗せると稼げるか', plTake, `
       <div class="seg pl-sort" id="plSort">${Object.values(PS).map(x => `<button data-ps="${x.k}" aria-pressed="${x === ps}">${x.label}</button>`).join('')}</div>
       ${plRows.length ? `<ol class="prank">${plRows.map((c, i) => `<li class="${PL_OPEN.has(c.key) ? 'open' : ''}" data-pl="${esc(c.key)}" role="button" tabindex="0" aria-expanded="${PL_OPEN.has(c.key)}">
@@ -5113,6 +5103,14 @@ function renderAnalysis() {
         <span class="a num">${ps.fmt(c)}</span>${placeDetail(c, rideOf)}</li>`).join('')}</ol>`
         : `<div class="ana-empty">該当なし</div>`}
 `)}
+    ${fold('kind', 'どの乗せ方が稼げるか', kindTake, kindHtml)}
+    <div class="ana-sh">成績<small>記録全体の平均</small></div>
+    <div class="kpis k3 kpi-sp">
+      <div class="kpi main"><div class="k">1時間あたり</div><div class="v num">${kv(Math.round(K.perHour))}</div>${recent('perHour', v => kv(Math.round(v)))}</div>
+      <div class="kpi"><div class="k">実車率</div><div class="v num">${pct0(K.occ)}</div>${recent('occ', pct0)}</div>
+      <div class="kpi"><div class="k">1回あたり</div><div class="v num">${kv(Math.round(K.perRide))}</div>${recent('perRide', v => kv(Math.round(v)))}</div>
+    </div>
+    ${reviewHtml()}
 
     `;
   // 時間割がスクロールする時は「走る」時間が見える位置へ
