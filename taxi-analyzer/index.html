@@ -2391,6 +2391,18 @@ function loadState() {
 }
 let S = loadState();
 let saveTimer = null;
+// 駅で乗せたか：施設の名前（候補・登録した場所・自動の施設名）か、手入力の名前に「駅」がある。住所（都道府県・市区町村から始まる）は見ない
+const isStationLoc = o => { if (!o) return false; const n = (o.place && o.place.name) || (o.manual && o.addr && !PREF_RE.test(o.addr) && !/^.{1,6}[市区町村]/.test(o.addr) ? o.addr : '');
+  return !!n && /駅/.test(n) && !/駅前通|駅出入口/.test(n); };
+// 「駅で乗車したら乗り場」：流しのままの駅での乗車を乗り場に（直した乗車には autoStand の印）
+// 以前は施設を候補から選んだ時しか効かず、手入力・登録した場所・住所からの自動の施設名では流しのままだった。
+// 記録の画面で自分で「流し」を押した乗車（kindManual）は変えない。施設名が後から付いた乗車にも効くよう、起動時と記録の後に見る
+function fixStationStand() {
+  if (!S.settings.stationStand) return 0;
+  let n = 0;
+  for (const r of S.rides) if (r.kind === 'street' && !r.kindManual && isStationLoc(r.from)) { r.kind = 'stand'; r.autoStand = true; n++; }
+  return n;
+}
 // 営業ごとの乗車・ステータスの索引。配列の入れ替え（追加・削除）があった時だけ作り直す。返すのは写し（並べ替えても元は変わらない）
 const IDX = { r: null, rl: -1, e: null, el: -1, rides: new Map(), evs: new Map() };
 function groupByShift(list) { const m = new Map(); for (const x of list) { let a = m.get(x.shiftId); if (!a) m.set(x.shiftId, a = []); a.push(x); } return m; }
@@ -4812,6 +4824,9 @@ function placeEngine(asOf = Infinity) {
 function candOf(x) {
   const r = x.r;
   if (r.kind === 'app') { const n = (r.app ? r.app.name : 'アプリ') + 'の配車'; return { key: 'app:' + n, name: n, kind: 'app' }; }
+  // 乗り場の乗車は、施設を選んでいなくても場所の名前（手入力の「新神戸駅」など）があればその場所
+  if (r.kind === 'stand' && x.c.name) return { key: x.c.key, name: placeShort(x.c), kind: 'place', c: x.c };
+  if (r.kind === 'stand') return { key: 'stand?', name: '乗り場（場所の記録なし）', kind: 'stand' };
   if (r.kind === 'street' || !x.c.exact || !x.c.name) return { key: 'street', name: '流し', kind: 'street' };
   return { key: x.c.key, name: x.c.name, kind: 'place', c: x.c };
 }
@@ -5777,6 +5792,8 @@ function saveEntry() {
   if (t.end > Date.now() + 60000) { toast('降車時刻が現在より後になっています'); return; }
   E.start = t.start; E.ts = t.end;
   commitAddr('from'); commitAddr('to');
+  // 駅で乗せたら乗り場（候補から選んだ時だけでなく、手入力・登録した場所でも）。新しい乗車か、乗車地を変えた時だけ
+  if (S.settings.stationStand && E.kind === 'street' && !E.kindTouched && isStationLoc(E.from)) E.kind = 'stand';
   for (const w of ['from', 'to']) { const o = E[w]; if (o.manual && !o.place && o.addr) queuePlaceName(o.addr); }   // 施設名だけの入力は記録の後で検索して登録
   const bd = entryBreakdown(), total = bd.total;
   if (bd.meter < 0) { toast('合計が迎車料金・手数料・高速代より少ないため記録できません'); return; }
@@ -5795,6 +5812,7 @@ function saveEntry() {
   if (E.editId) {
     const r = S.rides.find(x => x.id === E.editId);
     Object.assign(r, { ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to });
+    if (E.kindTouched) { if (E.kind === 'street') r.kindManual = true; else delete r.kindManual; delete r.autoStand; }
     if (ticket) r.ticket = ticket; else delete r.ticket;
     if (E.toll) r.toll = E.toll; else delete r.toll;
     if (uberShown != null) r.uberShown = uberShown; else delete r.uberShown;
@@ -5805,14 +5823,14 @@ function saveEntry() {
     // 入力忘れの追加：その営業の時間内であること
     const sh = S.shifts.find(x => x.id === E.shiftId), endT = sh.end || Date.now();
     if (E.ts < sh.start || E.ts > endT || (E.start != null && E.start < sh.start)) { toast(`${toHM(sh.start)}〜${toHM(endT)}（営業時間内）で入力してください`); return; }
-    const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(uberShown != null ? { uberShown } : {}), ...(memo ? { memo } : {}) };
+    const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(E.kindTouched && E.kind === 'street' ? { kindManual: true } : {}), ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(uberShown != null ? { uberShown } : {}), ...(memo ? { memo } : {}) };
     S.rides.push(ride);
     const fixed = fixPauseForRide(ride);
     toast(`${yen(total)} を${ymdShow(sh.start)}の営業に追加しました` + (fixed ? `・${PL()}は${hhmm(fixed)}まで` : ''));
   } else {
     const sh = curShift() || startShift();
     if (sh.status === 'off') { logEvent(sh, 'vacant', 'off'); sh.status = 'vacant'; sh.statusSince = Date.now(); }
-    const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(uberShown != null ? { uberShown } : {}), ...(memo ? { memo } : {}) };
+    const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(E.kindTouched && E.kind === 'street' ? { kindManual: true } : {}), ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(uberShown != null ? { uberShown } : {}), ...(memo ? { memo } : {}) };
     S.rides.push(ride);
     if (E.pend) sh.pending = (sh.pending || []).filter(t => t !== E.pend && t.start !== E.pend.start);
     else sh.trip = null;
@@ -5823,7 +5841,7 @@ function saveEntry() {
     if (!E.pend && (sh.status === 'occupied' || PAUSE.includes(sh.status))) { logEvent(sh, 'vacant', sh.status); sh.status = 'vacant'; sh.statusSince = Date.now(); }
     toast(`${yen(total)}（${rideLabel(E.pay, E.app, ticket)}）を記録しました` + (fixed ? `・${PL()}は${hhmm(fixed)}まで` : ''));
   }
-  linkPlaces();
+  linkPlaces(); fixStationStand();
   save(); haptic(25); queueAddr();
   E = null;
   closeSheet($('#entry'));
@@ -6819,7 +6837,8 @@ $$('[data-export]').forEach(b => b.addEventListener('click', () => {
 $$('.switch[data-setting]').forEach(s => s.addEventListener('click', () => {
   const k = s.dataset.setting; S.settings[k] = !S.settings[k]; save(); applySettings(); renderData();
   if (k === 'addr') queueAddr();
-  if (k === 'autoPlace' && linkPlaces()) { save(); renderAll(); }
+  if (k === 'autoPlace' && linkPlaces()) { fixStationStand(); save(); renderAll(); }
+  if (k === 'stationStand' && S.settings.stationStand) { const n = fixStationStand(); if (n) { save(); renderAll(); toast(`駅で乗せた ${n}件を「乗り場」にしました`); } }
 }));
 $('#backupBtn').addEventListener('click', backup);
 // 1日1回残している控え（起動した時点のデータ）に戻す
@@ -6863,7 +6882,7 @@ $('#eUber').addEventListener('click', () => {
   openNumpad(`${E.app.name}の表示額`, E.uberShown != null ? E.uberShown : G + fee, v => { if (E) { E.uberShown = v > 0 && v !== G + fee ? v : null; renderEntry(); } });
 });
 $('#eDiscHandi').addEventListener('click', () => { haptic(); E.handi = !E.handi; renderEntry(); });
-$('#eKind').addEventListener('click', e => { const b = e.target.closest('[data-kind],[data-app]'); if (b) { haptic(); selectKind(b.dataset.kind, b.dataset.app); renderEntry(); } });
+$('#eKind').addEventListener('click', e => { const b = e.target.closest('[data-kind],[data-app]'); if (b) { haptic(); E.kindTouched = true; selectKind(b.dataset.kind, b.dataset.app); renderEntry(); } });
 $$('[data-regps]').forEach(b => b.addEventListener('click', async () => {
   const which = b.dataset.regps;
   $(which === 'from' ? '#eFromGps' : '#eToGps').textContent = '取得中…';
@@ -6982,6 +7001,7 @@ applySettings();
 loadEvents();   // 神戸の主要会場のイベント（次の営業に出す）
 // はじめて使う人：会社の料金・決済・歩合を質問形式で決める（記録がもうある人は済み扱い）
 if (!S.settings.setupDone) { if (S.rides.length || S.shifts.length) { S.settings.setupDone = true; save(); } else setTimeout(openSetup, 300); }
+{ const n = (linkPlaces(), fixStationStand()); if (n) { save(); setTimeout(() => toast(`駅で乗せた ${n}件を「乗り場」にしました`), 600); } }
 setView(S.settings.tab);
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}   // 端末の空き容量が減っても消されにくくする
 if (LOAD_ERR) toast('データを読み込めませんでした。設定の「前の状態に戻す」で戻せます');
