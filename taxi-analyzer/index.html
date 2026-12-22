@@ -627,7 +627,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .sp-list b small{font-size:11px;color:var(--muted);font-weight:700;margin-left:1px}
 .sp-list b .na{font-size:12px;color:var(--faint);font-weight:700}
 .sp-list li:first-child b{color:var(--accent)}
-.sp-sb{display:flex;flex-wrap:wrap;column-gap:10px;font-size:12px;color:var(--faint);line-height:1.45}
+.sp-sb{display:flex;flex-wrap:wrap;column-gap:10px;font-size:12px;color:var(--muted);line-height:1.45}
 .sp-sb span{white-space:nowrap}
 .sp-par{font-size:12px;color:var(--muted)}
 .sp-par.ng{color:var(--danger)}   /* 入れない日は警告 */
@@ -700,6 +700,9 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .p-out-msg.hi{color:var(--accent)}
 .p-out-msg.lo,.p-out-msg.mid{color:var(--muted)}
 .spot .phead{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;min-width:0}
+.spot a{color:var(--muted);text-decoration:underline}
+.spot .pcheck{min-height:42px;align-items:center}
+.spot .pcheck b{color:var(--accent)}
 .spot .pk{font-size:13px;font-weight:700;color:var(--accent);white-space:nowrap}
 .spot .pday{font-size:13px;font-weight:700;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plan .pr{font-size:12px;color:var(--faint);margin-top:2px}
@@ -2425,30 +2428,54 @@ const curShift = () => S.shifts.find(s => !s.end) || null;
 // 位置はトリガー式：実車の開始・終了（乗車地・降車地）・乗車記録・「現在地」ボタンの時だけ取得する
 // （常時の追跡はしない。ステータス変更時の位置と精度は記録しない）
 const geo = { pos: null, err: null, busy: false };
-const toPos = p => ({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy), t: Date.now() });
-const GPS_FRESH = 10 * 60000;   // この時間以内の取得なら「取得済み」表示
+const toPos = p => ({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.ceil(p.coords.accuracy), t: p.timestamp });
+const GPS_FRESH = 60000;   // この時間以内の取得なら「取得済み」表示
 
 function startGeo() {
   if (!('geolocation' in navigator)) geo.err = 'unsupported';
   renderGps();
 }
 
-// 直近の位置が maxAge 以内ならそれを、古ければ取り直す（失敗時は手元の最新値）
-// ステータス変更・乗車記録は 5秒、画面表示用は 60秒まで使い回す
-// 同時に来た要求（例：ステータス記録と乗車地の取得）は1回の測位を共有する
+// ボタン操作の瞬間に近い測位だけを使う。精度が悪い場合のみ短時間再測位し、移動中は時間差も評価する。
+// 常時追跡はしない。精度は画面表示の間だけ保持し、バックアップ・CSVには追加しない。
+const fixAccuracy = new WeakMap();
+const validPos = p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 && (p.lat !== 0 || p.lng !== 0);
+const validFix = (p, now, age) => validPos(p) && p.acc > 0 && p.acc <= 80 && p.t <= now + 1000 && now - p.t <= age;
 let geoPending = null;
-function getPos(maxAge = 20000) {
-  if (geo.pos && Date.now() - geo.pos.t < maxAge) return Promise.resolve(geo.pos);
-  if (!('geolocation' in navigator)) return Promise.resolve(geo.pos);
-  if (geoPending) return geoPending;
+async function measurePos(start) {
+  let best = null, error = 'poor';
+  const cost = p => p.acc + Math.abs(p.t - start) / 1000 * 5;
+  for (let i = 0; i < 2; i++) {
+    const left = 9000 - (Date.now() - start);
+    if (left < 500) break;
+    try {
+      const raw = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject,
+        { enableHighAccuracy: true, timeout: Math.min(left, i ? 3000 : 6500), maximumAge: 0 }));
+      const p = toPos(raw);
+      if (validFix(p, Date.now(), 3000) && p.t >= start - 1500 && p.t <= start + 9000 && (!best || cost(p) < cost(best))) best = p;
+      if (best && best.acc <= 20) break;
+    } catch (e) {
+      error = e.code || 'error';
+      if (error === 1) { best = null; break; }
+    }
+  }
+  geo.err = best ? null : error;
+  geo.pos = best;
+  return best;
+}
+function getPos(maxAge = 0) {
+  if (!navigator.geolocation) return Promise.resolve(null);
+  const now = Date.now();
+  if (maxAge && validFix(geo.pos, now, Math.min(maxAge, 2000)) && geo.pos.acc <= 20) return Promise.resolve(geo.pos);
+  if (geoPending) {
+    // 同じ操作で開いた入力画面は測位を共有。別の時点の操作には古い結果を渡さない
+    if (now - geoPending.start < 1500) return geoPending.promise;
+    return geoPending.promise.then(p => validFix(p, Date.now(), 1500) && p.t >= now - 1000 ? p : getPos());
+  }
   geo.busy = true; renderGps();
-  return geoPending = new Promise(resolve => {
-    const done = () => { geo.busy = false; geoPending = null; renderGps(); resolve(geo.pos); };
-    navigator.geolocation.getCurrentPosition(
-      p => { geo.pos = toPos(p); geo.err = null; done(); },
-      e => { geo.err = e.code || 'error'; done(); },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: maxAge });
-  });
+  const promise = measurePos(now).finally(() => { geo.busy = false; geoPending = null; renderGps(); });
+  geoPending = { start: now, promise };
+  return promise;
 }
 
 /* ============================================================
@@ -2462,7 +2489,7 @@ const ADDR_KEY = 'taxiboard.addr.v1';
 const ADDR_MAX = 4000;
 let addrCache = {};
 try { addrCache = JSON.parse(localStorage.getItem(ADDR_KEY)) || {}; } catch (e) {}
-const addrKey = p => p.lat.toFixed(4) + ',' + p.lng.toFixed(4);   // 約10m単位で共有
+const addrKey = p => 'g:' + p.lat.toFixed(5) + ',' + p.lng.toFixed(5);   // 約1m。道路の反対側などの古い粗いキーを流用しない
 const shortAddr = a => (a || '').replace(/^(東京都|北海道|京都府|大阪府|.{2,3}県)/, '');
 function saveAddrCache() {
   const keys = Object.keys(addrCache);
@@ -2512,7 +2539,10 @@ async function nativeReverse(p) {
   } catch (e) { return undefined; }
 }
 async function reverseGeocode(p) {
-  if (nativeGeo() && S.settings.addr && navigator.onLine !== false) {
+  if (!validPos(p) || !S.settings.addr) return undefined;
+  const nativeKey = 'n:' + p.lat.toFixed(5) + ',' + p.lng.toFixed(5);
+  if (nativeKey in addrCache) return addrCache[nativeKey];
+  if (nativeGeo() && navigator.onLine !== false) {
     const a = await nativeReverse(p);
     if (a) return a;
   }
@@ -2528,7 +2558,9 @@ async function reverseGeocode(p) {
     if (r) {
       const muni = await loadMuni();
       if (!muni) return fail();
-      addr = muniName(muni, r.muniCd) + (r.lv01Nm && r.lv01Nm !== '－' ? r.lv01Nm : '');
+      const city = muniName(muni, r.muniCd);
+      if (!city) return fail();
+      addr = city + (r.lv01Nm && r.lv01Nm !== '－' ? r.lv01Nm : '');
     }
     addrCache[k] = addr;
     saveAddrCache();
@@ -2537,14 +2569,31 @@ async function reverseGeocode(p) {
 }
 
 // 位置オブジェクト {lat,lng,addr} に住所を書き込む。成功で true
-async function fillAddr(o) {
-  if (!o || o.lat == null || o.addr !== undefined) return false;
-  const a = await reverseGeocode(o);
-  if (a === undefined) return false;
-  o.addr = a;
-  return true;
+const pendingAddr = new WeakMap();
+const needsAddr = o => validPos(o) && !o.manual && !o.place && o.addr === undefined;
+function fillAddr(o) {
+  if (!needsAddr(o)) return Promise.resolve(false);
+  const { lat, lng } = o, old = pendingAddr.get(o);
+  if (old && old.lat === lat && old.lng === lng) return old.promise;
+  const promise = reverseGeocode({ lat, lng }).then(a => {
+    // 取得中に別の地点を指定、または住所・施設を確定した場合は古い応答を捨てる
+    if (a === undefined || !S.settings.addr || !needsAddr(o) || lat !== o.lat || lng !== o.lng) return false;
+    o.addr = a;
+    return true;
+  }).finally(() => { if (pendingAddr.get(o)?.promise === promise) pendingAddr.delete(o); });
+  pendingAddr.set(o, { lat, lng, promise });
+  return promise;
 }
-function setLL(o, p) { o.lat = p.lat; o.lng = p.lng; delete o.acc; delete o.addr; }   // GPSの精度は記録しない
+function setLL(o, p) {
+  o.lat = p.lat; o.lng = p.lng;
+  delete o.acc; delete o.addr; delete o.alat; delete o.alng;
+  fixAccuracy.set(o, p.acc); addrFailed.delete(o);
+}
+function copyLoc(o) {
+  const copy = { ...o };
+  if (o && fixAccuracy.has(o)) fixAccuracy.set(copy, fixAccuracy.get(o));
+  return copy;
+}
 
 /* ============================================================
    関西3府県（大阪・京都・兵庫）の住所補完（市区町村 → 町名）。郵便番号データの町域名を内蔵（kansai.js）
@@ -2725,7 +2774,10 @@ function linkPlaces() {
       n++;
     } else if (S.settings.autoPlace && o.addr) {
       const p = byAddr.get(normAddr(o.addr));
-      if (p) { o.place = { ...asPlace(p), auto: true }; n++; }
+      // 町丁目だけの一致や、大きく離れた施設への誤変換を避ける
+      if (p && (o.manual || (validPos(o) && validPos(p) && haversine(o, p) <= 60 && !(fixAccuracy.get(o) > 40)))) {
+        o.place = { ...asPlace(p), auto: true }; n++;
+      }
     }
   }
   return n;
@@ -2917,11 +2969,11 @@ async function resolvePending() {
   try {
     const sh = curShift();
     const targets = [...S.rides.flatMap(r => [r.from, r.to]), sh && sh.trip && sh.trip.from, ...(sh && sh.pending || []).flatMap(t => [t.from, t.to])]
-      .filter(o => o && o.lat != null && o.addr === undefined)
+      .filter(needsAddr)
       .reverse().slice(0, 80);
     for (const o of targets) {
       const cached = addrKey(o) in addrCache;
-      if (!(await fillAddr(o))) break;            // 通信失敗 → 次の機会に再開
+      if (!(await fillAddr(o))) { if (needsAddr(o)) break; continue; }            // 通信失敗 → 次の機会に再開
       changed++;
       if (!cached) await new Promise(r => setTimeout(r, 250));
     }
@@ -3054,7 +3106,7 @@ function setStatus(st) {
   if (st === 'occupied') {
     const trip = { start: ev.ts, from: null, prev };
     sh.trip = trip;
-    getPos(5000).then(p => { if (p) { trip.from = { lat: p.lat, lng: p.lng }; save(); queueAddr(); } });
+    getPos(5000).then(p => { if (p) { trip.from = {}; setLL(trip.from, p); save(); queueAddr(); } });
   }
   // 実車終了：乗車を「未記録の乗車」に積む（降車時刻・降車地はこの瞬間で確定。入力を閉じても消えない）
   if (prev === 'occupied' && sh.trip) {
@@ -3062,7 +3114,7 @@ function setStatus(st) {
     trip.end = ev.ts; trip.to = null;
     sh.pending = [...(sh.pending || []), trip];
     sh.trip = null;
-    getPos(5000).then(p => { if (p) { trip.to = { lat: p.lat, lng: p.lng }; save(); queueAddr(); } });
+    getPos(5000).then(p => { if (p) { trip.to = {}; setLL(trip.to, p); save(); queueAddr(); } });
   }
   save();
   haptic(18);
@@ -4537,7 +4589,7 @@ $('#infoBody').addEventListener('click', e => { const li = e.target.closest('[da
 $('#evSheet [data-close]').addEventListener('click', () => closeSheet($('#evSheet')));
 // この後の時間帯の1時間あたり（営業中）
 //  ・時ごとの「売上 ÷ 営業時間」を、新しい営業ほど重くして（60日で半分）、少ない記録は寄せる（経験ベイズの縮小推定）：
-//    その時の全曜日 ← 全体の1時間あたり（重み2時間）、その曜日×時 ← その時の全曜日（重み3時間）
+//    その時の全曜日 ← 全体の1時間あたり（重み4時間）、その曜日×時 ← その時の全曜日（重み20時間）
 //  ・同じ曜日×時の営業が3日に満たなければ全曜日の値、全曜日でも3日に満たなければデータ不足
 //  ・その日の出だしの良し悪しは使わない（1日の中の時間あたりの売上は、前の時間の良し悪しとほとんど関係しない：Farber 2015）
 let HOUR_PRIOR = [4, 20];   // 寄せる重み（時間）：全曜日 ← 全体、曜日×時 ← 全曜日。その日より前の記録だけで見込む答え合わせで決めた
@@ -4553,7 +4605,7 @@ function hourTable(A) {
   for (const sh of A.shifts) { const e = sh.end || Date.now(); if (e - sh.start <= 2 * EDGE) continue; win.set(sh.id, [sh.start + EDGE, e - EDGE]); wOf.set(sh.id, Math.pow(0.5, (now - sh.start) / (60 * 86400e3))); }
   const add = (a, b, f) => { for (let t = a; t < b;) { const d = new Date(t), nx = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1).getTime(); f(dowAt(t), d.getHours(), Math.min(nx, b) - t); t = nx; } };
   for (const sh of A.shifts) { const W = win.get(sh.id); if (!W) continue; const w = wOf.get(sh.id);
-    add(W[0], W[1], (d, h, ms) => { wd[d][h] += ms / 3600e3 * w; if (ms >= 5 * 60000) days[d][h].add(sh.id); }); }
+    add(W[0], W[1], (d, h, ms) => { wd[d][h] += ms / 3600e3 * w; if (ms >= 5 * 60000) days[d][h].add(dayKey(new Date(sh.start))); }); }
   for (const r of A.rides) { const W = win.get(r.shiftId); if (!W) continue; const w = wOf.get(r.shiftId), v = earnOf(r);
     const s0 = Math.max(W[0], r.start || r.ts), e0 = Math.min(W[1], Math.max(r.ts, (r.start || r.ts) + 60000)), full = Math.max(r.ts, (r.start || r.ts) + 60000) - (r.start || r.ts);
     if (e0 <= s0) continue; add(s0, e0, (d, h, ms) => { ws[d][h] += v * ms / full * w; }); }
@@ -4621,7 +4673,7 @@ ${goal ? `<div class="pbar"><i style="width:${Math.min(100, sales / goal * 100).
         <div class="kpi"><div class="k">乗車</div><div class="v num">${st.count}<small>回</small></div>${uCount != null ? `<span class="dl">いつも ${Math.round(uCount)}回</span>` : ''}</div>
       </div>
       ${outHtml}
-      ${fcLine()}
+      ${fcLine(completedDays(D))}
     </div>`;
 }
 function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
@@ -4639,11 +4691,12 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
   const dow = nd.getDay(); let wname = WEEKDAYS[dow] + '曜';
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const dayLbl = cur ? 'いまの営業' : nd.getTime() === today.getTime() ? '今日' : nd.getTime() - today.getTime() === 86400e3 ? '明日' : '';
-  // 見込み売上（今日の記録は入れない：今日の入力で見込みや目標が動かないように）
-  const tk = dayKey(new Date()), past = D.filter(d => d.k !== tk), PD = past.length >= 3 ? past : D;
-  const F = forecastOf(PD, nd.getTime()), est = F.est;
+  // 次の営業より前の、入庫済みの日だけを使う（答え合わせと共通）。
+  const PD = completedDays(D).filter(d => d.t < nd.getTime());
+  if (PD.length < 3) return '';
+  const F = chooseForecast(forecastPair(PD, nd.getTime()), backtest(PD).rows), est = F.est;
   if (F.fest) wname = F.kind === 'hol' ? '祝日・年末年始' : '日曜・祝日';   // 祝日は曜日でなく、祝日（少ないうちは日曜も）の記録から
-  const btLine = fcLine();
+  const btLine = fcLine(PD);
   // 目標は今日の必要額（前日までの売上で決まるので、今日の入力では変わらない）
   const goal = dayTarget(cur ? cur.start : Date.now());
   const html = `<div class="ana-card plan">
@@ -4651,6 +4704,7 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
       ${goal ? `<div class="pexp"><span class="v num">${r100(goal)}</span><span class="r">稼げば目標どおり</span></div>
       <div class="plbl num"><span>いつもの${wname}は ${r100(est)}${est >= goal ? '・届く見込み' : '・届かない見込み'}</span></div>`
         : `<div class="pexp"><span class="v num">${r100(est)}</span><span class="r">いつもの${wname}の売上</span></div>`}
+      <div class="plbl num"><span class="pm">${F.method}・目安 ${r100(F.lo)}〜${r100(F.hi)}</span></div>
       ${btLine}
     </div>`;
   return html;
@@ -4658,12 +4712,11 @@ function nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) {
 
 /* ============================================================
    見込みの答え合わせ：「次の営業」の見込み売上を、その日より前の記録だけで出し直して、実際の売上と比べる
-   ・見込み：その曜日の過去の日が3日以上ならその中央値。少なければ全体の平均へ寄せる（次の営業と同じ計算）
-   ・範囲：見込みに使った日の、真ん中の半分（25〜75%）。当たっていれば、範囲に入る日はおよそ5割
+   ・日別の見込みと範囲には、その日の結果を使わない。
    ・ずれ：|実際 − 見込み| ÷ 見込み。直近30日の平均を「当たり具合」に
    ============================================================ */
 // 分析の「次の営業」「今日の営業」の下の1行（タップで答え合わせの一覧）
-const fcLine = () => { const bt = backtest(); return bt.recent.length >= 3 ? `<button class="pcheck num" data-fc-open>見込みの当たり具合 <b>平均 ±${Math.round(bt.mape * 100)}%</b><span>直近${bt.recent.length}日</span><i class="chev" aria-hidden="true">›</i></button>` : ''; };
+const fcLine = days => { const bt = backtest(days); return bt.recent.length >= 3 ? `<button class="pcheck num" data-fc-open>日別予測のずれ <b>平均 ${Math.round(bt.mape * 100)}%</b><span>直近${bt.recent.length}日</span><i class="chev" aria-hidden="true">›</i></button>` : ''; };
 // 祝日・年末年始（12/30〜1/3）は、同じ曜日のふだんの日と動きが違う（日曜に近い）。見込みでは別の種類として扱い、
 // ふだんの曜日の見込みにも混ぜない。祝日の記録が3日に満たないうちは、日曜（祝日でない）の記録で補う
 const festive = t => { const d = new Date(t), m = d.getMonth() + 1, x = d.getDate(); return !!jpHoliday(d) || (m === 12 && x >= 30) || (m === 1 && x <= 3); };
@@ -4676,19 +4729,58 @@ function forecastOf(prev, t) {
   const est = sameV.length >= 3 ? med : sameV.length ? (sameV.reduce((a, b) => a + b, 0) + 3 * mean(allV)) / (sameV.length + 3) : med;
   return { est, lo: quant(useV, .25), hi: quant(useV, .75), same: sameV.length >= 3, fest, kind: !fest ? 'dow' : hol.length >= 3 ? 'hol' : 'sun' };
 }
+// 旧方式（曜日別中央値）も同じ営業日で検証する。候補方式は直近の傾向と曜日・祝日の両方を利用。
+function forecastPair(prev, t) {
+  const original = forecastOf(prev, t);
+  if (!original) return null;
+  t = new Date(t).setHours(0,0,0,0);
+  const dow = new Date(t).getDay(), holiday = festive(t);
+  const rows = prev.slice(-90).map(d => {
+    const special = festive(d.t);
+    const match = holiday ? special ? 1 : d.dow === 0 ? .5 : 0 : !special && d.dow === dow ? 1 : 0;
+    return { v: d.sales, w: 2 ** (-(t - new Date(d.t).setHours(0,0,0,0)) / (42 * 86400e3)), match };
+  }).sort((a, b) => a.v - b.v);
+  const median = weight => {
+    const total = rows.reduce((s, x) => s + weight(x), 0);
+    let left = total / 2;
+    for (const x of rows) if ((left -= weight(x)) <= 0) return x.v;
+    return rows.at(-1).v;
+  };
+  const all = median(x => x.w), mass = rows.reduce((s, x) => s + x.w * x.match, 0);
+  const local = mass ? median(x => x.w * x.match) : all;
+  return { ...original, baseline: original.est, trend: (mass * local + 4 * all) / (mass + 4) };
+}
+// 予測日より前に判明した最大30日分の絶対誤差で方式を選ぶ。
+// 10日分たまるまでは旧方式。小差で切り替わらないよう5%以上の改善を条件とする。
+function chooseForecast(pair, history) {
+  const check = history.slice(-30);
+  const error = key => mean(check.map(r => Math.abs(r.act - r[key])));
+  const trend = check.length >= 10 && error('trend') < .95 * error('baseline');
+  const est = trend ? pair.trend : pair.baseline;
+  const half = check.length >= 10 ? quant(check.map(r => Math.abs(r.act - r.est)), .5) : null;
+  return { ...pair, est, method: trend ? '直近と曜日' : '従来方式',
+    lo: half == null ? pair.lo : Math.max(0, est - half), hi: half == null ? pair.hi : est + half };
+}
+function completedDays(days = analyze('all').dayList) {
+  const now = Date.now(), open = new Set();
+  for (const sh of S.shifts) if (!sh.end || sh.end > now) open.add(dayKey(new Date(sh.start)));
+  return days.filter(d => !open.has(d.k) && d.ms > 0 && Number.isFinite(d.sales)).sort((a,b) => a.t - b.t);
+}
 let BT = { k: '', v: null };
-function backtest() {
-  const k = [S.shifts.length, S.shifts.filter(sh => sh.end).length, S.rides.length, S.rides.reduce((a, r) => a + r.total, 0), dayKey(new Date())].join('|');
+function backtest(D = completedDays()) {
+  const k = JSON.stringify(D.map(d => [d.t, d.sales]));
   if (BT.k === k) return BT.v;
-  // 営業中の日（入庫していない出庫がある日）は、まだ答えが出ていないので入れない
-  const open = new Set(S.shifts.filter(sh => !sh.end).map(sh => dayKey(new Date(sh.start))));
-  const D = analyze('all').dayList.filter(d => !open.has(d.k)).sort((a, b) => a.t - b.t), rows = [];
-  for (let i = 3; i < D.length; i++) {
-    const f = forecastOf(D.slice(0, i), D[i].t); if (!f || f.est <= 0) continue;
-    const d = D[i]; rows.push({ k: d.k, t: d.t, dow: d.dow, est: f.est, lo: f.lo, hi: f.hi, act: d.sales, err: (d.sales - f.est) / f.est, inR: d.sales >= f.lo && d.sales <= f.hi });
+  const rows = [];
+  // 最後の30日の表示と、その方式選択・幅の推定に必要な履歴。
+  for (let i = Math.max(3, D.length - 90); i < D.length; i++) {
+    const d = D[i], f = chooseForecast(forecastPair(D.slice(0, i), d.t), rows);
+    if (f.est <= 0) continue;
+    rows.push({ ...f, k: d.k, t: d.t, dow: d.dow, act: d.sales, err: (d.sales - f.est) / f.est, inR: d.sales >= f.lo && d.sales <= f.hi });
   }
   const recent = rows.slice(-30);
-  const v = { rows, recent, mape: recent.length ? mean(recent.map(r => Math.abs(r.err))) : null, bias: recent.length ? quant(recent.map(r => r.err), .5) : null,
+  const v = { rows, recent, mae: mean(recent.map(r => Math.abs(r.act - r.est))),
+    baseline: mean(recent.map(r => Math.abs(r.act - r.baseline))),
+    mape: recent.length ? mean(recent.map(r => Math.abs(r.err))) : null, bias: recent.length ? quant(recent.map(r => r.err), .5) : null,
     inR: recent.length ? recent.filter(r => r.inR).length / recent.length : null, near: recent.length ? recent.filter(r => Math.abs(r.err) <= .1).length / recent.length : null };
   BT = { k, v };
   return v;
@@ -4703,11 +4795,17 @@ function fcListHtml() {
       <div class="kpi"><div class="k">±10%以内</div><div class="v num">${Math.round(B.near * 100)}<small>%</small></div><div class="s">ほぼ当たった日</div></div>
       <div class="kpi"><div class="k">範囲に入った</div><div class="v num">${Math.round(B.inR * 100)}<small>%</small></div><div class="s">めやす 5割</div></div>
     </div>
-    <div class="sl-note">直近${B.recent.length}日の営業。見込みは、その日より前の記録だけで「次の営業」と同じ計算をし直した金額です（後から知った記録は使いません。祝日・年末年始は祝日の記録から、少ないうちは日曜も使います）。範囲は見込みに使った日の真ん中の半分。${biasTxt}。</div>
+    <div class="sl-note">直近${B.recent.length}営業日の平均絶対誤差は <span class="pm"><b>${yen(Math.round(B.mae))}</b>（従来方式 ${yen(Math.round(B.baseline))}）</span>。各日より前の実績だけで再計算しています。直前の最大30日で10日以上比較でき、誤差が5%以上小さければ直近を重視します。範囲は過去の絶対誤差の中央値を見込みの上下に加減したものです。10日未満は過去の売上の中央50%を使います。${biasTxt}。</div>
+    ${spotCheckHtml()}
     <ol class="sl fc">
       <li class="hd"><span>日付</span><span>見込み</span><span>実際</span><span>ずれ</span></li>
       ${B.recent.toReversed().map(r => `<li class="${Math.abs(r.err) <= .1 ? 'hit' : 'miss'}"><span class="num">${md(r.t)}<small>${WEEKDAYS[r.dow]}${festive(r.t) ? '・祝' : ''}</small></span><span class="num pm">${yen(Math.round(r.est / 100) * 100)}</span><span class="num pm">${yen(r.act)}</span><span class="r num">${sgnPct(r.err)}</span></li>`).join('')}
     </ol>`;
+}
+function spotCheckHtml() {
+  const b = spotCheck(placeEngine());
+  const error = b.n >= 5 ? `平均絶対誤差は乗車まで${b.gap.toFixed(1)}分、時間単価<span class="pm">${yen(Math.round(b.rate))}/時（時間帯平均で予測すると${yen(Math.round(b.base))}/時）</span>。` : '該当が5件以上で誤差を表示します。';
+  return `<div class="sl-note"><b>いま行くなら</b>　直近${b.total}件中、道路時間を除き、実際の乗せ方が当時の記録から推定した上位3件に入った${b.n}件で比較。${error}選ばなかった場所の売上は検証できません。</div>`;
 }
 function openFc() { haptic(); const el = $('#fcList'); el.innerHTML = fcListHtml(); openSheet($('#fcSheet')); el.closest('.np-inner').scrollTop = 0; }
 
@@ -4775,90 +4873,163 @@ function kindEff(rides, effOf, perHour, minN = 3) {
   }
   return [...m.values()].filter(x => x.n >= minN).map(x => ({ ...x, eff: (x.s + perHour) / (x.min / 60 + 1) })).sort((a, b) => b.eff - a.eff);
 }
-/* ============================================================
-   いま行くなら（営業中）：次にどこで乗せるかの候補を、あなたの記録から3つまで
-   ・最後に降ろした場所が分かれば、その近く（800m、少なければ1.5km）で前後2時間に降ろした後の、同じ営業の次の乗車から
-   ・分からない・少ない時は、同じ時間帯（前後1時間・同じ曜日の種類、少なければ曜日は問わず）に乗せた記録から
-   ・候補は 乗り場・施設ごと／流し（場所は問わない）／アプリ配車ごと。住所の細かいまとめは候補にしない
-   ・比べる数字は1つ：1時間あたり ＝ 運賃 ÷（前の降車から次の降車までの時間。移動・空車・待機・乗車を含む）。
-     少ない記録が上に来すぎないよう、あなたの全体の1時間あたり2時間ぶんで寄せる
-   ・乗り場は「待機」を押した記録からいつもの待ち時間と、待ってよい上限（平均運賃 ÷ 1時間あたり − 乗車時間）
-     上限は最適採餌の限界値定理（Charnov 1976）と同じ考え：その場所で待って得られる1時間あたりが、ほかで得られる平均を
-     下回る時間を超えたら移る。待機の待ち時間は偏りが大きい（長い待ちがまれにある）ので平均でなく中央値
-   ・使うのはあなたが乗せた記録だけで、地域全体の需要ではない。3件未満の候補は出さない
-   ============================================================ */
-const DT_LABEL = { w: '平日', s: '土曜', h: '日曜・祝日' };
-const dayType = t => festive(t) || dowAt(t) === 0 ? 'h' : dowAt(t) === 6 ? 's' : 'w';
+// いま行くなら。観測できるのは次の乗車が成立した区間だけ。
+// 学習・比較の起点は乗車時刻ではなく、前の降車（最初の1件は出庫）。
+const operatingDate = t => { const d = new Date(t); if (d.getHours() < 5) d.setDate(d.getDate() - 1); return d; };
+function dayType(t) {
+  const d = operatingDate(t);
+  return festive(d) || d.getDay() === 0 ? 'h' : d.getDay() === 6 ? 's' : 'w';
+}
+const clockHour = t => { const d = new Date(t); return d.getHours() + d.getMinutes() / 60; };
 const hourDiff = (a, b) => { const d = Math.abs(a - b) % 24; return Math.min(d, 24 - d); };
-const trust = n => n >= 10 ? '' : n >= 5 ? '記録少なめ' : '参考程度';
-const MIN_N = 3;
-let PE_CACHE = { k: '', v: null };
-function placeEngine(asOf = Infinity) {
-  const key = asOf === Infinity ? [S.shifts.length, S.rides.length, S.events.length, S.rides.reduce((a, r) => a + r.ts + (r.start || 0), 0)].join('|') : '';
-  if (key && PE_CACHE.k === key) return PE_CACHE.v;
-  const shifts = S.shifts.filter(sh => sh.start < asOf), ids = new Set(shifts.map(sh => sh.id));
-  const rides = S.rides.filter(r => ids.has(r.shiftId) && r.ts < asOf).map(r => r.start ? r : (t => t ? { ...r, start: t, startEst: true } : r)(occStart(r)));
-  const A = { shifts, rides }, effOf = rideTimes(A), cl = demandPlaces(rides);
-  const clOf = new Map(); for (const c of cl) for (const id of c.ids) clOf.set(id, c);
-  const keyCl = new Map(); for (const r of rides) { const k = r.from && placeKey(r.from), c = clOf.get(r.id); if (k && c && !keyCl.has(k)) keyCl.set(k, c); }
-  const recs = [], byCl = new Map();
-  for (const r of rides) {
-    const e = effOf.get(r.id), c = clOf.get(r.id); if (!e || !c) continue;   // 乗車時刻が分かる乗車だけ
-    const x = { r, c, t: r.start, h: new Date(r.start).getHours(), dt: dayType(r.start), fare: earnOf(r), ride: e.ride, wait: e.wait, gap: e.gap };
-    recs.push(x); (byCl.get(c.key) || byCl.set(c.key, []).get(c.key)).push(x);
+const spotPos = o => { const p = o && ridePos(o); return validPos(p) ? p : null; };
+// 流しは内蔵駅の最寄り（900m以内）か町名で集約。番地を表示しない。
+function streetArea(from, pos) {
+  let nearest, meters = 900;
+  if (pos) for (const s of stations()) {
+    if (Math.abs(s.lat - pos.lat) > .009 || Math.abs(s.lng - pos.lng) > .012) continue;
+    const d = haversine(s, pos);
+    if (d < meters) { nearest = s; meters = d; }
   }
-  // 降ろした場所 → 同じ営業の次の乗車（次の乗車の時刻が分かるものだけ）
-  const recOf = new Map(recs.map(x => [x.r.id, x])), pairs = [], by = new Map();
-  for (const r of rides) (by.get(r.shiftId) || by.set(r.shiftId, []).get(r.shiftId)).push(r);
-  for (const rs of by.values()) {
-    rs.sort((a, b) => (a.start || a.ts) - (b.start || b.ts));
-    for (let i = 0; i + 1 < rs.length; i++) { const pos = rs[i].to && ridePos(rs[i].to), nx = recOf.get(rs[i + 1].id); if (pos && nx) pairs.push({ pos, t: rs[i].ts, h: new Date(rs[i].ts).getHours(), nx }); }
+  if (nearest) return nearest.name + '周辺';
+  const town = shortAddr(from?.addr).normalize('NFKC').replace(/([一二三四五六七八九十]+丁目|[0-9]).*$/, '');
+  return town.replace(/^神戸市/, '') || '';
+}
+function candOf(r, pos) {
+  if (r.kind === 'resv') return null; // 予約はその場で選べない
+  if (r.kind === 'radio') return { key: 'radio', kind: 'radio', name: '無線' };
+  if (r.kind === 'app') {
+    const app = r.app?.name || 'アプリ';
+    return { key: 'app:' + normName(app), kind: 'app', name: app + 'の配車' };
   }
-  const elapsed = shifts.reduce((a, sh) => a + Math.max(0, Math.min(sh.end || Date.now(), asOf) - sh.start), 0);
-  const perHour = elapsed ? rides.reduce((a, r) => a + earnOf(r), 0) / (elapsed / 3600e3) : 0;
-  const v = { asOf, recs, byCl, cl, clOf, keyCl, pairs, perHour };
-  if (key) PE_CACHE = { k: key, v };
-  return v;
+  if (r.kind === 'stand') {
+    const name = r.from?.place?.name || shortAddr(r.from?.addr);
+    return name ? { key: 'stand:' + normName(name), kind: 'stand', name } : null;
+  }
+  if (r.kind !== 'street') return null;
+  const area = streetArea(r.from, pos);
+  return { key: 'street:' + area, kind: 'street', name: area ? area + 'で流し' : '流し（場所不明）' };
 }
-// 候補の分け方：乗り場・施設はその場所、流しは場所を問わず1つ、アプリ配車はアプリごと
-function candOf(x) {
-  const r = x.r;
-  if (r.kind === 'app') { const n = (r.app ? r.app.name : 'アプリ') + 'の配車'; return { key: 'app:' + n, name: n, kind: 'app' }; }
-  // 乗り場の乗車は、施設を選んでいなくても場所の名前（手入力の「新神戸駅」など）があればその場所
-  if (r.kind === 'stand' && x.c.name) return { key: x.c.key, name: placeShort(x.c), kind: 'place', c: x.c };
-  if (r.kind === 'stand') return { key: 'stand?', name: '乗り場（場所の記録なし）', kind: 'stand' };
-  if (r.kind === 'street' || !x.c.exact || !x.c.name) return { key: 'street', name: '流し', kind: 'street' };
-  return { key: x.c.key, name: x.c.name, kind: 'place', c: x.c };
-}
-function rankCands(E, L, T) {
-  const g = new Map();
-  for (const x of L) { const k = candOf(x), o = g.get(k.key) || g.set(k.key, { ...k, L: [] }).get(k.key); o.L.push(x); }
-  const h = new Date(T).getHours();
-  return [...g.values()].filter(o => o.L.length >= MIN_N).map(o => {
-    const fare = o.L.reduce((a, x) => a + x.fare, 0), min = o.L.reduce((a, x) => a + x.gap + x.ride, 0), gaps = o.L.map(x => x.gap);
-    const out = { ...o, n: o.L.length, fare: fare / o.L.length, eff: (fare + 2 * E.perHour) / (min / 60 + 2), gap: quant(gaps, .5), gapLo: quant(gaps, .25), gapHi: quant(gaps, .75) };
-    if (o.kind === 'place') {
-      // その場所の待ち：同じ時間帯（前後1時間）に「待機」を押して乗せた記録だけ
-      const W = (E.byCl.get(o.c.key) || []).filter(x => x.wait != null && hourDiff(x.h, h) <= 1).map(x => x.wait);
-      if (W.length >= MIN_N) { out.wait = quant(W, .5); out.nWait = W.length; }
-      const ride = quant(o.L.map(x => x.ride), .5);
-      if (E.perHour > 0) out.limit = Math.max(0, Math.round(out.fare / E.perHour * 60 - ride));   // これより長く待つと、いつもの1時間あたりを下回る
-      out.par = parityState(o.name, T);
+function placeEngine(asOf = Date.now()) {
+  // 時刻・住所・金額の修正も反映するため、件数でのキャッシュはしない。
+  const shifts = S.shifts.filter(sh => sh.start < asOf), by = new Map(shifts.map(sh => [sh.id, []]));
+  for (const r of S.rides) if (r.ts <= asOf && by.has(r.shiftId)) by.get(r.shiftId).push(r);
+  const recs = [];
+  for (const sh of shifts) {
+    const events = eventsOf(sh.id).filter(e => e.ts <= asOf).sort((a, b) => a.ts - b.ts);
+    let t = sh.start, origin = null;
+    for (const r of by.get(sh.id).sort((a, b) => a.ts - b.ts)) {
+      const start = r.start || occStart(r), fare = earnOf(r);
+      const gap = (start - t) / 60000, ride = (r.ts - start) / 60000;
+      // 休憩と待機を区別できない。長い空白や重複は学習から除き、次の起点だけ更新。
+      if (start && gap >= 0 && gap <= 120 && ride > 0 && ride <= 240 &&
+          (!sh.end || r.ts <= sh.end) && Number.isFinite(fare) && fare > 0) {
+        const pos = spotPos(r.from), cand = candOf(r, pos);
+        // 乗車直前の待機だけを使う。途中で離れた別の列の待機は合算しない。
+        const before = cand?.kind === 'stand' && events.findLast(e => e.ts >= t && e.ts < start);
+        const wait = before?.status === 'wait' ? (start - before.ts) / 60000 : null;
+        if (cand) recs.push({ cand, origin, pos, wait, t, end: r.ts, h: clockHour(t), dt: dayType(t),
+          day: dayKey(operatingDate(t)), gap, ride, fare, inferred: !r.start });
+      }
+      if (r.ts >= t) { t = r.ts; origin = spotPos(r.to); }
     }
-    return out;
-  }).sort((a, b) => (a.par && a.par.known && !a.par.ok) - (b.par && b.par.known && !b.par.ok) || b.eff - a.eff);
-}
-function goNow(E, T, pos) {
-  if (pos) {
-    const near = R => E.pairs.filter(p => haversine(p.pos, pos) <= R && hourDiff(p.h, new Date(T).getHours()) <= 2).map(p => p.nx);
-    let R = 800, L = near(R); if (L.length < 6) { R = 1500; L = near(R); }
-    const items = rankCands(E, L, T);
-    if (items.length >= 2) return { mode: 'drop', R, n: L.length, items };
   }
-  const h = new Date(T).getHours(), dt = dayType(T);
-  let L = E.recs.filter(x => hourDiff(x.h, h) <= 1 && x.dt === dt), scope = `${DT_LABEL[dt]}の${h}時前後`;
-  if (rankCands(E, L, T).length < 2) { L = E.recs.filter(x => hourDiff(x.h, h) <= 1); scope = `${h}時前後`; }
-  return { mode: 'time', scope, n: L.length, items: rankCands(E, L, T) };
+  return recs.sort((a, b) => a.end - b.end);
+}
+// 道路時間は「道路時間で比較」を押した時だけ問い合わせる。GPS履歴の一括送信やバックテスト時の通信はしない。
+const OSRM_CAR = 'https://routing.openstreetmap.de/routed-car';
+const roadCoord = p => p.lng.toFixed(4) + ',' + p.lat.toFixed(4);
+const roadState = { busy: false, sent: 0, source: null, routes: new Map(), note: '' };
+function roadTarget(rows) {
+  const points = rows.map(r => r.x.pos).filter(Boolean);
+  if (!points.length) return null;
+  // 地区の中央に近い実際の乗車地点。平均座標が線路上・海上になるのを避ける。
+  const center = { lat: quant(points.map(p => p.lat), .5), lng: quant(points.map(p => p.lng), .5) };
+  return points.reduce((a,b) => haversine(a, center) <= haversine(b, center) ? a : b);
+}
+async function roadTable(source, targets) {
+  const coords = [source, ...targets].map(roadCoord).join(';');
+  const dest = targets.map((_, i) => i + 1).join(';');
+  const url = OSRM_CAR + '/table/v1/driving/' + coords + '?sources=0&destinations=' + dest + '&annotations=duration,distance';
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000), cache: 'no-store', credentials: 'omit' });
+  if (!res.ok) throw Error('経路を取得できません');
+  const data = await res.json();
+  if (data.code !== 'Ok' || data.durations?.[0]?.length !== targets.length || data.sources?.[0]?.distance > 150) throw Error('経路が不明です');
+  const routes = new Map();
+  targets.forEach((target, i) => {
+    const seconds = data.durations[0][i], meters = data.distances?.[0]?.[i];
+    if (!Number.isFinite(seconds) || seconds < 0 || data.destinations?.[i]?.distance > 150) return;
+    routes.set(roadCoord(target), { minutes: seconds / 60, km: Number.isFinite(meters) && meters >= 0 ? meters / 1000 : null });
+  });
+  return routes;
+}
+// 過去の空車時間は移動込み。近くから始めた実績があればそれを現地での時間とし、なければ道路時間を下限とする。
+function routedGap(rows, oldGap, route, wait) {
+  if (!route) return oldGap;
+  if (wait != null) return route.minutes + wait;
+  const local = rows.filter(({x}) => x.origin && x.pos && haversine(x.origin, x.pos) <= 400);
+  const onSite = local.length >= 3 ? quant(local.map(({x}) => x.gap), .5) : null;
+  return onSite == null ? Math.max(oldGap, route.minutes) : route.minutes + onSite;
+}
+function goNow(recs, T, pos, routes = null) {
+  const h = clockHour(T), dt = dayType(T), groups = new Map(), sample = [];
+  for (const x of recs) {
+    if (x.end > T) continue;
+    const delta = hourDiff(x.h, h);
+    if (delta > 3) continue;
+    const dist = pos && x.origin ? haversine(pos, x.origin) : null;
+    const spatial = dist == null ? .65 : .35 + .65 * Math.exp(-dist / 1500);
+    const w = 2 ** (-(T - x.t) / (60 * 86400e3)) * Math.exp(-.5 * (delta / 1.5) ** 2)
+      * (dt === x.dt ? 1 : .45) * spatial * (x.inferred ? .65 : 1);
+    if (w < .02) continue;
+    const row = { x, w };
+    sample.push(row);
+    const k = x.cand.key;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(row);
+  }
+  // 異常に高い時間単価を抑える。長距離でも所要時間に見合う運賃ならそのまま。
+  const rates = sample.map(({ x }) => x.fare * 60 / (x.ride + x.gap));
+  const cap = 2.5 * quant(rates, .5);
+  const income = x => Math.min(x.fare, cap * (x.ride + x.gap) / 60);
+  const sum = (rows, f) => rows.reduce((s, { x, w }) => s + w * f(x), 0);
+  const base = 60 * sum(sample, income) / sum(sample, x => x.ride + x.gap) || 0;
+  const items = [], blocked = [];
+  for (const rows of groups.values()) {
+    const c = rows[0].x.cand, days = new Set(rows.map(r => r.x.day)).size;
+    const mass = sum(rows, () => 1), effective = mass ** 2 / rows.reduce((a, r) => a + r.w ** 2, 0);
+    if (rows.length < 3 || days < 2 || effective < 2 || mass < .5) continue;
+    const par = c.kind === 'stand' ? parityState(c.name, T) : null;
+    if (par?.known && !par.ok) { blocked.push(c.name); continue; }
+    const fare = sum(rows, income) / mass, ride = sum(rows, x => x.ride) / mass;
+    const target = ['stand', 'street'].includes(c.kind) ? roadTarget(rows) : null;
+    const route = target && routes?.get(roadCoord(target));
+    // 近い条件の実績が少ないほど同時間帯全体に寄せる。移動増分は寄せた後も反映。
+    const oldGap = sum(rows, x => x.gap) / mass;
+    const waits = rows.map(r => r.x.wait).filter(v => v != null);
+    const wait = waits.length >= 3 ? quant(waits, .5) : null;
+    const gap = routedGap(rows, oldGap, route, wait);
+    const historical = (fare * mass + base * 1.5) / ((ride + oldGap) * mass / 60 + 1.5);
+    const eff = historical * (ride + oldGap) / (ride + gap);
+    const limit = c.kind === 'stand' && base > 0 ? Math.max(0, fare * 60 / base - ride) : null;
+    items.push({ ...c, par, n: rows.length, days, weak: effective < 5 || mass < 2 || days < 3,
+      eff, gap, wait, limit, target, route });
+  }
+  items.sort((a, b) => b.eff - a.eff);
+  return { items, blocked, base };
+}
+// 直近80区間を順に再現。実際に選んだ候補が上位3件にあった場合のみ、同じ区間で比較。
+function spotCheck(recs) {
+  const recent = recs.slice(-80), errors = [];
+  for (const x of recent) {
+    const g = goNow(recs, x.t, x.origin);
+    const pick = g.items.slice(0, 3).find(c => c.key === x.cand.key);
+    if (!pick) continue;
+    const actual = x.fare * 60 / (x.gap + x.ride);
+    errors.push({ gap: Math.abs(x.gap - pick.gap), rate: Math.abs(actual - pick.eff), base: Math.abs(actual - g.base) });
+  }
+  return { n: errors.length, total: recent.length, gap: mean(errors.map(e => e.gap)),
+    rate: mean(errors.map(e => e.rate)), base: mean(errors.map(e => e.base)) };
 }
 // 偶数・奇数制：車両番号の末尾の偶奇と日付（日）の偶奇。どちらかが未設定なら判定しない
 const parityRule = name => ((S.settings.parity || {}).rules || {})[normName(name || '')] || '';
@@ -4869,27 +5040,83 @@ function parityState(name, T) {
   const same = (+no.at(-1)) % 2 === new Date(T).getDate() % 2, ok = rule === 'same' ? same : !same;
   return { known: true, ok, text: ok ? '偶数・奇数制：今日は入れる日' : '偶数・奇数制：今日は入れない日' };
 }
-// 営業中（空車・待機）：いま行くなら
+// 営業中（空車・待機）：測位は「現在地で更新」を押した時だけ。直近の降車地を現在地とは呼ばない。
 function goNowHtml() {
-  const sh = curShift(); if (!sh || sh.status === 'occupied') return '';
-  const last = ridesOf(sh.id).toSorted((a, b) => b.ts - a.ts)[0], pos = last && last.to && ridePos(last.to);
-  const now = Date.now(), G = goNow(placeEngine(), now, pos), kv = n => yen(Math.round(n / 100) * 100);
-  if (G.items.length < 2) return '';   // 比べる相手がなければ出さない
-  const head = G.mode === 'drop' ? `${esc(placeText(last.to))}から` : `${G.scope}`;
-  const src = G.mode === 'drop' ? `この近くで降ろした後、次に乗せた${G.n}回から` : `この時間帯に乗せた${G.n}回から`;
+  const sh = curShift(); if (!sh || !['vacant', 'wait'].includes(sh.status)) return '';
+  const now = Date.now(), kv = n => yen(Math.round(n / 100) * 100);
+  const last = [...ridesOf(sh.id), ...(sh.pending || []).map(t => ({ ts: t.end, to: t.to }))]
+    .filter(r => r.ts <= now).sort((a, b) => b.ts - a.ts)[0];
+  const gps = validFix(geo.pos, now, 60000) && geo.pos.t >= (last?.ts || sh.start) - 2000;
+  const pos = gps ? geo.pos : last && now - last.ts < 600000 ? spotPos(last.to) : null;
+  const head = gps ? '現在地付近・' + hhmm(geo.pos.t) : pos ? '降車地・' + placeText(last.to) : '位置補正なし';
+  const routes = gps && geo.pos === roadState.source ? roadState.routes : null;
+  const g = goNow(placeEngine(now), now, pos, routes), top = g.items.slice(0, 3);
+  const close = top.length > 1 && top[0].eff < top[1].eff * 1.1;
+  const msg = !top.length ? 'この時間帯は記録不足です。候補ごとに2日以上・3回以上の実績が必要です。'
+    : top.length === 1 ? '比較できる候補が少ないため参考値です。' : close ? '上位2件の差は1割未満です。' : '';
   return `<div class="ana-card spot">
-      <div class="phead"><span class="pk">いま行くなら</span><span class="pday">${head}</span></div>
-      <ol class="sp-list">${G.items.slice(0, 3).map(x => { const bad = x.par && x.par.known && !x.par.ok;
-        const info = [x.kind === 'place' && x.wait != null ? `いつもの待機 ${Math.round(x.wait)}分` : '', x.kind === 'place' && x.limit != null ? `待つなら${x.limit}分まで` : '', `平均 ${kv(x.fare)}`, `${x.n}回${trust(x.n) ? '・' + trust(x.n) : ''}`].filter(Boolean);
-        return `<li class="${bad ? 'ng' : ''}"><div class="sp-top"><span class="nm">${esc(x.name)}</span><b class="num">${kv(x.eff)}<small>/時</small></b></div>
-          <div class="sp-sb num">${info.map(t => `<span>${t}</span>`).join('')}</div>${x.par ? `<div class="sp-par ${bad ? 'ng' : ''}">${x.par.text}</div>` : ''}</li>`; }).join('')}</ol>
-      <div class="ana-note wrap">${src}。/時は移動・空車・待機・乗車の時間込み。${G.items.slice(0, 3).some(x => x.limit != null) ? '「待つなら◯分まで」を超えて待つと、いつもの1時間あたりを下回ります。' : ''}地域全体の需要ではありません</div>
-    </div>`;
+    <div class="phead"><span class="pk">いま行くなら</span><span class="pday">${esc(head)}</span></div>
+    <ol class="sp-list">${top.map(x => {
+      const road = x.route ? '車で約' + Math.ceil(x.route.minutes) + '分' + (x.route.km == null ? '' : '・' + x.route.km.toFixed(1) + 'km') : x.target ? '経路未取得' : '';
+      const budget = x.limit == null ? '' : !x.route ? '移動＋待機の目安 ' + Math.round(x.limit) + '分'
+        : x.limit <= x.route.minutes ? '移動だけで目安超過' : '到着後の待機目安 ' + Math.floor(x.limit - x.route.minutes) + '分';
+      const info = [road, '乗車まで約' + Math.ceil(x.gap) + '分', x.wait != null ? '待機中央値 ' + Math.round(x.wait) + '分' : '', budget,
+        x.days + '日・' + x.n + '回', x.weak ? '参考程度' : ''].filter(Boolean);
+      return `<li><div class="sp-top"><span class="nm">${esc(x.name)}</span><b class="num pm">${kv(x.eff)}<small>/時</small></b></div>
+        <div class="sp-sb num">${info.map(t => `<span>${t}</span>`).join('')}</div>${x.par ? `<div class="sp-par">${x.par.text}</div>` : ''}</li>`;
+    }).join('')}</ol>
+    ${g.blocked.length ? `<div class="sp-par ng">本日の偶奇制で除外　${esc(g.blocked.join('・'))}</div>` : ''}
+    <div class="ana-note wrap">${msg}${top.length ? '前後3時間の乗車実績から推定。移動・待機・実車込み、高速代を除く。' : ''}${routes?.size ? '道路時間は代表地点までの概算で、現在の渋滞は含みません。' : '道路時間は未反映です。'}${top.some(x => x.limit != null) ? '待機の目安は時間帯平均を維持できる時間です。' : ''}空振りや休憩は区別できません。</div>
+    ${g.items.some(x => x.target) ? `<button class="pcheck" data-spot-roads ${roadState.busy ? 'disabled' : ''}><b>${roadState.busy ? '測位・経路計算中…' : '現在地から道路時間で比較'}</b><span>${hhmm(now)} 時点</span><i class="chev" aria-hidden="true">›</i></button>
+    <div class="ana-note wrap" role="status">${esc(roadState.note)}操作時のみ現在地と候補の代表点（最大8地点）を<a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGISのOSRM</a>に送信します。サーバーに記録されます。結果は測位から1分間有効です。<br>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> ・ <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">地図を修正</a></div>` :
+    '<button class="pcheck" data-spot-refresh>現在地で更新</button>'}
+  </div>`;
 }
+function refreshSpot() {
+  const slot = $('#spotSlot');
+  if (slot && S.settings.tab === 'ana') slot.innerHTML = goNowHtml();
+}
+$('#anaBody').addEventListener('click', async e => {
+  const b = e.target.closest('[data-spot-refresh]'); if (!b) return;
+  b.disabled = true; b.textContent = '測位中…';
+  const p = await getPos();
+  b.disabled = false; refreshSpot();
+  if (!p) toast('現在地を取得できませんでした');
+});
+async function compareRoads() {
+  const sh = curShift();
+  if (!sh || roadState.busy || !['vacant','wait'].includes(sh.status)) return;
+  if (Date.now() - roadState.sent < 2000) { toast('少し待ってから更新してください'); return; }
+  roadState.source = null; roadState.routes.clear();
+  roadState.busy = true; roadState.note = ''; refreshSpot();
+  try {
+    const source = await getPos();
+    if (curShift() !== sh || !['vacant','wait'].includes(sh.status) || S.settings.tab !== 'ana') return;
+    if (!source || source.acc > 50) { roadState.note = '現在地の精度不足。道路時間は使っていません。'; return; }
+    const now = Date.now(), candidates = goNow(placeEngine(now), now, source).items;
+    const targets = [...new Map(candidates.filter(c => c.target).map(c => [roadCoord(c.target), c.target])).values()].slice(0, 8);
+    if (!targets.length) { roadState.note = '位置の分かる乗り場・流し候補がありません。'; return; }
+    roadState.sent = now;
+    const routes = await roadTable(source, targets);
+    if (geo.pos !== source || sh !== curShift()) return;
+    roadState.routes = routes; roadState.source = source;
+    setTimeout(() => {
+      if (roadState.source === source) {
+        roadState.source = null; roadState.routes.clear(); roadState.note = ''; refreshSpot();
+      }
+    }, Math.max(0, source.t + 60001 - Date.now()));
+    if (routes.size < targets.length) roadState.note = '経路を取得できない候補は過去の実績のみです。';
+  } catch {
+    roadState.note = '経路を取得できません。過去の実績で比較しています。';
+  } finally {
+    roadState.busy = false; refreshSpot();
+  }
+}
+$('#anaBody').addEventListener('click', e => { if (e.target.closest('[data-spot-roads]')) compareRoads(); });
 // 偶数・奇数制の設定：車両番号と、場所ごとの決まり（未設定なら判定しない）
 function openParity() {
-  const P = S.settings.parity || {}, E = placeEngine();
-  const names = [...new Set([...E.cl.filter(c => c.name && c.exact && c.n >= 2).map(c => c.name), ...Object.keys(P.names || {}).map(k => P.names[k])])].slice(0, 16);
+  const P = S.settings.parity || {};
+  const names = [...new Set([...Object.values(P.names || {}), ...S.rides.filter(r => r.kind === 'stand').map(r => candOf(r)?.name).filter(Boolean), ...demandPlaces().filter(c => c.name && c.exact && c.n >= 2).map(c => c.name)])].slice(0, 16);
   $('#parNo').value = P.carNo || '';
   $('#parList').innerHTML = names.length ? names.map(n => `<div class="setting par-row"><div class="k">${esc(n)}</div>
       <select class="text-in par-sel" data-par="${esc(n)}">${[['', '未設定'], ['same', '日付と同じ偶奇の日'], ['diff', '日付と違う偶奇の日']].map(([v, l]) => `<option value="${v}"${parityRule(n) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`).join('')
@@ -5064,7 +5291,7 @@ function renderAnalysis() {
   body.innerHTML = `
     ${srcHtml}
     ${plan}
-    ${goNowHtml()}
+    <div id="spotSlot">${goNowHtml()}</div>
     <div id="advSlot"></div>
     <div class="ana-sh">稼ぎ方のくせ<small>あなたの記録の中での比べ</small></div>
     ${fold('heat', 'いつ稼げるか', heatTake, `<div class="tipgrp">
@@ -5456,7 +5683,7 @@ function openEntry(rideId, shiftId) {
       amount: r.total ? String(r.total + tollOut(r) + feeOut(r)) : '', app: r.app || null, noPickup: !!r.noPickup,
       handi: !!r.fare.handi,
       pay: r.pay, kind: r.kind || 'street', ticket: r.ticket || null, toll: r.toll || 0, uberShown: r.uberShown != null ? r.uberShown : null,
-      from: { ...(r.from || {}) }, to: { ...(r.to || {}) }, dirty: {},
+      from: copyLoc(r.from), to: copyLoc(r.to), dirty: {},
     };
   } else {
     // 未記録の乗車（実車終了済み）があれば最新のものを、無ければ実車中の乗車を使う
@@ -5466,15 +5693,18 @@ function openEntry(rideId, shiftId) {
       editId: null, shiftId: past ? past.id : null, pend, start: trip ? trip.start : null, ts: past ? past.end || Date.now() : pend ? pend.end : Date.now(),
       amount: '', app: null, noPickup: false, uberShown: null,
       pay: 'cash', kind: trip && trip.prev === 'wait' ? 'stand' : 'street',   // 待機からの乗車は「乗り場」
-      from: trip && trip.from ? { ...trip.from } : {}, to: pend && pend.to ? { ...pend.to } : {}, dirty: {},
+      from: copyLoc(trip?.from), to: copyLoc(pend?.to), dirty: {},
       noFrom: !trip,   // 実車を使わずに追加した乗車は乗車地なし（現在地で補わない）
     };
-    // 実車の乗車地が無ければ現在地で補完。降車地は降車した時点の位置（後から開いた時は現在地を使わない）
-    if (!past && !(pend && pend.to)) getPos(5000).then(p => {
-      if (!E || E.editId || !p) return;
-      if (!E.noFrom && E.from.lat == null) setLL(E.from, p);
-      if (!pend || Date.now() - pend.end < 60000) setLL(E.to, p);
-      renderEntryLoc();
+    // 乗車地が取れなかった時に、降車地のGPSで乗車地まで埋めない。過去の未記録分も同様。
+    const entry = E;
+    if (!past && !pend?.to && (!pend || Date.now() - pend.end < 10000)) getPos(2000).then(p => {
+      const o = entry.to;
+      if (p && Math.abs(p.t - entry.ts) <= 10000 && !entry.dirty.to && !o.manual && !o.place && !o.pin && o.lat == null) {
+        setLL(o, p);
+        if (E !== entry && S.rides.some(r => r.to === o)) { save(); queueAddr(); }
+      }
+      if (E === entry) renderEntryLoc();
     });
   }
   $('#entryTitle').textContent = r ? '乗車記録の修正' : past ? '乗車の追加' : '乗車記録';
@@ -5711,11 +5941,15 @@ function locLine(o, w) {
   if (!E.dirty[w] && o.place) return placeLine(o.place, o.addr);
   if (E.dirty[w]) return '手入力';
   if (o.manual) return '手入力';
-  if (o.lat == null) return w === 'from' && E.noFrom ? '乗車地なし' : E.editId ? '位置情報なし' : 'GPS取得中…';
+  if (o.lat == null) return w === 'from' ? '乗車地なし・手入力可' : geo.busy && !E.editId ? 'GPS取得中…' : '位置なし・現在地または手入力';
   if (o.pin) return '地図で選択';
-  if (o.addr) return 'GPSから自動入力';
+  if (o.addr) {
+    const acc = fixAccuracy.get(o);
+    return acc ? 'GPS 約' + acc + 'm' + (acc > 30 ? '・住所を確認' : '・自動入力') : 'GPSから自動入力';
+  }
   if (o.addr === undefined && S.settings.addr && navigator.onLine !== false && !addrFailed.has(o)) {
-    fillAddr(o).then(ok => { if (!ok) addrFailed.add(o); if (E && (E.from === o || E.to === o)) renderEntryLoc(); });
+    const { lat, lng } = o;
+    fillAddr(o).then(ok => { if (o.lat !== lat || o.lng !== lng) return; if (!ok) addrFailed.add(o); if (E && (E.from === o || E.to === o)) renderEntryLoc(); });
     return '住所を取得中…';
   }
   return '住所未取得';
@@ -5768,7 +6002,7 @@ function commitAddr(w) {
     o.place = { name: pk.name, ...(pk.note ? { note: pk.note } : {}),
       ...(pk.lat != null ? { lat: +pk.lat.toFixed(6), lng: +pk.lng.toFixed(6) } : {}) };
     delete o.lat; delete o.lng; delete o.acc; delete o.pin;
-    if (pk.addr) o.addr = pk.addr;
+    if (pk.addr) o.addr = pk.addr; else delete o.addr;
     o.manual = true;
     return;
   }
@@ -6116,13 +6350,13 @@ function parseCsv(text) {
 }
 const parseStamp = v => { const m = /^(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(v || ''); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime() : null; };
 function importLogCsv(text) {
-  const rows = parseCsv(text);
+  const rows = parseCsv(text.replace(/^\uFEFF/, ''));
   const head = rows.shift() || [];
   const ci = name => head.indexOf(name);
   if (ci('日時') < 0 || ci('種別') < 0) { toast('営業ログのCSVではありません'); return; }
   const get = (r, name) => { const i = ci(name); return i < 0 ? '' : (r[i] || '').trim(); };
   const num = (r, name) => { const v = get(r, name); return v === '' ? null : +v; };
-  const statusKey = label => Object.values(PNAMES).includes(label) ? 'wait' : Object.keys(STATUS).find(k => STATUS[k].label === label) || null;
+  const statusKey = label => ['待機', '休憩', '付け待ち', '待機・休憩'].includes(label) ? 'wait' : Object.keys(STATUS).find(k => STATUS[k].label === label) || null;
   const placeOf = v => { const m = /^(.*)（([^（）]+)）$/.exec(v); return v ? (m ? { name: m[1], kind: m[2] } : { name: v, kind: '施設' }) : null; };
   const loc = (r, pre, extra = {}) => {
     const o = { ...extra }, pl = placeOf(get(r, pre + '施設')), addr = get(r, pre + '住所'), src = get(r, pre + '住所の入力');
@@ -6454,10 +6688,11 @@ $('#mpReset').addEventListener('click', resetPlace);
 $('#placeSheet [data-close]').addEventListener('click', () => closeSheet($('#placeSheet')));
 $('#mpHere').addEventListener('click', async () => {
   haptic();
-  const b = $('#mpHere'); b.textContent = '取得中…';
+  const b = $('#mpHere'), before = $('#mpAddr').value; b.textContent = '取得中…';
   const p = await getPos(3000);
   const a = p ? await reverseGeocode(p) : undefined;
   b.textContent = '現在地の住所を入れる';
+  if ($('#mpAddr').value !== before) return;
   if (a) $('#mpAddr').value = a; else toast(p ? '住所を取得できませんでした（通信を確認）' : '位置情報を取得できませんでした');
 });
 ['#mpName', '#mpAddr', '#mpAlias'].forEach((s, i, a) => $(s).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (e.isComposing || e.keyCode === 229) return; $(i < a.length - 1 ? a[i + 1] : '#mpNote').focus(); } }));
@@ -6882,10 +7117,10 @@ $('#eUber').addEventListener('click', () => {
 $('#eDiscHandi').addEventListener('click', () => { haptic(); E.handi = !E.handi; renderEntry(); });
 $('#eKind').addEventListener('click', e => { const b = e.target.closest('[data-kind],[data-app]'); if (b) { haptic(); E.kindTouched = true; selectKind(b.dataset.kind, b.dataset.app); renderEntry(); } });
 $$('[data-regps]').forEach(b => b.addEventListener('click', async () => {
-  const which = b.dataset.regps;
+  const which = b.dataset.regps, entry = E, before = addrInput(which).value;
   $(which === 'from' ? '#eFromGps' : '#eToGps').textContent = '取得中…';
-  const p = await getPos(3000);
-  if (!E) return;
+  const p = await getPos();
+  if (!E || E !== entry || addrInput(which).value !== before) return;
   if (p) { setLL(E[which], p); delete E[which].manual; delete E[which].place; delete E[which].pin; E.dirty[which] = false; E.pick[which] = null; $(sugId(which)).replaceChildren(); }
   else toast('位置情報を取得できませんでした');
   renderEntryLoc();
@@ -6918,7 +7153,7 @@ $$('.sug').forEach(box => {
       E.pick[w] = pl;
       if (!pl.addr && pl.lat != null) reverseGeocode(pl).then(a => { if (a !== undefined) pl.addr = a; else pl.addrFail = true; if (E && E.pick[w] === pl) renderEntryLoc(); });
       // 乗車地が駅なら乗車種別を「乗り場」に（配車アプリの乗車は変えない。設定でオフにできる）
-      if (w === 'from' && pl.kind === '駅' && S.settings.stationStand && E.kind !== 'app' && E.kind !== 'stand') {
+      if (w === 'from' && pl.kind === '駅' && S.settings.stationStand && E.kind === 'street' && !E.kindTouched) {
         selectKind('stand'); renderEntry(); toast('駅での乗車なので「乗り場」にしました');
       }
       $(sugId(w)).replaceChildren();
@@ -7015,11 +7250,12 @@ setInterval(() => {
   if (document.hidden) return;
   const home = S.settings.tab === 'home' || !S.settings.tab;
   if (++tickN % 15 === 0) { if (home) renderHome(); renderMini(); renderGps(); }
+  if (tickN % 60 === 0 && S.settings.tab === 'ana') refreshSpot();
   if (tickN % 60 === 0 && S.settings.tab === 'info') renderInfo();   // イベントの「あと〇分で終了」を進める
   else if (home) tickStatus();
   renderClock();
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickN = 0; renderHome(); renderMini(); renderClock(); renderGps(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickN = 0; renderHome(); renderMini(); renderClock(); renderGps(); refreshSpot(); } });
 </script>
 <script src="kansai.js"></script>
 <script>
