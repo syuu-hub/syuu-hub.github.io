@@ -632,8 +632,6 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .sp-par{font-size:12px;color:var(--muted)}
 .sp-par.ng{color:var(--danger)}   /* 入れない日は警告 */
 .sp-list li.ng .nm,.sp-list li.ng b{opacity:.55}
-.sp-det .sp-list li:first-child b{color:var(--text)}
-.sp-parbtn{margin-top:8px}
 .par-row select{width:auto;max-width:56%;height:40px;font-size:13px}
 .pd-best{font-size:12px;color:var(--muted);text-align:right}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
@@ -650,10 +648,6 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .axis{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;font-size:10px;color:var(--faint);margin-top:4px;font-variant-numeric:tabular-nums}
 .axis span{text-align:left;white-space:nowrap}
 /* 降車地：クリックで開く詳細は無い。遅い場所は灰色の棒、早い・遅いの間に見出し */
-.prank.drop li{cursor:default}
-.prank.drop li.sep{display:block;padding:12px 0 2px;font-size:12px;font-weight:700;color:var(--muted)}
-.prank.drop li.sep + li .n{background:var(--surface-2);color:var(--muted)}
-.prank.drop .bar i.slow{background:#6B7584}
 .prank .a small{font-size:11px;color:var(--muted);margin-left:1px;font-weight:600}
 .heat-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}   /* 1時間ごとなど列が多い時は横にスクロール */
 .heat{display:grid;grid-template-columns:1.5em repeat(8,minmax(0,1fr));gap:3px}
@@ -4694,17 +4688,19 @@ function kindEff(rides, effOf, perHour, minN = 3) {
   return [...m.values()].filter(x => x.n >= minN).map(x => ({ ...x, eff: (x.s + perHour) / (x.min / 60 + 1) })).sort((a, b) => b.eff - a.eff);
 }
 /* ============================================================
-   営業場所の見込み（B：降ろした場所から次の営業場所の候補 ／ C：場所ごとの見込み）
-   ・使うのは「あなたが乗せた記録」だけ。地域全体の需要（客数・待っている車の数）は分からないので、そうは表示しない
-   ・asOf より前に始まった営業・乗せた乗車だけを使う（答え合わせで、後から知った記録を混ぜない）
-   ・待ち時間は「待機」の記録がある乗車だけから出す。空車からの時間は待ち時間に使わない（移動の時間が混ざるため）
-   ・件数が3件に満たないものは数字を出さず「データ不足」
-   ・時間単価（1時間あたり）＝ 売上（高速代を除く）÷ 時間。場所の時間単価は「待機＋乗車」の時間で割る（そこまでの移動・回送は入らない）
+   いま行くなら（営業中）：次にどこで乗せるかの候補を、あなたの記録から3つまで
+   ・最後に降ろした場所が分かれば、その近く（800m、少なければ1.5km）で前後2時間に降ろした後の、同じ営業の次の乗車から
+   ・分からない・少ない時は、同じ時間帯（前後1時間・同じ曜日の種類、少なければ曜日は問わず）に乗せた記録から
+   ・候補は 乗り場・施設ごと／流し（場所は問わない）／アプリ配車ごと。住所の細かいまとめは候補にしない
+   ・比べる数字は1つ：1時間あたり ＝ 運賃 ÷（前の降車から次の降車までの時間。移動・空車・待機・乗車を含む）。
+     少ない記録が上に来すぎないよう、あなたの全体の1時間あたり2時間ぶんで寄せる
+   ・乗り場は「待機」を押した記録からいつもの待ち時間と、待ってよい上限（平均運賃 ÷ 1時間あたり − 乗車時間）
+   ・使うのはあなたが乗せた記録だけで、地域全体の需要ではない。3件未満の候補は出さない
    ============================================================ */
 const DT_LABEL = { w: '平日', s: '土曜', h: '日曜・祝日' };
 const dayType = t => festive(t) || dowAt(t) === 0 ? 'h' : dowAt(t) === 6 ? 's' : 'w';
 const hourDiff = (a, b) => { const d = Math.abs(a - b) % 24; return Math.min(d, 24 - d); };
-const trust = n => n >= 10 ? '目安' : n >= 5 ? '参考' : n >= 3 ? '少なめ' : 'データ不足';
+const trust = n => n >= 10 ? '' : n >= 5 ? '記録少なめ' : '参考程度';
 const MIN_N = 3;
 let PE_CACHE = { k: '', v: null };
 function placeEngine(asOf = Infinity) {
@@ -4734,32 +4730,42 @@ function placeEngine(asOf = Infinity) {
   if (key) PE_CACHE = { k: key, v };
   return v;
 }
-// 乗車地の位置から、その時点のまとめ（場所）を探す：同じ施設・住所、なければ100m以内の一番近い場所
-function findCluster(E, from) {
-  const k = placeKey(from), pos = ridePos(from);
-  if (k && E.keyCl.has(k)) return E.keyCl.get(k);
-  if (!pos) return null;
-  let best = null, bd = SAME_PLACE_M; for (const c of E.cl) { const d = haversine(c, pos); if (d <= bd) { bd = d; best = c; } }
-  return best;
+// 候補の分け方：乗り場・施設はその場所、流しは場所を問わず1つ、アプリ配車はアプリごと
+function candOf(x) {
+  const r = x.r;
+  if (r.kind === 'app') { const n = (r.app ? r.app.name : 'アプリ') + 'の配車'; return { key: 'app:' + n, name: n, kind: 'app' }; }
+  if (r.kind === 'street' || !x.c.exact || !x.c.name) return { key: 'street', name: '流し', kind: 'street' };
+  return { key: x.c.key, name: x.c.name, kind: 'place', c: x.c };
 }
-// C：その場所・その時刻の見込み。同じ時間帯（±1時間）×同じ曜日の種類 → 同じ時間帯（曜日は問わず）の順に、3件以上ある方を使う
-function predictPlace(E, c, T) {
-  const L = E.byCl.get(c.key) || [], h = new Date(T).getHours(), dt = dayType(T);
-  const L1 = L.filter(x => hourDiff(x.h, h) <= 1 && x.dt === dt), L2 = L.filter(x => hourDiff(x.h, h) <= 1);
-  const use = L1.length >= MIN_N ? L1 : L2.length >= MIN_N ? L2 : null;
-  const out = { c, n: use ? use.length : L2.length, all: L.length, scope: use === L1 ? `${DT_LABEL[dt]}・${h}時前後` : `${h}時前後（曜日の種類は問わず）`, enough: !!use };
-  if (!use) return out;
-  const fareAll = mean(L.map(x => x.fare));
-  out.fare = (use.reduce((a, x) => a + x.fare, 0) + 3 * fareAll) / (use.length + 3);   // 少ない時は、その場所の全時間の平均へ寄せる
-  out.fareLo = quant(use.map(x => x.fare), .25); out.fareHi = quant(use.map(x => x.fare), .75);
-  out.ride = quant(use.map(x => x.ride), .5);
-  const W = use.filter(x => x.wait != null).map(x => x.wait);
-  out.nWait = W.length;
-  if (W.length >= MIN_N) {
-    out.wait = quant(W, .5); out.waitLo = quant(W, .25); out.waitHi = quant(W, .75);
-    out.rate = out.fare / ((out.wait + out.ride) / 60);   // 待機＋乗車の時間あたり（移動は入らない）
+function rankCands(E, L, T) {
+  const g = new Map();
+  for (const x of L) { const k = candOf(x), o = g.get(k.key) || g.set(k.key, { ...k, L: [] }).get(k.key); o.L.push(x); }
+  const h = new Date(T).getHours();
+  return [...g.values()].filter(o => o.L.length >= MIN_N).map(o => {
+    const fare = o.L.reduce((a, x) => a + x.fare, 0), min = o.L.reduce((a, x) => a + x.gap + x.ride, 0), gaps = o.L.map(x => x.gap);
+    const out = { ...o, n: o.L.length, fare: fare / o.L.length, eff: (fare + 2 * E.perHour) / (min / 60 + 2), gap: quant(gaps, .5), gapLo: quant(gaps, .25), gapHi: quant(gaps, .75) };
+    if (o.kind === 'place') {
+      // その場所の待ち：同じ時間帯（前後1時間）に「待機」を押して乗せた記録だけ
+      const W = (E.byCl.get(o.c.key) || []).filter(x => x.wait != null && hourDiff(x.h, h) <= 1).map(x => x.wait);
+      if (W.length >= MIN_N) { out.wait = quant(W, .5); out.nWait = W.length; }
+      const ride = quant(o.L.map(x => x.ride), .5);
+      if (E.perHour > 0) out.limit = Math.max(0, Math.round(out.fare / E.perHour * 60 - ride));   // これより長く待つと、いつもの1時間あたりを下回る
+      out.par = parityState(o.name, T);
+    }
+    return out;
+  }).sort((a, b) => (a.par && a.par.known && !a.par.ok) - (b.par && b.par.known && !b.par.ok) || b.eff - a.eff);
+}
+function goNow(E, T, pos) {
+  if (pos) {
+    const near = R => E.pairs.filter(p => haversine(p.pos, pos) <= R && hourDiff(p.h, new Date(T).getHours()) <= 2).map(p => p.nx);
+    let R = 800, L = near(R); if (L.length < 6) { R = 1500; L = near(R); }
+    const items = rankCands(E, L, T);
+    if (items.length >= 2) return { mode: 'drop', R, n: L.length, items };
   }
-  return out;
+  const h = new Date(T).getHours(), dt = dayType(T);
+  let L = E.recs.filter(x => hourDiff(x.h, h) <= 1 && x.dt === dt), scope = `${DT_LABEL[dt]}の${h}時前後`;
+  if (rankCands(E, L, T).length < 2) { L = E.recs.filter(x => hourDiff(x.h, h) <= 1); scope = `${h}時前後`; }
+  return { mode: 'time', scope, n: L.length, items: rankCands(E, L, T) };
 }
 // 偶数・奇数制：車両番号の末尾の偶奇と日付（日）の偶奇。どちらかが未設定なら判定しない
 const parityRule = name => ((S.settings.parity || {}).rules || {})[normName(name || '')] || '';
@@ -4770,97 +4776,22 @@ function parityState(name, T) {
   const same = (+no.at(-1)) % 2 === new Date(T).getDate() % 2, ok = rule === 'same' ? same : !same;
   return { known: true, ok, text: ok ? '偶数・奇数制：今日は入れる日' : '偶数・奇数制：今日は入れない日' };
 }
-// B：降ろした位置・時刻から、次に乗せた場所の候補。近く（800m、少なければ1.5km）で降ろした後の、同じ営業の次の乗車を場所ごとにまとめる
-function suggestFromDrop(E, pos, T) {
-  if (!pos) return null;
-  const near = R => E.pairs.filter(p => haversine(p.pos, pos) <= R && (T == null || hourDiff(p.h, new Date(T).getHours()) <= 2));
-  let R = 800, P = near(R); if (P.length < 6) { R = 1500; P = near(R); }
-  const g = new Map();
-  // 候補の分け方：施設（乗り場など）はその場所ごと。流しは場所を問わず「流し」、アプリ配車はアプリごと（住所の細かいまとめで候補が散らばらないように）
-  for (const p of P) { const r = p.nx.r, k = r.kind === 'app' ? 'app:' + (r.app ? r.app.name : '') : p.nx.c.exact ? p.nx.c.key : 'street';
-    const c = r.kind === 'app' ? { key: k, name: (r.app ? r.app.name : 'アプリ') + 'の配車', exact: true, lat: 0, lng: 0 } : k === 'street' ? { key: k, name: '流し・その他', exact: true, lat: 0, lng: 0, virtual: true } : p.nx.c;
-    const x = g.get(k) || g.set(k, { c, L: [] }).get(k); x.L.push(p.nx); }
-  const items = [...g.values()].map(({ c, L }) => {
-    const gaps = L.map(x => x.gap), fare = L.reduce((a, x) => a + x.fare, 0), min = L.reduce((a, x) => a + x.gap + x.ride, 0);
-    const W = L.filter(x => x.wait != null).map(x => x.wait);
-    return { c, n: L.length, enough: L.length >= MIN_N, gap: quant(gaps, .5), gapLo: quant(gaps, .25), gapHi: quant(gaps, .75), fare: fare / L.length,
-      nWait: W.length, wait: W.length >= MIN_N ? quant(W, .5) : null,
-      eff: (fare + 2 * E.perHour) / (min / 60 + 2),   // 2時間ぶんの平均で寄せる（少ない記録が上位になりすぎないように）
-      par: c.virtual ? null : parityState(c.name, T ?? Date.now()), pred: T != null && !c.virtual && E.byCl.has(c.key) ? predictPlace(E, c, T) : null };
-  });
-  const ok = items.filter(x => x.enough).sort((a, b) => (a.par && a.par.known && !a.par.ok) - (b.par && b.par.known && !b.par.ok) || b.eff - a.eff);
-  return { R, n: P.length, items: ok, few: items.filter(x => !x.enough).sort((a, b) => b.n - a.n) };
-}
-// C の答え合わせ：待機の記録がある乗車ごとに、その日（5時始まり）より前の記録だけで待ち時間を見込み、実際と比べる
-let PB_CACHE = { k: '', v: null };
-function placeBacktest() {
-  const k = [S.rides.length, S.events.length, dayKey(new Date())].join('|');
-  if (PB_CACHE.k === k) return PB_CACHE.v;
-  const E0 = placeEngine(), rows = [], byDay = new Map();
-  for (const x of E0.recs) if (x.wait != null) { const d = new Date(x.t); if (d.getHours() < 5) d.setDate(d.getDate() - 1); d.setHours(5, 0, 0, 0); (byDay.get(+d) || byDay.set(+d, []).get(+d)).push(x); }
-  for (const [d0, xs] of [...byDay].sort((a, b) => a[0] - b[0])) {
-    const E = placeEngine(d0);   // その日の5時より前の記録だけ
-    if (!E.recs.length) continue;
-    for (const x of xs) { const c = findCluster(E, x.r.from); if (!c) continue; const p = predictPlace(E, c, x.t); if (p.wait == null) continue;
-      rows.push({ t: x.t, est: p.wait, act: x.wait, inR: x.wait >= p.waitLo && x.wait <= p.waitHi }); }
-  }
-  const v = { n: rows.length, mae: rows.length ? mean(rows.map(r => Math.abs(r.act - r.est))) : null, inR: rows.length ? rows.filter(r => r.inR).length / rows.length : null };
-  PB_CACHE = { k, v };
-  return v;
-}
-// B・C の表示
-const SPOT = { off: 0 };            // 場所ごとの見込み：今から何時間後か
-const DROP_OPEN = new Set();        // 降車地の一覧：開いている場所
-const spotKv = n => n >= 100000 ? compactYen(n) : yen(Math.round(n / 100) * 100);
-const rng = (lo, hi, u = '分') => Math.round(lo) === Math.round(hi) ? '' : `（${Math.round(lo)}〜${Math.round(hi)}${u}）`;
-function dropListHtml(S2, withPred) {
-  if (!S2) return '';
-  if (!S2.items.length) return `<div class="ana-empty sp-empty">近く（${S2.R >= 1000 ? (S2.R / 1000) + 'km' : S2.R + 'm'}以内）で降ろした後の記録が少なく、データ不足です（${S2.n}件）</div>`;
-  return `<ol class="sp-list">${S2.items.slice(0, 4).map(x => { const p = x.pred, bad = x.par && x.par.known && !x.par.ok;
-    return `<li class="${bad ? 'ng' : ''}">
-      <div class="sp-top"><span class="nm">${esc(placeShort(x.c))}</span><b class="num">${spotKv(x.eff)}<small>/時</small></b></div>
-      <div class="sp-sb num"><span>次の乗車まで ${Math.round(x.gap)}分${rng(x.gapLo, x.gapHi)}</span><span>平均 ${spotKv(x.fare)}</span><span>${x.n}件・${trust(x.n)}</span></div>
-      ${withPred && p && p.wait != null ? `<div class="sp-sb num"><span>その場所の待機 ${Math.round(p.wait)}分${rng(p.waitLo, p.waitHi)}</span><span>待機の記録${p.nWait}件</span></div>` : ''}
-      ${x.par ? `<div class="sp-par ${bad ? 'ng' : ''}">${x.par.text}</div>` : ''}
-    </li>`; }).join('')}</ol>
-    ${S2.few.length ? `<div class="ana-note wrap">記録が少ない候補（数字は出しません）：${S2.few.slice(0, 4).map(x => `${esc(placeShort(x.c))}（${x.n}件）`).join('、')}</div>` : ''}`;
-}
-// 営業中・空車／待機の時：最後に降ろした場所から次の候補（分析の上）
-function spotNowHtml() {
+// 営業中（空車・待機）：いま行くなら
+function goNowHtml() {
   const sh = curShift(); if (!sh || sh.status === 'occupied') return '';
-  const last = ridesOf(sh.id).toSorted((a, b) => b.ts - a.ts)[0];
-  const pos = last && last.to && ridePos(last.to); if (!pos) return '';
-  const now = Date.now(), S2 = suggestFromDrop(placeEngine(), pos, now);
+  const last = ridesOf(sh.id).toSorted((a, b) => b.ts - a.ts)[0], pos = last && last.to && ridePos(last.to);
+  const now = Date.now(), G = goNow(placeEngine(), now, pos), kv = n => yen(Math.round(n / 100) * 100);
+  if (!G.items.length) return '';
+  const head = G.mode === 'drop' ? `${esc(placeText(last.to))}から` : `${G.scope}`;
+  const src = G.mode === 'drop' ? `この近くで降ろした後、次に乗せた${G.n}回から` : `この時間帯に乗せた${G.n}回から`;
   return `<div class="ana-card spot">
-      <div class="phead"><span class="pk">次の営業場所</span><span class="pday">${esc(placeText(last.to))}・${hhmm(last.ts)} 降車</span></div>
-      ${dropListHtml(S2, true)}
-      <div class="ana-note wrap">あなたが近く（半径${S2.R >= 1000 ? (S2.R / 1000) + 'km' : S2.R + 'm'}・前後2時間）で降ろした後、同じ営業で次に乗せた ${S2.n}回の記録から。次の乗車までの時間は移動・空車・待機を含みます。/時は次の降車までの時間あたり。地域全体の需要ではありません</div>
+      <div class="phead"><span class="pk">いま行くなら</span><span class="pday">${head}</span></div>
+      <ol class="sp-list">${G.items.slice(0, 3).map(x => { const bad = x.par && x.par.known && !x.par.ok;
+        const info = [x.kind === 'place' && x.wait != null ? `いつもの待機 ${Math.round(x.wait)}分` : '', x.kind === 'place' && x.limit != null ? `待つなら${x.limit}分まで` : '', `平均 ${kv(x.fare)}`, `${x.n}回${trust(x.n) ? '・' + trust(x.n) : ''}`].filter(Boolean);
+        return `<li class="${bad ? 'ng' : ''}"><div class="sp-top"><span class="nm">${esc(x.name)}</span><b class="num">${kv(x.eff)}<small>/時</small></b></div>
+          <div class="sp-sb num">${info.map(t => `<span>${t}</span>`).join('')}</div>${x.par ? `<div class="sp-par ${bad ? 'ng' : ''}">${x.par.text}</div>` : ''}</li>`; }).join('')}</ol>
+      <div class="ana-note wrap">${src}。/時は移動・空車・待機・乗車の時間込み。「待つなら◯分まで」を超えて待つと、いつもの1時間あたりを下回ります。地域全体の需要ではありません</div>
     </div>`;
-}
-// 場所ごとの見込み（C）
-function spotPlacesHtml(kv) {
-  const E = placeEngine(), T = Date.now() + SPOT.off * 3600e3;
-  const top = E.cl.filter(c => c.name && c.exact && (E.byCl.get(c.key) || []).length >= MIN_N).sort((a, b) => (E.byCl.get(b.key) || []).length - (E.byCl.get(a.key) || []).length).slice(0, 6);
-  const B = placeBacktest(), d = new Date(T);
-  const seg = `<div class="seg pl-sort" id="spotSeg">${[0, 1, 2].map(o => `<button data-spot="${o}" aria-pressed="${SPOT.off === o}">${o ? o + '時間後' : '今'}</button>`).join('')}</div>`;
-  const head = `<div class="ana-note">${WEEKDAYS[d.getDay()]}曜（${DT_LABEL[dayType(T)]}）${d.getHours()}時ごろの見込み</div>`;
-  if (!top.length) return seg + head + `<div class="ana-empty">施設を選んで記録した乗車が3回以上の場所がまだありません（データ不足）</div>`;
-  const rows = top.map(c => { const p = predictPlace(E, c, T), par = parityState(c.name, T), bad = par && par.known && !par.ok;
-    const right = !p.enough ? '<span class="na">データ不足</span>' : p.rate != null ? `${spotKv(p.rate)}<small>/時</small>` : '<span class="na">待ち時間 データ不足</span>';
-    return `<li class="${bad ? 'ng' : ''}">
-      <div class="sp-top"><span class="nm">${esc(placeShort(c))}</span><b class="num">${right}</b></div>
-      ${p.enough ? `<div class="sp-sb num"><span>平均運賃 ${spotKv(p.fare)}${Math.round(p.fareLo / 100) === Math.round(p.fareHi / 100) ? '' : `（${spotKv(p.fareLo)}〜${spotKv(p.fareHi)}）`}</span><span>${p.wait != null ? `待機 ${Math.round(p.wait)}分${rng(p.waitLo, p.waitHi)}` : `待機の記録 ${p.nWait}件（待ち時間はデータ不足）`}</span></div>` : ''}
-      <div class="sp-sb num"><span>${p.n}件（${p.scope}）・${trust(p.n)}</span><span>全時間で${p.all}件</span></div>
-      ${par ? `<div class="sp-par ${bad ? 'ng' : ''}">${par.text}</div>` : ''}
-    </li>`; }).join('');
-  return seg + head + `<ol class="sp-list">${rows}</ol>
-    <div class="ana-note wrap">あなたがその場所で乗せた記録から出した見込みで、地域全体の需要ではありません。待ち時間は「待機」を記録した乗車だけから出します。/時は 平均運賃 ÷（待機＋乗車の時間）で、そこまでの移動は入りません</div>
-    <div class="ana-note wrap">${B.n >= 5 ? `答え合わせ：待ち時間の見込みのずれ 平均 ±${Math.round(B.mae)}分・範囲に入った ${Math.round(B.inR * 100)}%（${B.n}件。その日より前の記録だけで見込んだ値と比べています）` : `答え合わせ：待機を記録した乗車がたまると出します（いま${B.n}件）`}</div>
-    <button class="link-btn sp-parbtn" data-par-open>偶数・奇数制の設定${(S.settings.parity || {}).carNo ? '' : '（未設定）'}</button>`;
-}
-function dropDetail(c) {
-  const S2 = suggestFromDrop(placeEngine(), { lat: c.lat, lng: c.lng }, null);
-  return `<div class="pdet sp-det">${dropListHtml(S2, false)}<div class="ana-note wrap">この近く（半径${S2.R >= 1000 ? (S2.R / 1000) + 'km' : S2.R + 'm'}）で降ろした後、次に乗せた場所（全時間・${S2.n}回）。地域全体の需要ではありません</div></div>`;
 }
 // 偶数・奇数制の設定：車両番号と、場所ごとの決まり（未設定なら判定しない）
 function openParity() {
@@ -4964,7 +4895,10 @@ function renderAnalysis() {
   const allPl = demandPlaces(A.rides, hiFrom).filter(c => c.n >= 2);
   const effOf = rideTimes(A);
   const rideOf = new Map(A.rides.map(r => [r.id, r]));
-  const pls = allPl.filter(c => c.name).map(c => {
+  // 並べるのは施設（乗り場・ホテルなど）を選んで記録した場所。住所のまとめ（◯丁目 付近）は流しの通り道で行き先にならないので、
+  // 施設が2か所未満の時だけ出す
+  const plBase = allPl.filter(c => c.name && c.exact).length >= 2 ? allPl.filter(c => c.name && c.exact) : allPl.filter(c => c.name);
+  const pls = plBase.map(c => {
     const rs = c.ids.map(id => A.rides.find(r => r.id === id)).filter(Boolean), tr = rs.filter(r => effOf.has(r.id));
     const mins = sumOf(tr, r => effOf.get(r.id).gap + effOf.get(r.id).ride);
     return { ...c, avg: c.sales / c.n, wait: meanWait(tr, effOf),
@@ -4978,44 +4912,6 @@ function renderAnalysis() {
   const plRows = pls.filter(c => ps.v(c) != null).sort((a, b) => ps.v(b) - ps.v(a))
     .filter(c => { const k = placeName(c); if (plSeen.has(k)) return false; plSeen.add(k); return true; }).slice(0, 6);
   const plMax = Math.max(...plRows.map(c => ps.v(c)), 1e-9);
-
-  // ── 降車地：降ろしてから次に乗せるまでの時間（空車＋待機。降ろした場所で次の乗車の早さが変わる）
-  //    同じ出庫の中の次の乗車まで。出庫の最後の乗車は数えない。食事などの長い待機に引っぱられないよう中央値で、
-  //    回数の少ない場所は全体の中央値へ寄せる（推定＝（回数×その場所の中央値＋3×全体）÷（回数＋3））
-  const afterOf = new Map(), nextOf = new Map();
-  { const by = new Map();
-    for (const r of A.rides) (by.get(r.shiftId) || by.set(r.shiftId, []).get(r.shiftId)).push(r);
-    for (const rs of by.values()) {
-      rs.sort((a, b) => (a.start || a.ts) - (b.start || b.ts));
-      for (let i = 0; i + 1 < rs.length; i++) {
-        const nx = rs[i + 1], st = nx.start || nx.ts;
-        if (!nx.start && !nx.startEst) continue;   // 次の乗車時刻がわからなければ数えない
-        afterOf.set(rs[i].id, Math.min(120, Math.max(0, (st - rs[i].ts) / 60000))); nextOf.set(rs[i].id, nx);
-      }
-    } }
-  const afterAll = quant([...afterOf.values()], .5);
-  const drops = afterOf.size >= 6 ? demandPlaces(A.rides.filter(r => r.to && afterOf.has(r.id)).map(r => ({ ...r, from: r.to, start: r.ts })))
-    .filter(c => c.name && c.n >= 3).map(c => {
-      const g = c.ids.map(id => afterOf.get(id)), med = quant(g, .5);
-      // 次に乗せた場所で一番多いもの（2回以上の時だけ）
-      const nm = {}; for (const id of c.ids) { const nx = nextOf.get(id), f = nx && nx.from; const k = f && ((f.place && f.place.name) || shortAddr(f.addr)); if (k) nm[k] = (nm[k] || 0) + 1; }
-      const top = Object.entries(nm).sort((a, b) => b[1] - a[1])[0];
-      return { ...c, med, est: (c.n * med + 3 * afterAll) / (c.n + 3), next: top && top[1] >= 2 ? top[0] : '' };
-    }) : [];
-  const dropSeen = new Set();
-  const dropRows = drops.sort((a, b) => a.est - b.est).filter(c => { const k = placeName(c); if (dropSeen.has(k)) return false; dropSeen.add(k); return true; });
-  // 早い順に4か所。全体より15%以上遅い場所は「次が遅い場所」として遅い順に3か所まで
-  const isSlow = c => c.est >= afterAll * 1.15;
-  const dropSlow = dropRows.filter(isSlow).toReversed().slice(0, 3), dropShow = [...dropRows.filter(c => !isSlow(c)).slice(0, 4), ...dropSlow];
-  const dropMax = Math.max(...dropShow.map(c => c.est), 1);
-  const dropHtml = dropShow.length >= 2 ? `<ol class="prank drop">${dropShow.map((c, i) => `${dropSlow.length && c === dropSlow[0] ? '<li class="sep" aria-hidden="true"><span>次が遅い場所（全体より15%以上）</span></li>' : ''}<li class="${DROP_OPEN.has(c.key) ? 'open' : ''}" data-drop="${esc(c.key)}" role="button" tabindex="0" aria-expanded="${DROP_OPEN.has(c.key)}">
-        <span class="n num">${dropRows.indexOf(c) + 1}</span>
-        <span class="b"><span class="nm">${esc(placeShort(c))}</span><span class="bar"><i class="${isSlow(c) ? 'slow' : ''}" style="width:${(c.est / dropMax * 100).toFixed(1)}%"></i></span>
-          <span class="sb num">${[`${c.n}回`, `中央値${Math.round(c.med)}分`, c.next ? `次は${esc(c.next)}が多い` : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('・')}</span></span>
-        <span class="a num">${Math.round(c.est)}<small>分</small></span>${DROP_OPEN.has(c.key) ? dropDetail(c) : ''}</li>`).join('')}</ol>
-      <div class="ana-note wrap">降ろしてから次に乗せるまでの時間（推定。空車と待機の両方を含む）。全体では ${Math.round(afterAll)}分。出庫の最後の乗車は数えません。場所を押すと、次に乗せた場所の候補</div>`
-    : '<div class="ana-empty">降車地のある記録が少ないです</div>';
-  const dropTake = dropRows.length >= 2 ? `次が早いのは ${esc(placeShort(dropRows[0]))}（${Math.round(dropRows[0].est)}分）` : '';
 
   const plan = nextPlan(A, D, { perHour, hiFrom, effOf, shrink });
   const pct0 = v => Math.round(v * 100) + '<small>%</small>';
@@ -5075,7 +4971,7 @@ function renderAnalysis() {
   body.innerHTML = `
     ${srcHtml}
     ${plan}
-    ${spotNowHtml()}
+    ${goNowHtml()}
     <div id="advSlot"></div>
     ${reviewHtml()}
     <div class="ana-sh">成績<small>記録全体の平均</small></div>
@@ -5124,8 +5020,7 @@ function renderAnalysis() {
         <span class="a num">${ps.fmt(c)}</span>${placeDetail(c, rideOf)}</li>`).join('')}</ol>`
         : `<div class="ana-empty">該当なし</div>`}
 `)}
-    ${fold('drop', 'どこで降ろすと次が早いか', dropTake, dropHtml)}
-    ${fold('spot', '場所ごとの見込み', '乗せた記録から・件数つき', spotPlacesHtml(kv))}
+
     `;
   // 時間割がスクロールする時は「走る」時間が見える位置へ
   const pw = body.querySelector('.pstrip-wrap'), top = pw && pw.querySelector('.top');
@@ -5235,12 +5130,7 @@ function renderAdvice() {
 
 $('#anaBody').addEventListener('click', e => { const b = e.target.closest('[data-ps]'); if (!b) return; haptic(); S.settings.anaPlace = b.dataset.ps; saveSoon(); renderAnalysis(); });
 $('#anaBody').addEventListener('click', e => { if (e.target.closest('[data-fc-open]')) openFc(); });
-$('#anaBody').addEventListener('click', e => { const b = e.target.closest('[data-spot]'); if (!b) return; haptic(); SPOT.off = +b.dataset.spot; renderAnalysis(); });
-$('#anaBody').addEventListener('click', e => { if (e.target.closest('[data-par-open]')) { haptic(); openParity(); } });
-$('#anaBody').addEventListener('click', e => {
-  const li = e.target.closest('.prank li[data-drop]'); if (!li || e.target.closest('.sp-det')) return;
-  haptic(); const k = li.dataset.drop; DROP_OPEN.has(k) ? DROP_OPEN.delete(k) : DROP_OPEN.add(k); renderAnalysis();
-});
+
 $('#fcSheet [data-close]').addEventListener('click', () => closeSheet($('#fcSheet')));
 $('#fcSheet').addEventListener('click', e => { if (e.target.id === 'fcSheet') closeSheet($('#fcSheet')); });
 $('#anaBody').addEventListener('click', e => { const b = e.target.closest('[data-heat-all]'); if (!b) return; haptic(); HEAT_ALL.on = !HEAT_ALL.on; renderAnalysis(); });
