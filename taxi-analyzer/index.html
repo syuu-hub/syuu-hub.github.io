@@ -618,6 +618,23 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .pd-grid > span.r{font-size:11px;color:var(--muted)}
 .pd-grid > span.pd-band{background:var(--accent-soft);margin:-3px;border-radius:7px;min-height:0}   /* 今日の曜日の行・今の時間の列の帯（マスの後ろ） */
 .pd-grid > span.c.now,.pd-grid > span.r.now{color:var(--accent)}
+.sp-list{list-style:none;display:grid;gap:0}
+.sp-list li{padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0}
+.sp-list li + li{border-top:1px solid var(--line)}
+.sp-list .sp-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.sp-list .nm{font-size:15px;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.sp-list b{font-size:17px;font-weight:800;white-space:nowrap}
+.sp-list b small{font-size:11px;color:var(--muted);font-weight:700;margin-left:1px}
+.sp-list b .na{font-size:12px;color:var(--faint);font-weight:700}
+.sp-list li:first-child b{color:var(--accent)}
+.sp-sb{display:flex;flex-wrap:wrap;column-gap:10px;font-size:12px;color:var(--faint);line-height:1.45}
+.sp-sb span{white-space:nowrap}
+.sp-par{font-size:12px;color:var(--muted)}
+.sp-par.ng{color:var(--danger)}   /* 入れない日は警告 */
+.sp-list li.ng .nm,.sp-list li.ng b{opacity:.55}
+.sp-det .sp-list li:first-child b{color:var(--text)}
+.sp-parbtn{margin-top:8px}
+.par-row select{width:auto;max-width:56%;height:40px;font-size:13px}
 .pd-best{font-size:12px;color:var(--muted);text-align:right}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .kpi{background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);padding:var(--tile-pad);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}   /* 項目・金額を上下左右とも中央に */
@@ -674,6 +691,9 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .plan .phead{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
 .plan .pk{font-size:13px;font-weight:700;color:var(--accent)}
 .plan .pday{font-size:15px;font-weight:800}
+.spot .phead{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;min-width:0}
+.spot .pk{font-size:13px;font-weight:700;color:var(--accent);white-space:nowrap}
+.spot .pday{font-size:13px;font-weight:700;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plan .pr{font-size:12px;color:var(--faint);margin-top:2px}
 .pexp .pp{margin-left:auto;font-size:22px;font-weight:800;color:var(--accent)}
 .pexp .pp small{font-size:13px;margin-left:1px}
@@ -1482,6 +1502,10 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
           <button class="btn sm num" id="closingBtn">末日</button>
         </div>
           <div class="setting">
+          <div class="k">偶数・奇数制<small class="k-sub" id="parSub"></small></div>
+          <button class="btn sm" id="parBtn">編集</button>
+        </div>
+          <div class="setting">
           <div class="k">歩合（推定手取り）<small class="k-sub" id="commSub"></small></div>
           <button class="btn sm" id="commBtn">編集</button>
         </div>
@@ -1747,6 +1771,26 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
       <h2 id="fcTitle">見込みの答え合わせ</h2>
     </header>
     <div id="fcList"></div>
+  </div>
+</div>
+
+<!-- ===== 偶数・奇数制（乗り場に入れる日）：未設定なら判定しない ===== -->
+<div class="sheet center" id="parSheet" hidden role="dialog" aria-modal="true" aria-labelledby="parTitle">
+  <div class="sheet-inner np-inner">
+    <header class="sheet-head">
+      <button class="close-btn" data-close>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>閉じる
+      </button>
+      <h2 id="parTitle">偶数・奇数制</h2>
+    </header>
+    <div class="group">
+      <div class="glabel"><span>車両番号</span><small>末尾の数字の偶奇で判定</small></div>
+      <input class="text-in num" id="parNo" inputmode="numeric" maxlength="4" placeholder="未設定" autocomplete="off">
+    </div>
+    <div class="glabel" style="margin-top:6px"><span>入れる日（場所ごと）</span><small>決まりがない場所は未設定のまま</small></div>
+    <div id="parList"></div>
+    <div class="set-note">日付（日）の偶奇と、車両番号の末尾の偶奇で判定します。決まりは会社・乗り場で違うので、分かる場所だけ設定してください。未設定の場所は判定しません。</div>
+    <footer class="e-foot"><button class="btn primary" id="parOk">保存</button></footer>
   </div>
 </div>
 
@@ -3312,7 +3356,8 @@ function shiftStats(sh) {
     rides, count: rides.length, sales, byPay, fare, time, pauses, working, elapsed,
     toll: rides.reduce((a, r) => a + (r.toll || 0), 0), tollN: rides.filter(r => r.toll).length,   // 高速代（売上に含む）
     occRate: working > 60000 ? time.occupied / working : null,
-    hourly: working > 15 * 60000 ? earn / (working / 3600000) : null,   // 1時間あたりは高速代を除く
+    // 時間単価（1時間あたり）＝ 売上（高速代を除く）÷ 営業時間（出庫〜入庫。実車・空車・待機の合計）。分析の「1時間あたり」と同じ式
+    hourly: elapsed > 15 * 60000 ? earn / (elapsed / 3600000) : null,
     avg: rides.length ? sales / rides.length : null,
   };
 }
@@ -4126,8 +4171,8 @@ const placeName = c => c.name ? c.name + (c.exact ? '' : ' 付近') : c.lat.toFi
 
 /* ============================================================
    分析：記録を見てすぐ分かるグラフにする
-   ・曜日は「出庫日」の曜日（深夜の営業も出庫日に含める）
-   ・時間単価＝その時間帯に乗せた売上 ÷ その時間帯に営業していた時間
+   ・曜日は5時始まり（深夜0〜5時は前の日の曜日の続き）
+   ・時間単価＝その時間帯の売上（高速代を除く。乗車時間で時ごとに按分）÷ その時間帯に営業していた時間（出庫〜入庫。実車・空車・待機）
    ============================================================ */
 const HOUR_ORDER = [...Array.from({ length: 19 }, (_, i) => i + 5), 0, 1, 2, 3, 4];   // 5時〜翌4時
 // 曜日×時間帯は n 時間ずつにまとめる（設定で 1・2・3・4・6 時間。初期は3時間）。
@@ -4155,6 +4200,8 @@ function occStart(r) {
   const ev = eventsOf(r.shiftId).filter(e => e.status === 'occupied' && e.ts > prevEnd && e.ts < r.ts).sort((a, b) => b.ts - a.ts)[0];
   return ev && r.ts - ev.ts < 4 * 3600e3 ? ev.ts : null;
 }
+// 営業の曜日は5時始まり（深夜0〜5時は前の日の続き）
+const dowAt = t => { const d = new Date(t); if (d.getHours() < 5) d.setDate(d.getDate() - 1); return d.getDay(); };
 function analyze(range, back = 0) {   // back：何日前までの期間か（前の期間との比較用）
   const now = Date.now() - back * 86400e3, from = range === 'all' ? -Infinity : now - +range * 86400e3;
   const shifts = S.shifts.filter(sh => sh.start >= from && sh.start < now).sort((a, b) => a.start - b.start);
@@ -4180,19 +4227,28 @@ function analyze(range, back = 0) {   // back：何日前までの期間か（�
   const wduty = Array.from({ length: 7 }, () => new Array(24).fill(0));
   const wsales = Array.from({ length: 7 }, () => new Array(24).fill(0));
   const hourDays = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => new Set()));   // その曜日×時に営業した日（出庫日）
+  // 時間の区分：営業時間は時ごとに分け、その時刻の曜日（5時始まり）に入れる
   for (const sh of shifts) {
-    const dow = new Date(sh.start).getDay(), end = sh.end || now, w = wOf.get(sh.id);
+    const end = sh.end || now, w = wOf.get(sh.id);
     for (let t = sh.start; t < end;) {
-      const d = new Date(t), next = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1).getTime();
+      const d = new Date(t), next = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1).getTime(), dow = dowAt(t);
       const m = (Math.min(next, end) - t) / 60000;
       duty[dow][d.getHours()] += m; wduty[dow][d.getHours()] += m * w;
       if (m >= 5) hourDays[dow][d.getHours()].add(dayKey(new Date(sh.start)));
       t = next;
     }
   }
+  // 売上は乗車〜降車の時間で、またいだ時ごとに按分する（10:50〜11:20 の乗車は 10時に1/3・11時に2/3）。回数は乗せた時刻の時に1回
+  // 時間帯の1時間あたりは高速代を除く
   for (const r of rides) {
-    const sh = byId.get(r.shiftId), dow = new Date(sh.start).getDay(), h = new Date(r.start || r.ts).getHours();
-    sales[dow][h] += earnOf(r); cnt[dow][h]++; wsales[dow][h] += earnOf(r) * wOf.get(sh.id);   // 時間帯の1時間あたりは高速代を除く
+    const sh = byId.get(r.shiftId), s0 = r.start || r.ts, e0 = Math.max(s0, r.ts), v = earnOf(r), w = wOf.get(sh.id), d0 = dowAt(s0), h0 = new Date(s0).getHours();
+    cnt[d0][h0]++;
+    if (e0 - s0 < 60000) { sales[d0][h0] += v; wsales[d0][h0] += v * w; continue; }
+    for (let t = s0; t < e0;) {
+      const d = new Date(t), next = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1).getTime(), part = (Math.min(next, e0) - t) / (e0 - s0), dw = dowAt(t);
+      sales[dw][d.getHours()] += v * part; wsales[dw][d.getHours()] += v * part * w;
+      t = next;
+    }
   }
   return { shifts, rides, dayList, duty, sales, cnt, wduty, wsales, hourDays };
 }
@@ -4600,7 +4656,8 @@ function reviewHtml() {
 // 乗車の種類ごとの時間効率：乗せた売上 ÷（前の降車からの空き時間＋乗車時間）。少ない記録は全体の平均へ寄せる
 // 乗車ごとの時間（分）
 //   gap ：前の降車（無ければ出庫）からこの乗車まで。2時間を超える空きは休憩とみなし2時間で打ち切る（1時間あたりの計算に使う）
-//   wait：待ち時間。この乗車の1つ前の待機（前の降車の後に始めた待機）の長さ。待機していなければ null
+//   wait：待機の時間。前の降車からこの乗車までの間の「待機」の記録の合計（何回かに分けて待機しても合計）。待機の記録が無ければ null
+//   vac ：空車の時間（gap − 待機）。待機の記録が無い時は gap（空車からの時間を待ち時間とは扱わない）
 //   ride：乗車時間
 function rideTimes(A) {
   const effOf = new Map(), byShift = new Map(), evBy = new Map(), shOf = new Map(A.shifts.map(sh => [sh.id, sh]));
@@ -4613,10 +4670,15 @@ function rideTimes(A) {
     let prevEnd = sh.start;
     for (const r of rs) {
       const st = r.start || r.ts, gap = Math.min(120, Math.max(0, (st - prevEnd) / 60000));
-      const i = evs.findLastIndex(e => e.ts <= st && e.ts >= prevEnd - 60000 && e.status === 'wait');
-      const wait = i < 0 ? null : Math.min(120, Math.max(0, (Math.min(st, evs[i + 1]?.ts ?? st) - evs[i].ts) / 60000));
+      let wms = 0, has = false;
+      for (let j = 0; j < evs.length; j++) {
+        const e = evs[j]; if (e.status !== 'wait' || e.ts >= st) continue;
+        const a = Math.max(e.ts, prevEnd), b = Math.min(evs[j + 1]?.ts ?? st, st);
+        if (b > a) { wms += b - a; has = true; }
+      }
+      const wait = has ? Math.min(gap, wms / 60000) : null;
       prevEnd = r.ts;
-      if (r.start) effOf.set(r.id, { gap, wait, ride: Math.max(1, (r.ts - r.start) / 60000) });
+      if (r.start) effOf.set(r.id, { gap, wait, vac: Math.max(0, gap - (wait || 0)), ride: Math.max(1, (r.ts - r.start) / 60000) });
     }
   }
   return effOf;
@@ -4630,6 +4692,192 @@ function kindEff(rides, effOf, perHour, minN = 3) {
     x.n++; x.s += earnOf(r); x.min += e.gap + e.ride; m.set(l, x);
   }
   return [...m.values()].filter(x => x.n >= minN).map(x => ({ ...x, eff: (x.s + perHour) / (x.min / 60 + 1) })).sort((a, b) => b.eff - a.eff);
+}
+/* ============================================================
+   営業場所の見込み（B：降ろした場所から次の営業場所の候補 ／ C：場所ごとの見込み）
+   ・使うのは「あなたが乗せた記録」だけ。地域全体の需要（客数・待っている車の数）は分からないので、そうは表示しない
+   ・asOf より前に始まった営業・乗せた乗車だけを使う（答え合わせで、後から知った記録を混ぜない）
+   ・待ち時間は「待機」の記録がある乗車だけから出す。空車からの時間は待ち時間に使わない（移動の時間が混ざるため）
+   ・件数が3件に満たないものは数字を出さず「データ不足」
+   ・時間単価（1時間あたり）＝ 売上（高速代を除く）÷ 時間。場所の時間単価は「待機＋乗車」の時間で割る（そこまでの移動・回送は入らない）
+   ============================================================ */
+const DT_LABEL = { w: '平日', s: '土曜', h: '日曜・祝日' };
+const dayType = t => festive(t) || dowAt(t) === 0 ? 'h' : dowAt(t) === 6 ? 's' : 'w';
+const hourDiff = (a, b) => { const d = Math.abs(a - b) % 24; return Math.min(d, 24 - d); };
+const trust = n => n >= 10 ? '目安' : n >= 5 ? '参考' : n >= 3 ? '少なめ' : 'データ不足';
+const MIN_N = 3;
+let PE_CACHE = { k: '', v: null };
+function placeEngine(asOf = Infinity) {
+  const key = asOf === Infinity ? [S.shifts.length, S.rides.length, S.events.length, S.rides.reduce((a, r) => a + r.ts + (r.start || 0), 0)].join('|') : '';
+  if (key && PE_CACHE.k === key) return PE_CACHE.v;
+  const shifts = S.shifts.filter(sh => sh.start < asOf), ids = new Set(shifts.map(sh => sh.id));
+  const rides = S.rides.filter(r => ids.has(r.shiftId) && r.ts < asOf).map(r => r.start ? r : (t => t ? { ...r, start: t, startEst: true } : r)(occStart(r)));
+  const A = { shifts, rides }, effOf = rideTimes(A), cl = demandPlaces(rides);
+  const clOf = new Map(); for (const c of cl) for (const id of c.ids) clOf.set(id, c);
+  const keyCl = new Map(); for (const r of rides) { const k = r.from && placeKey(r.from), c = clOf.get(r.id); if (k && c && !keyCl.has(k)) keyCl.set(k, c); }
+  const recs = [], byCl = new Map();
+  for (const r of rides) {
+    const e = effOf.get(r.id), c = clOf.get(r.id); if (!e || !c) continue;   // 乗車時刻が分かる乗車だけ
+    const x = { r, c, t: r.start, h: new Date(r.start).getHours(), dt: dayType(r.start), fare: earnOf(r), ride: e.ride, wait: e.wait, gap: e.gap };
+    recs.push(x); (byCl.get(c.key) || byCl.set(c.key, []).get(c.key)).push(x);
+  }
+  // 降ろした場所 → 同じ営業の次の乗車（次の乗車の時刻が分かるものだけ）
+  const recOf = new Map(recs.map(x => [x.r.id, x])), pairs = [], by = new Map();
+  for (const r of rides) (by.get(r.shiftId) || by.set(r.shiftId, []).get(r.shiftId)).push(r);
+  for (const rs of by.values()) {
+    rs.sort((a, b) => (a.start || a.ts) - (b.start || b.ts));
+    for (let i = 0; i + 1 < rs.length; i++) { const pos = rs[i].to && ridePos(rs[i].to), nx = recOf.get(rs[i + 1].id); if (pos && nx) pairs.push({ pos, t: rs[i].ts, h: new Date(rs[i].ts).getHours(), nx }); }
+  }
+  const elapsed = shifts.reduce((a, sh) => a + Math.max(0, Math.min(sh.end || Date.now(), asOf) - sh.start), 0);
+  const perHour = elapsed ? rides.reduce((a, r) => a + earnOf(r), 0) / (elapsed / 3600e3) : 0;
+  const v = { asOf, recs, byCl, cl, clOf, keyCl, pairs, perHour };
+  if (key) PE_CACHE = { k: key, v };
+  return v;
+}
+// 乗車地の位置から、その時点のまとめ（場所）を探す：同じ施設・住所、なければ100m以内の一番近い場所
+function findCluster(E, from) {
+  const k = placeKey(from), pos = ridePos(from);
+  if (k && E.keyCl.has(k)) return E.keyCl.get(k);
+  if (!pos) return null;
+  let best = null, bd = SAME_PLACE_M; for (const c of E.cl) { const d = haversine(c, pos); if (d <= bd) { bd = d; best = c; } }
+  return best;
+}
+// C：その場所・その時刻の見込み。同じ時間帯（±1時間）×同じ曜日の種類 → 同じ時間帯（曜日は問わず）の順に、3件以上ある方を使う
+function predictPlace(E, c, T) {
+  const L = E.byCl.get(c.key) || [], h = new Date(T).getHours(), dt = dayType(T);
+  const L1 = L.filter(x => hourDiff(x.h, h) <= 1 && x.dt === dt), L2 = L.filter(x => hourDiff(x.h, h) <= 1);
+  const use = L1.length >= MIN_N ? L1 : L2.length >= MIN_N ? L2 : null;
+  const out = { c, n: use ? use.length : L2.length, all: L.length, scope: use === L1 ? `${DT_LABEL[dt]}・${h}時前後` : `${h}時前後（曜日の種類は問わず）`, enough: !!use };
+  if (!use) return out;
+  const fareAll = mean(L.map(x => x.fare));
+  out.fare = (use.reduce((a, x) => a + x.fare, 0) + 3 * fareAll) / (use.length + 3);   // 少ない時は、その場所の全時間の平均へ寄せる
+  out.fareLo = quant(use.map(x => x.fare), .25); out.fareHi = quant(use.map(x => x.fare), .75);
+  out.ride = quant(use.map(x => x.ride), .5);
+  const W = use.filter(x => x.wait != null).map(x => x.wait);
+  out.nWait = W.length;
+  if (W.length >= MIN_N) {
+    out.wait = quant(W, .5); out.waitLo = quant(W, .25); out.waitHi = quant(W, .75);
+    out.rate = out.fare / ((out.wait + out.ride) / 60);   // 待機＋乗車の時間あたり（移動は入らない）
+  }
+  return out;
+}
+// 偶数・奇数制：車両番号の末尾の偶奇と日付（日）の偶奇。どちらかが未設定なら判定しない
+const parityRule = name => ((S.settings.parity || {}).rules || {})[normName(name || '')] || '';
+function parityState(name, T) {
+  const rule = parityRule(name); if (!rule) return null;
+  const no = String((S.settings.parity || {}).carNo || '').replace(/\D/g, '');
+  if (!no) return { known: false, text: '偶数・奇数制あり（車両番号が未設定のため判定なし）' };
+  const same = (+no.at(-1)) % 2 === new Date(T).getDate() % 2, ok = rule === 'same' ? same : !same;
+  return { known: true, ok, text: ok ? '偶数・奇数制：今日は入れる日' : '偶数・奇数制：今日は入れない日' };
+}
+// B：降ろした位置・時刻から、次に乗せた場所の候補。近く（800m、少なければ1.5km）で降ろした後の、同じ営業の次の乗車を場所ごとにまとめる
+function suggestFromDrop(E, pos, T) {
+  if (!pos) return null;
+  const near = R => E.pairs.filter(p => haversine(p.pos, pos) <= R && (T == null || hourDiff(p.h, new Date(T).getHours()) <= 2));
+  let R = 800, P = near(R); if (P.length < 6) { R = 1500; P = near(R); }
+  const g = new Map();
+  // 候補の分け方：施設（乗り場など）はその場所ごと。流しは場所を問わず「流し」、アプリ配車はアプリごと（住所の細かいまとめで候補が散らばらないように）
+  for (const p of P) { const r = p.nx.r, k = r.kind === 'app' ? 'app:' + (r.app ? r.app.name : '') : p.nx.c.exact ? p.nx.c.key : 'street';
+    const c = r.kind === 'app' ? { key: k, name: (r.app ? r.app.name : 'アプリ') + 'の配車', exact: true, lat: 0, lng: 0 } : k === 'street' ? { key: k, name: '流し・その他', exact: true, lat: 0, lng: 0, virtual: true } : p.nx.c;
+    const x = g.get(k) || g.set(k, { c, L: [] }).get(k); x.L.push(p.nx); }
+  const items = [...g.values()].map(({ c, L }) => {
+    const gaps = L.map(x => x.gap), fare = L.reduce((a, x) => a + x.fare, 0), min = L.reduce((a, x) => a + x.gap + x.ride, 0);
+    const W = L.filter(x => x.wait != null).map(x => x.wait);
+    return { c, n: L.length, enough: L.length >= MIN_N, gap: quant(gaps, .5), gapLo: quant(gaps, .25), gapHi: quant(gaps, .75), fare: fare / L.length,
+      nWait: W.length, wait: W.length >= MIN_N ? quant(W, .5) : null,
+      eff: (fare + 2 * E.perHour) / (min / 60 + 2),   // 2時間ぶんの平均で寄せる（少ない記録が上位になりすぎないように）
+      par: c.virtual ? null : parityState(c.name, T ?? Date.now()), pred: T != null && !c.virtual && E.byCl.has(c.key) ? predictPlace(E, c, T) : null };
+  });
+  const ok = items.filter(x => x.enough).sort((a, b) => (a.par && a.par.known && !a.par.ok) - (b.par && b.par.known && !b.par.ok) || b.eff - a.eff);
+  return { R, n: P.length, items: ok, few: items.filter(x => !x.enough).sort((a, b) => b.n - a.n) };
+}
+// C の答え合わせ：待機の記録がある乗車ごとに、その日（5時始まり）より前の記録だけで待ち時間を見込み、実際と比べる
+let PB_CACHE = { k: '', v: null };
+function placeBacktest() {
+  const k = [S.rides.length, S.events.length, dayKey(new Date())].join('|');
+  if (PB_CACHE.k === k) return PB_CACHE.v;
+  const E0 = placeEngine(), rows = [], byDay = new Map();
+  for (const x of E0.recs) if (x.wait != null) { const d = new Date(x.t); if (d.getHours() < 5) d.setDate(d.getDate() - 1); d.setHours(5, 0, 0, 0); (byDay.get(+d) || byDay.set(+d, []).get(+d)).push(x); }
+  for (const [d0, xs] of [...byDay].sort((a, b) => a[0] - b[0])) {
+    const E = placeEngine(d0);   // その日の5時より前の記録だけ
+    if (!E.recs.length) continue;
+    for (const x of xs) { const c = findCluster(E, x.r.from); if (!c) continue; const p = predictPlace(E, c, x.t); if (p.wait == null) continue;
+      rows.push({ t: x.t, est: p.wait, act: x.wait, inR: x.wait >= p.waitLo && x.wait <= p.waitHi }); }
+  }
+  const v = { n: rows.length, mae: rows.length ? mean(rows.map(r => Math.abs(r.act - r.est))) : null, inR: rows.length ? rows.filter(r => r.inR).length / rows.length : null };
+  PB_CACHE = { k, v };
+  return v;
+}
+// B・C の表示
+const SPOT = { off: 0 };            // 場所ごとの見込み：今から何時間後か
+const DROP_OPEN = new Set();        // 降車地の一覧：開いている場所
+const spotKv = n => n >= 100000 ? compactYen(n) : yen(Math.round(n / 100) * 100);
+const rng = (lo, hi, u = '分') => Math.round(lo) === Math.round(hi) ? '' : `（${Math.round(lo)}〜${Math.round(hi)}${u}）`;
+function dropListHtml(S2, withPred) {
+  if (!S2) return '';
+  if (!S2.items.length) return `<div class="ana-empty sp-empty">近く（${S2.R >= 1000 ? (S2.R / 1000) + 'km' : S2.R + 'm'}以内）で降ろした後の記録が少なく、データ不足です（${S2.n}件）</div>`;
+  return `<ol class="sp-list">${S2.items.slice(0, 4).map(x => { const p = x.pred, bad = x.par && x.par.known && !x.par.ok;
+    return `<li class="${bad ? 'ng' : ''}">
+      <div class="sp-top"><span class="nm">${esc(placeShort(x.c))}</span><b class="num">${spotKv(x.eff)}<small>/時</small></b></div>
+      <div class="sp-sb num"><span>次の乗車まで ${Math.round(x.gap)}分${rng(x.gapLo, x.gapHi)}</span><span>平均 ${spotKv(x.fare)}</span><span>${x.n}件・${trust(x.n)}</span></div>
+      ${withPred && p && p.wait != null ? `<div class="sp-sb num"><span>その場所の待機 ${Math.round(p.wait)}分${rng(p.waitLo, p.waitHi)}</span><span>待機の記録${p.nWait}件</span></div>` : ''}
+      ${x.par ? `<div class="sp-par ${bad ? 'ng' : ''}">${x.par.text}</div>` : ''}
+    </li>`; }).join('')}</ol>
+    ${S2.few.length ? `<div class="ana-note wrap">記録が少ない候補（数字は出しません）：${S2.few.slice(0, 4).map(x => `${esc(placeShort(x.c))}（${x.n}件）`).join('、')}</div>` : ''}`;
+}
+// 営業中・空車／待機の時：最後に降ろした場所から次の候補（分析の上）
+function spotNowHtml() {
+  const sh = curShift(); if (!sh || sh.status === 'occupied') return '';
+  const last = ridesOf(sh.id).toSorted((a, b) => b.ts - a.ts)[0];
+  const pos = last && last.to && ridePos(last.to); if (!pos) return '';
+  const now = Date.now(), S2 = suggestFromDrop(placeEngine(), pos, now);
+  return `<div class="ana-card spot">
+      <div class="phead"><span class="pk">次の営業場所</span><span class="pday">${esc(placeText(last.to))}・${hhmm(last.ts)} 降車</span></div>
+      ${dropListHtml(S2, true)}
+      <div class="ana-note wrap">あなたが近く（半径${S2.R >= 1000 ? (S2.R / 1000) + 'km' : S2.R + 'm'}・前後2時間）で降ろした後、同じ営業で次に乗せた ${S2.n}回の記録から。次の乗車までの時間は移動・空車・待機を含みます。/時は次の降車までの時間あたり。地域全体の需要ではありません</div>
+    </div>`;
+}
+// 場所ごとの見込み（C）
+function spotPlacesHtml(kv) {
+  const E = placeEngine(), T = Date.now() + SPOT.off * 3600e3;
+  const top = E.cl.filter(c => c.name && c.exact && (E.byCl.get(c.key) || []).length >= MIN_N).sort((a, b) => (E.byCl.get(b.key) || []).length - (E.byCl.get(a.key) || []).length).slice(0, 6);
+  const B = placeBacktest(), d = new Date(T);
+  const seg = `<div class="seg pl-sort" id="spotSeg">${[0, 1, 2].map(o => `<button data-spot="${o}" aria-pressed="${SPOT.off === o}">${o ? o + '時間後' : '今'}</button>`).join('')}</div>`;
+  const head = `<div class="ana-note">${WEEKDAYS[d.getDay()]}曜（${DT_LABEL[dayType(T)]}）${d.getHours()}時ごろの見込み</div>`;
+  if (!top.length) return seg + head + `<div class="ana-empty">施設を選んで記録した乗車が3回以上の場所がまだありません（データ不足）</div>`;
+  const rows = top.map(c => { const p = predictPlace(E, c, T), par = parityState(c.name, T), bad = par && par.known && !par.ok;
+    const right = !p.enough ? '<span class="na">データ不足</span>' : p.rate != null ? `${spotKv(p.rate)}<small>/時</small>` : '<span class="na">待ち時間 データ不足</span>';
+    return `<li class="${bad ? 'ng' : ''}">
+      <div class="sp-top"><span class="nm">${esc(placeShort(c))}</span><b class="num">${right}</b></div>
+      ${p.enough ? `<div class="sp-sb num"><span>平均運賃 ${spotKv(p.fare)}${Math.round(p.fareLo / 100) === Math.round(p.fareHi / 100) ? '' : `（${spotKv(p.fareLo)}〜${spotKv(p.fareHi)}）`}</span><span>${p.wait != null ? `待機 ${Math.round(p.wait)}分${rng(p.waitLo, p.waitHi)}` : `待機の記録 ${p.nWait}件（待ち時間はデータ不足）`}</span></div>` : ''}
+      <div class="sp-sb num"><span>${p.n}件（${p.scope}）・${trust(p.n)}</span><span>全時間で${p.all}件</span></div>
+      ${par ? `<div class="sp-par ${bad ? 'ng' : ''}">${par.text}</div>` : ''}
+    </li>`; }).join('');
+  return seg + head + `<ol class="sp-list">${rows}</ol>
+    <div class="ana-note wrap">あなたがその場所で乗せた記録から出した見込みで、地域全体の需要ではありません。待ち時間は「待機」を記録した乗車だけから出します。/時は 平均運賃 ÷（待機＋乗車の時間）で、そこまでの移動は入りません</div>
+    <div class="ana-note wrap">${B.n >= 5 ? `答え合わせ：待ち時間の見込みのずれ 平均 ±${Math.round(B.mae)}分・範囲に入った ${Math.round(B.inR * 100)}%（${B.n}件。その日より前の記録だけで見込んだ値と比べています）` : `答え合わせ：待機を記録した乗車がたまると出します（いま${B.n}件）`}</div>
+    <button class="link-btn sp-parbtn" data-par-open>偶数・奇数制の設定${(S.settings.parity || {}).carNo ? '' : '（未設定）'}</button>`;
+}
+function dropDetail(c) {
+  const S2 = suggestFromDrop(placeEngine(), { lat: c.lat, lng: c.lng }, null);
+  return `<div class="pdet sp-det">${dropListHtml(S2, false)}<div class="ana-note wrap">この近く（半径${S2.R >= 1000 ? (S2.R / 1000) + 'km' : S2.R + 'm'}）で降ろした後、次に乗せた場所（全時間・${S2.n}回）。地域全体の需要ではありません</div></div>`;
+}
+// 偶数・奇数制の設定：車両番号と、場所ごとの決まり（未設定なら判定しない）
+function openParity() {
+  const P = S.settings.parity || {}, E = placeEngine();
+  const names = [...new Set([...E.cl.filter(c => c.name && c.exact && c.n >= 2).map(c => c.name), ...Object.keys(P.names || {}).map(k => P.names[k])])].slice(0, 16);
+  $('#parNo').value = P.carNo || '';
+  $('#parList').innerHTML = names.length ? names.map(n => `<div class="setting par-row"><div class="k">${esc(n)}</div>
+      <select class="text-in par-sel" data-par="${esc(n)}">${[['', '未設定'], ['same', '日付と同じ偶奇の日'], ['diff', '日付と違う偶奇の日']].map(([v, l]) => `<option value="${v}"${parityRule(n) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`).join('')
+    : '<div class="ana-empty">乗せた場所の記録がまだありません</div>';
+  openSheet($('#parSheet'));
+}
+function saveParity() {
+  const P = S.settings.parity || {}, rules = { ...(P.rules || {}) }, names = { ...(P.names || {}) };
+  $$('#parList [data-par]').forEach(el => { const k = normName(el.dataset.par); if (el.value) { rules[k] = el.value; names[k] = el.dataset.par; } else { delete rules[k]; delete names[k]; } });
+  S.settings.parity = { carNo: $('#parNo').value.replace(/\D/g, '').slice(0, 4), rules, names };
+  save(); closeSheet($('#parSheet')); renderAnalysis(); renderData();
+  toast('偶数・奇数制を保存しました');
 }
 // 乗車地ランキングの詳細（タップで開閉）：その場所で乗せた回数を曜日×時間帯（3時間ごと）の表で
 const PL_OPEN = new Set();
@@ -4731,7 +4979,7 @@ function renderAnalysis() {
     .filter(c => { const k = placeName(c); if (plSeen.has(k)) return false; plSeen.add(k); return true; }).slice(0, 6);
   const plMax = Math.max(...plRows.map(c => ps.v(c)), 1e-9);
 
-  // ── 降車地：降ろしてから次に乗せるまでの空車時間（降ろした場所で次の乗車の早さが変わる）
+  // ── 降車地：降ろしてから次に乗せるまでの時間（空車＋待機。降ろした場所で次の乗車の早さが変わる）
   //    同じ出庫の中の次の乗車まで。出庫の最後の乗車は数えない。食事などの長い待機に引っぱられないよう中央値で、
   //    回数の少ない場所は全体の中央値へ寄せる（推定＝（回数×その場所の中央値＋3×全体）÷（回数＋3））
   const afterOf = new Map(), nextOf = new Map();
@@ -4760,12 +5008,12 @@ function renderAnalysis() {
   const isSlow = c => c.est >= afterAll * 1.15;
   const dropSlow = dropRows.filter(isSlow).toReversed().slice(0, 3), dropShow = [...dropRows.filter(c => !isSlow(c)).slice(0, 4), ...dropSlow];
   const dropMax = Math.max(...dropShow.map(c => c.est), 1);
-  const dropHtml = dropShow.length >= 2 ? `<ol class="prank drop">${dropShow.map((c, i) => `${dropSlow.length && c === dropSlow[0] ? '<li class="sep" aria-hidden="true"><span>次が遅い場所（全体より15%以上）</span></li>' : ''}<li>
+  const dropHtml = dropShow.length >= 2 ? `<ol class="prank drop">${dropShow.map((c, i) => `${dropSlow.length && c === dropSlow[0] ? '<li class="sep" aria-hidden="true"><span>次が遅い場所（全体より15%以上）</span></li>' : ''}<li class="${DROP_OPEN.has(c.key) ? 'open' : ''}" data-drop="${esc(c.key)}" role="button" tabindex="0" aria-expanded="${DROP_OPEN.has(c.key)}">
         <span class="n num">${dropRows.indexOf(c) + 1}</span>
         <span class="b"><span class="nm">${esc(placeShort(c))}</span><span class="bar"><i class="${isSlow(c) ? 'slow' : ''}" style="width:${(c.est / dropMax * 100).toFixed(1)}%"></i></span>
           <span class="sb num">${[`${c.n}回`, `中央値${Math.round(c.med)}分`, c.next ? `次は${esc(c.next)}が多い` : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('・')}</span></span>
-        <span class="a num">${Math.round(c.est)}<small>分</small></span></li>`).join('')}</ol>
-      <div class="ana-note wrap">降ろしてから次に乗せるまでの空車の時間（推定）。全体では ${Math.round(afterAll)}分。出庫の最後の乗車は数えません</div>`
+        <span class="a num">${Math.round(c.est)}<small>分</small></span>${DROP_OPEN.has(c.key) ? dropDetail(c) : ''}</li>`).join('')}</ol>
+      <div class="ana-note wrap">降ろしてから次に乗せるまでの時間（推定。空車と待機の両方を含む）。全体では ${Math.round(afterAll)}分。出庫の最後の乗車は数えません。場所を押すと、次に乗せた場所の候補</div>`
     : '<div class="ana-empty">降車地のある記録が少ないです</div>';
   const dropTake = dropRows.length >= 2 ? `次が早いのは ${esc(placeShort(dropRows[0]))}（${Math.round(dropRows[0].est)}分）` : '';
 
@@ -4827,6 +5075,7 @@ function renderAnalysis() {
   body.innerHTML = `
     ${srcHtml}
     ${plan}
+    ${spotNowHtml()}
     <div id="advSlot"></div>
     ${reviewHtml()}
     <div class="ana-sh">成績<small>記録全体の平均</small></div>
@@ -4876,6 +5125,7 @@ function renderAnalysis() {
         : `<div class="ana-empty">該当なし</div>`}
 `)}
     ${fold('drop', 'どこで降ろすと次が早いか', dropTake, dropHtml)}
+    ${fold('spot', '場所ごとの見込み', '乗せた記録から・件数つき', spotPlacesHtml(kv))}
     `;
   // 時間割がスクロールする時は「走る」時間が見える位置へ
   const pw = body.querySelector('.pstrip-wrap'), top = pw && pw.querySelector('.top');
@@ -4985,6 +5235,12 @@ function renderAdvice() {
 
 $('#anaBody').addEventListener('click', e => { const b = e.target.closest('[data-ps]'); if (!b) return; haptic(); S.settings.anaPlace = b.dataset.ps; saveSoon(); renderAnalysis(); });
 $('#anaBody').addEventListener('click', e => { if (e.target.closest('[data-fc-open]')) openFc(); });
+$('#anaBody').addEventListener('click', e => { const b = e.target.closest('[data-spot]'); if (!b) return; haptic(); SPOT.off = +b.dataset.spot; renderAnalysis(); });
+$('#anaBody').addEventListener('click', e => { if (e.target.closest('[data-par-open]')) { haptic(); openParity(); } });
+$('#anaBody').addEventListener('click', e => {
+  const li = e.target.closest('.prank li[data-drop]'); if (!li || e.target.closest('.sp-det')) return;
+  haptic(); const k = li.dataset.drop; DROP_OPEN.has(k) ? DROP_OPEN.delete(k) : DROP_OPEN.add(k); renderAnalysis();
+});
 $('#fcSheet [data-close]').addEventListener('click', () => closeSheet($('#fcSheet')));
 $('#fcSheet').addEventListener('click', e => { if (e.target.id === 'fcSheet') closeSheet($('#fcSheet')); });
 $('#anaBody').addEventListener('click', e => { const b = e.target.closest('[data-heat-all]'); if (!b) return; haptic(); HEAT_ALL.on = !HEAT_ALL.on; renderAnalysis(); });
@@ -5025,6 +5281,7 @@ function renderData() {
   $('#longPctBtn').textContent = pctOf(S.settings, 'longPct') + '%';
   $('#longPctRow').hidden = !S.settings.longOn;
   $('#handiPctBtn').textContent = pctOf(S.settings, 'handiPct') ? pctOf(S.settings, 'handiPct') + '%' : 'なし';
+  { const P = S.settings.parity || {}, n = Object.keys(P.rules || {}).length; $('#parSub').textContent = !n ? '未設定' : `${n}か所・車両番号${P.carNo ? '末尾' + String(P.carNo).at(-1) : '未設定'}`; }
   { const T = commTiers(); $('#commSub').textContent = !S.settings.commOn || !T.length ? '出さない' : (T.length === 1 ? `一律 ${T[0][1]}%` : `${T.length}段階・${T[T.length - 1][1]}〜${T[0][1]}%`) + (S.settings.commExTax !== false ? '・税抜' : '') + (S.settings.goDisp || PAYS().some(p => p.cut) || TICKETS().some(t => t.cut) ? '・手数料を引く' : ''); }
   { const hid = S.settings.pays.filter(p => p.hidden && !LOCKED_PAYS.includes(p.k));
     $('#payHidden').innerHTML = hid.length ? '外した決済方法：' + hid.map(p => `<button data-pay-restore="${esc(p.k)}">＋ ${esc(p.label)}</button>`).join('') : ''; }
@@ -6412,6 +6669,9 @@ $('#commList').addEventListener('input', e => { const i = e.target.closest('[dat
 $('#cutList').addEventListener('input', e => { const i = e.target.closest('[data-cut]'); if (i) CE.cut[i.dataset.cut] = i.value; });
 $('#commList').addEventListener('click', e => { const b = e.target.closest('[data-cdel]'); if (b) { CE.rows.splice(+b.dataset.cdel, 1); renderComm(); } });
 $('#commOk').addEventListener('click', saveComm);
+$('#parOk').addEventListener('click', saveParity);
+$('#parSheet [data-close]').addEventListener('click', () => closeSheet($('#parSheet')));
+$('#parBtn').addEventListener('click', () => { haptic(); openParity(); });
 $('#commSheet [data-close]').addEventListener('click', () => closeSheet($('#commSheet')));
 $('#longPctBtn').addEventListener('click', () => openNumpad('遠距離割の割合', pctOf(S.settings, 'longPct'), v => { S.settings.longPct = Math.min(100, v); save(); renderData(); }, { unit: '%', label: '基準を超えた分に掛ける割合', digits: 2 }));
 $('#handiPctBtn').addEventListener('click', () => openNumpad('障害者割の割合', pctOf(S.settings, 'handiPct'), v => { S.settings.handiPct = Math.min(100, v); save(); renderData(); }, { unit: '%', label: '0でなし', digits: 2 }));
@@ -6729,12 +6989,12 @@ $('#numpad [data-close]').addEventListener('click', () => closeSheet($('#numpad'
 $('#numpad').addEventListener('click', e => { if (e.target.id === 'numpad') closeSheet($('#numpad')); });
 
 document.addEventListener('keydown', e => {
-  const open = ['#numpad', '#fcSheet', '#commSheet', '#setupSheet', '#planSheet', '#capSheet', '#placeSheet', '#placeDbSheet', '#pauseSheet', '#paySheet', '#appSheet', '#calSheet', '#findSheet', '#reportSheet', '#rideSheet', '#shiftSheet', '#entry'].map(s => $(s)).find(el => !el.hidden);
+  const open = ['#numpad', '#parSheet', '#fcSheet', '#commSheet', '#setupSheet', '#planSheet', '#capSheet', '#placeSheet', '#placeDbSheet', '#pauseSheet', '#paySheet', '#appSheet', '#calSheet', '#findSheet', '#reportSheet', '#rideSheet', '#shiftSheet', '#entry'].map(s => $(s)).find(el => !el.hidden);
   if (!open) return;
   if (e.key === 'Escape') { if (open.id === 'entry') E = null; closeSheet(open); return; }
   if (open.id === 'rideSheet' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); stepRide(e.key === 'ArrowLeft' ? -1 : 1); return; }
   if (open.id === 'reportSheet' && $('#rideSheet').hidden && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); stepReport(e.key === 'ArrowLeft' ? -1 : 1); return; }
-  if (e.target.tagName === 'INPUT' || open.id === 'placeSheet' || open.id === 'placeDbSheet' || open.id === 'appSheet' || open.id === 'calSheet' || open.id === 'capSheet' || open.id === 'planSheet' || open.id === 'findSheet' || open.id === 'reportSheet' || open.id === 'rideSheet' || open.id === 'shiftSheet' || open.id === 'pauseSheet' || open.id === 'paySheet' || open.id === 'stepSheet' || open.id === 'fcSheet' || open.id === 'commSheet' || open.id === 'setupSheet') return;
+  if (e.target.tagName === 'INPUT' || open.id === 'placeSheet' || open.id === 'placeDbSheet' || open.id === 'appSheet' || open.id === 'calSheet' || open.id === 'capSheet' || open.id === 'planSheet' || open.id === 'findSheet' || open.id === 'reportSheet' || open.id === 'rideSheet' || open.id === 'shiftSheet' || open.id === 'pauseSheet' || open.id === 'paySheet' || open.id === 'stepSheet' || open.id === 'fcSheet' || open.id === 'parSheet' || open.id === 'commSheet' || open.id === 'setupSheet') return;
   const k = /^[0-9]$/.test(e.key) ? e.key : e.key === 'Backspace' ? 'del' : null;
   if (!k) { if (e.key === 'Enter') (open.id === 'entry' ? $('#eSave') : $('#npOk')).click(); return; }
   e.preventDefault();
