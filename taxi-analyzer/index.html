@@ -2378,8 +2378,28 @@ function loadState() {
 let S = loadState();
 let saveTimer = null;
 // 駅で乗せたか：施設の名前（候補・登録した場所・自動の施設名）か、手入力の名前に「駅」がある。住所（都道府県・市区町村から始まる）は見ない
-const isStationLoc = o => { if (!o) return false; const n = (o.place && o.place.name) || (o.manual && o.addr && !PREF_RE.test(o.addr) && !/^.{1,6}[市区町村]/.test(o.addr) ? o.addr : '');
-  return !!n && /駅/.test(n) && !/駅前通|駅出入口/.test(n); };
+// GPSの位置だけの記録：内蔵の駅の位置から150m以内なら、その駅（駅の位置は駅の中心なので、乗り場までの距離を見込む）
+const STATION_R = 150;
+// 位置で見るのは JR・私鉄・新幹線の駅だけ（地下鉄・ポートライナー・六甲ライナーだけの駅は乗り場が少なく、街中の流しを乗り場にしてしまうため）
+const STAND_LINE = /JR|阪急|阪神|山陽|神戸電鉄|新幹線|北神|京阪|近鉄|南海|能勢|北条|嵯峨野|叡山|京福/;
+const nearStation = o => { if (!o || o.lat == null || o.manual) return null; let best = null, bd = STATION_R;
+  for (const st of stations()) { if (!STAND_LINE.test(st.info)) continue; const d = haversine(o, st); if (d < bd) { bd = d; best = st; } } return best; };
+// 名前が駅か：「駅」「乗り場」を含む、または駅名そのもの（「三ノ宮」「JR三ノ宮」「新神戸 南口」なども）
+let STA_BASES = null;
+const isStationName = n => {
+  n = String(n || ''); if (!n) return false;
+  if (/駅前通|駅出入口/.test(n)) return false;
+  if (/駅|乗り場|のりば/.test(n)) return true;
+  if (!stations().length) return false;
+  STA_BASES = STA_BASES || new Set(stations().map(st => normName(st.base).replace(/の/g, '')));   // 三ノ宮・三宮 のような書き方の違いも同じに
+  const b = normName(n.replace(/^(JR|ＪＲ|阪急|阪神|山陽|神鉄|神戸電鉄|地下鉄|市営地下鉄|新幹線|北神|ポートライナー|六甲ライナー)\s*/, '').replace(/[\s　]*(タクシー.*|[東西南北中央]+口.*|ロータリー.*|[東西南北]側.*)$/, ''));
+  return !!b && STA_BASES.has(b.replace(/の/g, ''));
+};
+// 施設（候補・登録した場所）が駅か：種類が駅、名前が駅、または施設の位置が駅の近く
+const isStationPlace = pl => !!pl && (pl.kind === '駅' || pl.kind === '駅出入口' || isStationName(pl.name) || (pl.lat != null && !!nearStation({ lat: pl.lat, lng: pl.lng })));
+const isStationLoc = o => { if (!o) return false; if (!o.place && nearStation(o)) return true;
+  if (o.place) return isStationPlace(o.place);
+  return !!(o.manual && o.addr && !PREF_RE.test(o.addr) && !/^.{1,6}[市区町村]/.test(o.addr) && isStationName(o.addr)); };
 // 「駅で乗車したら乗り場」：流しのままの駅での乗車を乗り場に（直した乗車には autoStand の印）
 // 以前は施設を候補から選んだ時しか効かず、手入力・登録した場所・住所からの自動の施設名では流しのままだった。
 // 記録の画面で自分で「流し」を押した乗車（kindManual）は変えない。施設名が後から付いた乗車にも効くよう、起動時と記録の後に見る
@@ -2709,9 +2729,10 @@ function linkPlaces() {
       o.place = asPlace(p); delete o.lat; delete o.lng;
       if (p.addr) o.addr = p.addr; else delete o.addr;
       n++;
-    } else if (S.settings.autoPlace && o.addr) {
-      const p = byAddr.get(normAddr(o.addr));
+    } else if (S.settings.autoPlace && (o.addr || o.lat != null)) {
+      const p = o.addr && byAddr.get(normAddr(o.addr)), st = !p && nearStation(o);
       if (p) { o.place = { ...asPlace(p), auto: true }; n++; }
+      else if (st) { o.place = { name: st.name, lat: st.lat, lng: st.lng, auto: true }; n++; }   // 駅の近く（150m以内）のGPSの位置は駅の名前に
     }
   }
   return n;
@@ -5398,7 +5419,7 @@ function openEntry(rideId, shiftId) {
       if (!E || E.editId || !p) return;
       if (!E.noFrom && E.from.lat == null) setLL(E.from, p);
       if (!pend || Date.now() - pend.end < 60000) setLL(E.to, p);
-      renderEntryLoc();
+      renderEntryLoc(); autoStandEntry();
     });
   }
   $('#entryTitle').textContent = r ? '乗車記録の修正' : past ? '乗車の追加' : '乗車記録';
@@ -5412,6 +5433,12 @@ function openEntry(rideId, shiftId) {
   renderEntry(); renderEntryLoc();
   $('#toast').classList.remove('show');   // 直前のステータスの「取り消し」は入力中に出さない
   openSheet($('#entry'));
+  autoStandEntry();
+}
+// 記録の画面：乗車地が駅なら、開いた時（位置が分かった時）に乗車種別を「乗り場」に。自分で種別を押した後と、修正の時は変えない
+function autoStandEntry() {
+  if (!E || E.editId || E.kindTouched || E.kind !== 'street' || !S.settings.stationStand || !isStationLoc(E.from)) return;
+  selectKind('stand'); renderEntry(); toast('駅での乗車なので「乗り場」にしました');
 }
 
 function entryTotal() { return +E.amount || 0; }   // メーターの「合計」（運賃＋迎車・手数料＋高速代−割引。お客さまが払う金額）
@@ -6842,7 +6869,7 @@ $$('.sug').forEach(box => {
       E.pick[w] = pl;
       if (!pl.addr && pl.lat != null) reverseGeocode(pl).then(a => { if (a !== undefined) pl.addr = a; else pl.addrFail = true; if (E && E.pick[w] === pl) renderEntryLoc(); });
       // 乗車地が駅なら乗車種別を「乗り場」に（配車アプリの乗車は変えない。設定でオフにできる）
-      if (w === 'from' && pl.kind === '駅' && S.settings.stationStand && E.kind !== 'app' && E.kind !== 'stand') {
+      if (w === 'from' && isStationPlace(pl) && S.settings.stationStand && E.kind !== 'app' && E.kind !== 'stand' && !E.kindTouched) {
         selectKind('stand'); renderEntry(); toast('駅での乗車なので「乗り場」にしました');
       }
       $(sugId(w)).replaceChildren();
@@ -6923,7 +6950,8 @@ applySettings();
 loadEvents();   // 神戸の主要会場のイベント（次の営業に出す）
 // はじめて使う人：会社の料金・決済・歩合を質問形式で決める（記録がもうある人は済み扱い）
 if (!S.settings.setupDone) { if (S.rides.length || S.shifts.length) { S.settings.setupDone = true; save(); } else setTimeout(openSetup, 300); }
-{ const n = (linkPlaces(), fixStationStand()); if (n) { save(); setTimeout(() => toast(`駅で乗せた ${n}件を「乗り場」にしました`), 600); } }
+// 駅の位置（kansai.js）を読み込んでから
+window.addEventListener('load', () => { const a = linkPlaces(), n = fixStationStand(); if (a || n) { save(); renderAll(); } if (n) setTimeout(() => toast(`駅で乗せた ${n}件を「乗り場」にしました`), 600); });
 setView(S.settings.tab);
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}   // 端末の空き容量が減っても消されにくくする
 if (LOAD_ERR) toast('データを読み込めませんでした。設定の「前の状態に戻す」で戻せます');
