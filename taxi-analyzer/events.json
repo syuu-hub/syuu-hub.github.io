@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24",
+ "updated": "2026-12-25",
  "status": {
   "world": 13,
   "kih": 19,
@@ -7,10 +7,10 @@
   "kcc": 16,
   "vissel": 3,
   "storks": 0,
-  "glion": 21,
+  "glion": 23,
   "npb": 0,
   "ships": 47,
-  "sanbo": 20
+  "sanbo": 21
  },
  "events": [
   {
@@ -234,6 +234,28 @@
    "price": "大人1,000円、中高生500円 自由席",
    "contact": "神戸学院大学吹奏楽部 kguea006@kobegakuin.ac.jp",
    "src": "bunka"
+  },
+  {
+   "date": "2026-12-31",
+   "start": null,
+   "end": null,
+   "venue": "GLION ARENA KOBE",
+   "cap": 10000,
+   "title": "【アリーナライトアップ：ホワイト】大晦日｜KOBEライトアップDAY",
+   "url": "https://www.totteikobe.jp/event/article/34742",
+   "contact": "受付について一覧 ホーム イベント情報【アリーナライトアップ：ホワイト】大晦日｜KOBEライトアップDAY【アリーナライトアップ：ホワイト】大晦日｜KOBEライトアップDAY2026.12.31 (…",
+   "src": "glion"
+  },
+  {
+   "date": "2027-01-01",
+   "start": null,
+   "end": null,
+   "venue": "GLION ARENA KOBE",
+   "cap": 10000,
+   "title": "【アリーナライトアップ：ホワイト】元日｜KOBEライトアップDAY",
+   "url": "https://www.totteikobe.jp/event/article/34745",
+   "contact": "受付について一覧 ホーム イベント情報【アリーナライトアップ：ホワイト】元日｜KOBEライトアップDAY【アリーナライトアップ：ホワイト】元日｜KOBEライトアップDAY2027.1.1 (金) O…",
+   "src": "glion"
   },
   {
    "date": "2027-01-02",
@@ -805,6 +827,18 @@
    "official": "https://www.glay.co.jp/feature/arenatour2026_27",
    "open": "15:00",
    "src": "glion"
+  },
+  {
+   "date": "2027-01-19",
+   "start": "10:00",
+   "end": "16:00",
+   "venue": "神戸サンボーホール",
+   "cap": 1000,
+   "title": "福祉用具展示会",
+   "room": "2階 大展示場 / 小展示場",
+   "contact": "株式会社ウェルファン コンテンツマネジメント部 TEL : 050-2018-0956",
+   "url": "https://kobe-sanbo.net/event/1793#hall",
+   "src": "sanbo"
   },
   {
    "date": "2027-01-20",
