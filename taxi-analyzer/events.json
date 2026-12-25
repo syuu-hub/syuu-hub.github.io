@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-25",
+ "updated": "2026-12-26",
  "status": {
   "world": 13,
   "kih": 19,
@@ -13,46 +13,6 @@
   "sanbo": 21
  },
  "events": [
-  {
-   "date": "2026-12-25",
-   "start": "09:00",
-   "end": "17:00",
-   "venue": "中突堤旅客ターミナル",
-   "cap": 2000,
-   "title": "客船 飛鳥Ⅱ",
-   "ship": true,
-   "depart": "17:00",
-   "from": "神戸",
-   "to": "神戸",
-   "tons": 50444,
-   "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
-   "src": "ships"
-  },
-  {
-   "date": "2026-12-25",
-   "start": "18:30",
-   "end": "21:00",
-   "venue": "ワールド記念ホール",
-   "cap": 8000,
-   "title": "プロジェクトセカイ COLORFUL LIVE 6th-Crossing-",
-   "contact": "ｷｮｰﾄﾞｰｲﾝﾌｫﾒｰｼｮﾝ （12:00〜17:00 土日祝休業） 0570-200-888",
-   "url": "https://pjsekai.sega.jp/colorfullive/6th-crossing/schedule-and-ticket.html",
-   "src": "world"
-  },
-  {
-   "date": "2026-12-25",
-   "start": "18:30",
-   "end": "21:00",
-   "venue": "神戸国際会館こくさいホール",
-   "cap": 2000,
-   "title": "Jang Wooyoung Concert in Japan",
-   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2271",
-   "performer": "Jang Wooyoung",
-   "price": "1日券：15,500円 (税込) 2日間通し券：30,000円 (税込)",
-   "contact": "SOGO OSAKA https://www.sogoosaka.com/ 06-6344-3326（平日14：00～16：00 ※土日祝休）",
-   "open": "17:30",
-   "src": "kih"
-  },
   {
    "date": "2026-12-26",
    "start": "09:00",
@@ -1075,12 +1035,12 @@
   },
   {
    "date": "2027-01-29",
-   "start": "13:00",
-   "end": "15:30",
+   "start": "12:40",
+   "end": "15:10",
    "venue": "神戸文化ホール 中ホール",
    "cap": 900,
    "title": "令和8年度 県立神戸甲北高等学校・県立北神戸総合高等学校 総合学科発表会",
-   "open": "12:30",
+   "open": "12:00",
    "price": "無料・指定席・関係者",
    "contact": "兵庫県立北神戸総合高等学校 078-593-7291",
    "url": "https://dmzcms.hyogo-c.ed.jp/kitakobesogo-hs/NC3/",
