@@ -1429,7 +1429,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
           <button class="cal-nav" id="logNext" aria-label="次の営業日"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
         </div>
         <div class="log-card">
-          <div class="log-total"><span class="k"><span id="logTotalK">営業収入</span><b class="num" id="logCount"></b></span><span class="v num" id="logTotal">¥0</span></div>
+          <div class="log-total"><span class="k">営業収入<b class="num" id="logCount"></b></span><span class="v num" id="logTotal">¥0</span></div>
           <div class="log-times" id="logTimes">
             <div class="tm"><span class="k">出庫</span><span class="v num" id="logOut">--:--</span></div>
             <span class="ar">→</span>
@@ -1589,8 +1589,8 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
           <button class="switch" role="switch" aria-checked="true" data-setting="wake" aria-label="画面を常時点灯"></button>
         </div>
           <div class="setting">
-          <div class="k">ホーム・履歴の金額をメーターと同じに<small class="k-sub">アプリ手数料・取扱手数料・高速代を除いた運賃（迎車料金を含む）で表示。分析・日報・CSVは今までどおり</small></div>
-          <button class="switch" role="switch" aria-checked="false" data-setting="meterView" aria-label="ホーム・履歴の金額をメーターと同じに"></button>
+          <div class="k">ホームの金額をメーターと同じに<small class="k-sub">アプリ手数料・取扱手数料・高速代を除いた運賃（迎車料金を含む）で表示。履歴・分析・日報・CSVは今までどおり</small></div>
+          <button class="switch" role="switch" aria-checked="false" data-setting="meterView" aria-label="ホームの金額をメーターと同じに"></button>
         </div>
           <div class="setting hol-setting">
           <div class="k">履歴の並び順</div>
@@ -3364,7 +3364,6 @@ function stepReport(d) {
    ============================================================ */
 // メーターと見比べる金額：割引後の運賃＋迎車料金（アプリ手数料・取扱手数料・高速代を除く）。売上（total）は変えない
 const meterAmt = r => (r.fare ? (r.fare.meter || 0) + (r.fare.pickup || 0) : r.total);
-const shownAmt = r => S.settings.meterView ? meterAmt(r) : r.total;   // ホーム・履歴の表示だけに使う
 function shiftStats(sh) {
   const rides = ridesOf(sh.id);
   const byPay = {}; const fare = { meter: 0, pickup: 0, appFee: 0, handleFee: 0, long: 0, handi: 0 };
@@ -4105,9 +4104,7 @@ function renderLog() {
     $('#logIn').textContent = sh.end ? hhmm(sh.end) : '営業中';
     $('#logIn').classList.toggle('ongoing', !sh.end);
   }
-  const mv = !!S.settings.meterView;
-  $('#logTotal').textContent = yen(st ? (mv ? st.rides.reduce((a, r) => a + meterAmt(r), 0) : st.sales) : 0);
-  $('#logTotalK').textContent = mv ? 'メーター' : '営業収入';
+  $('#logTotal').textContent = yen(st ? st.sales : 0);
   $('#logCount').textContent = st ? st.count + '件' : '';
   $('#logReport').hidden = !st;
   $('#logShiftEdit').hidden = !sh;
@@ -4135,7 +4132,7 @@ function renderLog() {
       <div class="rc-meta"><span class="tag pause">${PL()}</span></div>
     </button></li>` : `
     <li><button class="rcard" data-ride="${r.id}">
-      ${top(r.start ? hhmm(r.start) : '--:--', hhmm(r.ts), yen(shownAmt(r)), '', no.get(r.id))}
+      ${top(r.start ? hhmm(r.start) : '--:--', hhmm(r.ts), yen(r.total), '', no.get(r.id))}
       ${route(placeText(r.from), placeText(r.to))}
       <div class="rc-meta"><span class="tag ${r.pay === 'cash' ? 'cash' : ''}">${esc(payLabel(r.pay, r.app))}</span><span class="rc-kind">${esc(kindLabel(r.kind, r.app))}</span>${[r.fare.long || r.fare.handi ? '割引' : '', r.toll ? '高速 ' + yen(r.toll) : ''].filter(Boolean).map(x => `<span class="rc-flag">${x}</span>`).join('')}</div>
       ${r.memo ? `<div class="rc-memo">${esc(r.memo)}</div>` : ''}
@@ -5274,7 +5271,7 @@ function renderDepart() {
 // 各画面右上のステータス表示（タップでホームへ）
 function renderMini() {
   const sh = curShift();
-  const st = sh && shiftStats(sh), sales = !st ? 0 : S.settings.meterView ? st.rides.reduce((a, r) => a + meterAmt(r), 0) : st.sales;   // 右上の金額もホームと同じ
+  const sales = sh ? shiftStats(sh).sales : 0;
   $$('.mini').forEach(m => {
     m.dataset.st = sh ? sh.status : 'off';
     m.querySelector('.mini-st').textContent = sh ? STATUS[sh.status].label : '未出庫';
@@ -6800,7 +6797,7 @@ $$('[data-export]').forEach(b => b.addEventListener('click', () => {
 $$('.switch[data-setting]').forEach(s => s.addEventListener('click', () => {
   const k = s.dataset.setting; S.settings[k] = !S.settings[k]; save(); applySettings(); renderData();
   if (k === 'addr') queueAddr();
-  if (k === 'meterView') { renderHome(); renderLog(); renderMini(); }
+  if (k === 'meterView') renderHome();
   if (k === 'autoPlace' && linkPlaces()) { fixStationStand(); save(); renderAll(); }
   if (k === 'stationStand' && S.settings.stationStand) { const n = fixStationStand(); if (n) { save(); renderAll(); toast(`駅で乗せた ${n}件を「乗り場」にしました`); } }
 }));
