@@ -117,4 +117,11 @@
 {"date":"2026-12-26","start":"15:00","open":"14:00","venue":"GLION ARENA KOBE","cap":10000,"title":"マーベル・スタジオ インフィニティ・サーガ コンサート・エクスペリエンス 2026","src":"glion"},
 {"date":"2026-12-26","start":"16:00","open":"15:00","venue":"神戸国際会館こくさいホール","cap":2000,"title":"Jang Wooyoung Concert in Japan","src":"kih"},
 {"date":"2026-12-26","start":"17:00","venue":"神戸サンボーホール","cap":1000,"title":"DRAGONGATEプロレス 神戸大会","src":"sanbo"},
-{"date":"2026-12-26","venue":"神戸国際展示場","cap":5000,"title":"当事者と地域を越えて考える障害者福祉ワークショップ","src":"kcc"}]}
+{"date":"2026-12-26","venue":"神戸国際展示場","cap":5000,"title":"当事者と地域を越えて考える障害者福祉ワークショップ","src":"kcc"},
+{"date":"2026-12-27","start":"10:20","open":"10:00","venue":"神戸文化ホール 中ホール","cap":900,"title":"第54回兵庫県アンサンブルコンテスト 第36回神戸地区大会 中学生部門","src":"bunka"},
+{"date":"2026-12-27","start":"12:00","venue":"ワールド記念ホール","cap":8000,"title":"プロジェクトセカイ COLORFUL LIVE 6th-Crossing-","src":"world"},
+{"date":"2026-12-27","start":"13:00","open":"12:00","venue":"GLION ARENA KOBE","cap":10000,"title":"マーベル・スタジオ インフィニティ・サーガ コンサート・エクスペリエンス 2026","src":"glion"},
+{"date":"2026-12-27","start":"13:00","open":"12:00","venue":"GLION ARENA KOBE","cap":10000,"title":"【当日券販売あり】マーベル・スタジオ インフィニティ・サーガ コンサート・エクスペリエンス 2026","src":"glion"},
+{"date":"2026-12-27","start":"15:00","venue":"神戸サンボーホール","cap":1000,"title":"DRAGONGATEプロレス 神戸大会","src":"sanbo"},
+{"date":"2026-12-27","start":"18:00","open":"17:00","venue":"神戸国際会館こくさいホール","cap":2000,"title":"角松敏生 TOSHIKI KADOMATSU 45th Anniversary Live 〜御礼参り〜","src":"kih"},
+{"date":"2026-12-27","start":"18:00","open":"17:30","venue":"神戸文化ホール 大ホール","cap":2000,"title":"神戸学院大学吹奏楽部 第50回定期演奏会","src":"bunka"}]}
