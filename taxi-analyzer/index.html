@@ -203,6 +203,8 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .icon-btn[aria-pressed="true"]{color:var(--accent)}
 
 .hud-main{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.sales-box{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.meter-tag{align-self:flex-start;font-size:11px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;line-height:1.5}
 .sales{flex:1;min-width:0;font-size:clamp(38px,min(8.5vh,13vw),84px);font-weight:800;letter-spacing:-.02em;line-height:1;white-space:nowrap}
 .sales .cur{font-size:.5em;font-weight:700;margin-right:.08em;color:var(--muted);vertical-align:.32em}
 .goal-btn{flex:none;text-align:right;padding:6px 0 2px 12px;border-radius:var(--r-sm);min-height:var(--tap);display:flex;flex-direction:column;justify-content:flex-end}
@@ -1384,7 +1386,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
       <button class="end-btn" id="endBtn">入庫</button>
     </div>
     <div class="hud-main">
-      <div class="sales num pm" id="sales"><span class="cur">¥</span>0</div>
+      <div class="sales-box"><span class="meter-tag" id="meterTag" hidden>メーター</span><div class="sales num pm" id="sales"><span class="cur">¥</span>0</div></div>
       <div class="goal-btn" id="goalBtn">
         <span class="pct num pm" id="pct">0<small>%</small></span>
       </div>
@@ -1427,7 +1429,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
           <button class="cal-nav" id="logNext" aria-label="次の営業日"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
         </div>
         <div class="log-card">
-          <div class="log-total"><span class="k">営業収入<b class="num" id="logCount"></b></span><span class="v num" id="logTotal">¥0</span></div>
+          <div class="log-total"><span class="k"><span id="logTotalK">営業収入</span><b class="num" id="logCount"></b></span><span class="v num" id="logTotal">¥0</span></div>
           <div class="log-times" id="logTimes">
             <div class="tm"><span class="k">出庫</span><span class="v num" id="logOut">--:--</span></div>
             <span class="ar">→</span>
@@ -1585,6 +1587,10 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
           <div class="setting">
           <div class="k">画面を常時点灯<small class="k-sub">営業中に画面を消さない</small></div>
           <button class="switch" role="switch" aria-checked="true" data-setting="wake" aria-label="画面を常時点灯"></button>
+        </div>
+          <div class="setting">
+          <div class="k">ホーム・履歴の金額をメーターと同じに<small class="k-sub">アプリ手数料・取扱手数料・高速代を除いた運賃（迎車料金を含む）で表示。分析・日報・CSVは今までどおり</small></div>
+          <button class="switch" role="switch" aria-checked="false" data-setting="meterView" aria-label="ホーム・履歴の金額をメーターと同じに"></button>
         </div>
           <div class="setting hol-setting">
           <div class="k">履歴の並び順</div>
@@ -3356,6 +3362,9 @@ function stepReport(d) {
 /* ============================================================
    集計
    ============================================================ */
+// メーターと見比べる金額：割引後の運賃＋迎車料金（アプリ手数料・取扱手数料・高速代を除く）。売上（total）は変えない
+const meterAmt = r => (r.fare ? (r.fare.meter || 0) + (r.fare.pickup || 0) : r.total);
+const shownAmt = r => S.settings.meterView ? meterAmt(r) : r.total;   // ホーム・履歴の表示だけに使う
 function shiftStats(sh) {
   const rides = ridesOf(sh.id);
   const byPay = {}; const fare = { meter: 0, pickup: 0, appFee: 0, handleFee: 0, long: 0, handi: 0 };
@@ -3398,9 +3407,12 @@ function renderHud() {
   const t0 = sh ? sh.start : Date.now(), mg = hasGoal(), goal = dayTarget(t0), need = S.settings.monthGoal ? dailyNeed(t0) : 0;
   const sales = st ? st.sales : 0;
   const ratio = goal > 0 ? sales / goal : 0;
+  // 大きな金額は設定でメーターと同じ金額に（目標までの残り・％は売上のまま）
+  const mv = !!S.settings.meterView, shown = st && mv ? st.rides.reduce((a, r) => a + meterAmt(r), 0) : sales;
+  $('#meterTag').hidden = !mv;
 
   const se = $('#sales');
-  if (se.dataset.v !== String(sales)) { se.dataset.v = sales; se.innerHTML = yenHtml(sales); }
+  if (se.dataset.v !== String(shown)) { se.dataset.v = shown; se.innerHTML = yenHtml(shown); }
   // 1日の必要額＝月の目標の残り ÷ 残りの出勤日（月の目標が未設定・達成済みの時はその表示）
   // 1日の目標＝記録からのステップアップ（まだ無ければ月の目標から出した1日の必要額）。月の目標の必要額を横に小さく
   $('#goalLbl').textContent = !mg ? '' : goal ? (dayStep() ? '1日の目標' : '1日の必要') : '';
@@ -3414,7 +3426,7 @@ function renderHud() {
   $('#hud').classList.toggle('done', goal > 0 && sales >= goal);
   $('#remain').textContent = goal <= 0 ? '' : sales >= goal ? `達成 ＋${yen(sales - goal)}` : `あと ${yen(goal - sales)}`;
   // 桁が増えても右の％と重ならないよう、枠に収まるまで売上の文字を小さくする（金額・％・画面幅が変わった時だけ）
-  const fk = [sales, $('#pct').textContent, $('#pct').style.display, innerWidth, innerHeight].join('|');
+  const fk = [shown, $('#pct').textContent, $('#pct').style.display, innerWidth, innerHeight].join('|');
   if (se.dataset.fit !== fk && se.clientWidth) {
     se.dataset.fit = fk; se.style.fontSize = '';
     for (let fs = parseFloat(getComputedStyle(se).fontSize); se.scrollWidth > se.clientWidth && fs > 24; fs -= 2) se.style.fontSize = (fs - 2) + 'px';
@@ -3422,7 +3434,7 @@ function renderHud() {
 
   $('#stCount').innerHTML = (st ? st.count : 0) + '<small>回</small>';
   const fit = n => n >= 100000 ? compactYen(n) : yen(n);   // 狭い欄に収める
-  $('#stAvg').textContent = st && st.avg != null ? fit(st.avg) : '—';
+  $('#stAvg').textContent = st && st.avg != null ? fit(mv && st.count ? shown / st.count : st.avg) : '—';
   $('#stOcc').innerHTML = st && st.occRate != null ? Math.round(st.occRate * 100) + '<small>%</small>' : '—';
   $('#stHourly').textContent = st && st.hourly != null ? fit(st.hourly) : '—';
   $('#stTime').textContent = st ? dur(st.elapsed) : '0:00';
@@ -4093,7 +4105,9 @@ function renderLog() {
     $('#logIn').textContent = sh.end ? hhmm(sh.end) : '営業中';
     $('#logIn').classList.toggle('ongoing', !sh.end);
   }
-  $('#logTotal').textContent = yen(st ? st.sales : 0);
+  const mv = !!S.settings.meterView;
+  $('#logTotal').textContent = yen(st ? (mv ? st.rides.reduce((a, r) => a + meterAmt(r), 0) : st.sales) : 0);
+  $('#logTotalK').textContent = mv ? 'メーター' : '営業収入';
   $('#logCount').textContent = st ? st.count + '件' : '';
   $('#logReport').hidden = !st;
   $('#logShiftEdit').hidden = !sh;
@@ -4121,7 +4135,7 @@ function renderLog() {
       <div class="rc-meta"><span class="tag pause">${PL()}</span></div>
     </button></li>` : `
     <li><button class="rcard" data-ride="${r.id}">
-      ${top(r.start ? hhmm(r.start) : '--:--', hhmm(r.ts), yen(r.total), '', no.get(r.id))}
+      ${top(r.start ? hhmm(r.start) : '--:--', hhmm(r.ts), yen(shownAmt(r)), '', no.get(r.id))}
       ${route(placeText(r.from), placeText(r.to))}
       <div class="rc-meta"><span class="tag ${r.pay === 'cash' ? 'cash' : ''}">${esc(payLabel(r.pay, r.app))}</span><span class="rc-kind">${esc(kindLabel(r.kind, r.app))}</span>${[r.fare.long || r.fare.handi ? '割引' : '', r.toll ? '高速 ' + yen(r.toll) : ''].filter(Boolean).map(x => `<span class="rc-flag">${x}</span>`).join('')}</div>
       ${r.memo ? `<div class="rc-memo">${esc(r.memo)}</div>` : ''}
@@ -5236,7 +5250,7 @@ function renderData() {
     hl.length ? hl.map(i => WEEKDAYS[i]).join('') + '休' : ''].filter(Boolean).join('・'));
   setFoldSum('gPay', [`迎車${yen(S.settings.pickupFee)}`, S.settings.longOn ? `遠距離割${compactYen(S.settings.longFrom)}超` : '遠距離割なし', `決済${PAYS().length}`, `アプリ${S.settings.apps.length}`].join('・'));
   setFoldSum('gInput', [S.settings.addr ? '住所を取得' : '住所なし', S.settings.autoPlace ? '施設名' : '', S.settings.stationStand ? '駅→乗り場' : ''].filter(Boolean).join('・'));
-  setFoldSum('gView', [S.settings.wake ? '常時点灯' : '', S.settings.histOrder === 'desc' ? '新しい順' : '古い順', `${blockH()}時間ごと`, S.settings.hiFare ? `高額${compactYen(S.settings.hiFare)}〜` : '高額は自動'].filter(Boolean).join('・'));
+  setFoldSum('gView', [S.settings.wake ? '常時点灯' : '', S.settings.meterView ? 'メーター表示' : '', S.settings.histOrder === 'desc' ? '新しい順' : '古い順', `${blockH()}時間ごと`, S.settings.hiFare ? `高額${compactYen(S.settings.hiFare)}〜` : '高額は自動'].filter(Boolean).join('・'));
   setFoldSum('gData', (bytes / 1024).toFixed(0) + ' KB');
 }
 
@@ -5260,7 +5274,7 @@ function renderDepart() {
 // 各画面右上のステータス表示（タップでホームへ）
 function renderMini() {
   const sh = curShift();
-  const sales = sh ? shiftStats(sh).sales : 0;
+  const st = sh && shiftStats(sh), sales = !st ? 0 : S.settings.meterView ? st.rides.reduce((a, r) => a + meterAmt(r), 0) : st.sales;   // 右上の金額もホームと同じ
   $$('.mini').forEach(m => {
     m.dataset.st = sh ? sh.status : 'off';
     m.querySelector('.mini-st').textContent = sh ? STATUS[sh.status].label : '未出庫';
@@ -6786,6 +6800,7 @@ $$('[data-export]').forEach(b => b.addEventListener('click', () => {
 $$('.switch[data-setting]').forEach(s => s.addEventListener('click', () => {
   const k = s.dataset.setting; S.settings[k] = !S.settings[k]; save(); applySettings(); renderData();
   if (k === 'addr') queueAddr();
+  if (k === 'meterView') { renderHome(); renderLog(); renderMini(); }
   if (k === 'autoPlace' && linkPlaces()) { fixStationStand(); save(); renderAll(); }
   if (k === 'stationStand' && S.settings.stationStand) { const n = fixStationStand(); if (n) { save(); renderAll(); toast(`駅で乗せた ${n}件を「乗り場」にしました`); } }
 }));
