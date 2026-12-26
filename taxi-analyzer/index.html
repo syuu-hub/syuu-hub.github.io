@@ -2509,8 +2509,32 @@ let addrRetryAt = 0;   // 失敗後しばらくは問い合わせない
 // Android アプリ（外枠）の中では、本体の住所変換で番地まで取る（失敗したら国土地理院へ）
 const nativeGeo = () => { const c = window.Capacitor; return !!(c && c.isNativePlatform && c.isNativePlatform() && c.nativePromise); };
 // 「日本、〒650-0021 兵庫県神戸市中央区三宮町３丁目８−８」→「兵庫県神戸市中央区三宮町3丁目8-8」
-const cleanNativeAddr = s => String(s || '').normalize('NFKC').replace(/^日本[、,]\s*/, '').replace(/^〒?\d{3}-?\d{4}\s*/, '')
-  .replace(/(\d)[‐－ー―−](?=\d)/g, '$1-').replace(/\s+/g, '');   // 数字の間の横棒だけ「-」に（カタカナの「ー」はそのまま）
+// 端末によっては海外の書き方（番地が先・「、」区切り・最後に「日本」）で返る：
+// 「8-8 三宮町3丁目, 中央区, 神戸市, 兵庫県 650-0021, 日本」→「兵庫県神戸市中央区三宮町3丁目8-8」
+const PREF_HEAD = /^(東京都|北海道|(?:京都|大阪)府|.{2,3}県)/;
+function cleanNativeAddr(s) {
+  s = String(s || '').normalize('NFKC').replace(/(\d)[‐－ー―−](?=\d)/g, '$1-')
+    .replace(/(\d+)\s*chome(?:-(\d+))?/gi, (_, a, b) => a + '丁目' + (b || ''));   // 「1 Chome-3」→「1丁目3」   // 数字の間の横棒だけ「-」に（カタカナの「ー」はそのまま）
+  let parts = s.split(/\s*[,、]\s*/).map(p => p.replace(/〒?\s*\d{3}-\d{4}/g, '').replace(/(^|\s)(日本国?|japan)(?=\s|$)/gi, ' ').trim()).filter(p => p && !/^(日本|japan|日本国)$/i.test(p));
+  if (!parts.length) return '';
+  // 1つの区切りの中の並び：「8-8 三宮町3丁目」→「三宮町3丁目8-8」、「中央区 神戸市」→「神戸市中央区」
+  parts = parts.map(p => { const t = p.split(/\s+/).filter(Boolean); if (t.length < 2) return p;
+    if (/^\d/.test(t[0])) return t.slice(1).join('') + t[0];
+    if (!PREF_HEAD.test(t[0]) && t.every(x => /[都道府県市区町村郡]$/.test(x))) return t.reverse().join('');
+    return t.join(''); });
+  // 都道府県が先頭でなければ、区切りの順番を逆に（海外の書き方は小さい単位が先）
+  if (parts.length > 1 && !PREF_HEAD.test(parts[0]) && parts.slice(1).some(p => PREF_HEAD.test(p))) parts.reverse();
+  return parts.join('').replace(/\s+/g, '');
+}
+// 以前に海外の書き方のまま保存した住所を直す（「日本」や「,」が入っている住所だけ）
+const oddAddr = a => typeof a === 'string' && (/日本|,|、/.test(a) || /^\d/.test(a));
+function fixOddAddrs() {
+  let n = 0;
+  for (const o of S.rides.flatMap(r => [r.from, r.to]).filter(Boolean)) if (oddAddr(o.addr)) { const c = cleanNativeAddr(o.addr); if (c && c !== o.addr) { o.addr = c; n++; } }
+  for (const k in addrCache) if (oddAddr(addrCache[k])) { const c = cleanNativeAddr(addrCache[k]); if (c) addrCache[k] = c; else delete addrCache[k]; }
+  if (n) saveAddrCache();
+  return n;
+}
 async function nativeReverse(p) {
   const k = 'n:' + p.lat.toFixed(5) + ',' + p.lng.toFixed(5);   // 約1m単位
   if (k in addrCache) return addrCache[k];
@@ -6981,7 +7005,7 @@ loadEvents();   // 神戸の主要会場のイベント（次の営業に出す�
 // はじめて使う人：会社の料金・決済・歩合を質問形式で決める（記録がもうある人は済み扱い）
 if (!S.settings.setupDone) { if (S.rides.length || S.shifts.length) { S.settings.setupDone = true; save(); } else setTimeout(openSetup, 300); }
 // 駅の位置（kansai.js）を読み込んでから
-window.addEventListener('load', () => { const a = linkPlaces(), n = fixStationStand(); if (a || n) { save(); renderAll(); } if (n) setTimeout(() => toast(`駅で乗せた ${n}件を「乗り場」にしました`), 600); });
+window.addEventListener('load', () => { const a = fixOddAddrs() + linkPlaces(), n = fixStationStand(); if (a || n) { save(); renderAll(); } if (n) setTimeout(() => toast(`駅で乗せた ${n}件を「乗り場」にしました`), 600); });
 setView(S.settings.tab);
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}   // 端末の空き容量が減っても消されにくくする
 if (LOAD_ERR) toast('データを読み込めませんでした。設定の「前の状態に戻す」で戻せます');
