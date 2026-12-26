@@ -1430,7 +1430,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
           <button class="cal-nav" id="logNext" aria-label="次の営業日"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
         </div>
         <div class="log-card">
-          <div class="log-total"><span class="k">営業収入<b class="num" id="logCount"></b></span><span class="v num" id="logTotal">¥0</span></div>
+          <div class="log-total"><span class="k"><span id="logTotalK">営業収入</span><b class="num" id="logCount"></b></span><span class="v num" id="logTotal">¥0</span></div>
           <div class="log-times" id="logTimes">
             <div class="tm"><span class="k">出庫</span><span class="v num" id="logOut">--:--</span></div>
             <span class="ar">→</span>
@@ -1590,8 +1590,8 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
           <button class="switch" role="switch" aria-checked="true" data-setting="wake" aria-label="画面を常時点灯"></button>
         </div>
           <div class="setting">
-          <div class="k">ホーム・分析の金額をメーターと同じに<small class="k-sub">アプリ手数料・取扱手数料・高速代を除いた運賃（迎車料金を含む）で表示。分析の目標のカード（今日の営業・次の営業・1日の目標）と、履歴・日報・CSVは今までどおり</small></div>
-          <button class="switch" role="switch" aria-checked="false" data-setting="meterView" aria-label="ホーム・分析の金額をメーターと同じに"></button>
+          <div class="k">金額をメーターと同じに（日報以外）<small class="k-sub">ホーム・履歴・分析を、アプリ手数料・取扱手数料・高速代を除いた運賃（迎車料金を含む）で表示。日報・CSVは今までどおり</small></div>
+          <button class="switch" role="switch" aria-checked="false" data-setting="meterView" aria-label="金額をメーターと同じに（日報以外）"></button>
         </div>
           <div class="setting hol-setting">
           <div class="k">履歴の並び順</div>
@@ -3296,7 +3296,8 @@ function kindTotals(rides) {
 // keep：修正後の描き直し（開いている支払い種別とスクロール位置をそのままにする）
 let RP_ID = null;
 // nav：前後の日へ切り替えた時（シートは開いたまま、上から表示）
-function openReport(id, keep, nav) {
+function openReport(...a) { return withReal(() => openReport0(...a)); }   // 日報は売上のまま
+function openReport0(id, keep, nav) {
   const sh = S.shifts.find(s => s.id === id);
   if (!sh) return;
   RP_ID = id;
@@ -3365,11 +3366,12 @@ function stepReport(d) {
    ============================================================ */
 // メーターと見比べる金額：割引後の運賃＋迎車料金（アプリ手数料・取扱手数料・高速代を除く）。売上（total）は変えない
 const meterAmt = r => (r.fare ? (r.fare.meter || 0) + (r.fare.pickup || 0) : r.total);
-// 分析をメーターの金額で出す：描く間だけ、乗車をメーターの金額（手数料・高速代なし）の写しに入れ替える。保存は元の乗車で
+// 設定「金額をメーターと同じに」：日報・CSV・記録の入力以外の画面（ホーム・履歴・分析・設定）を描く間だけ、
+// 乗車をメーターの金額（手数料・高速代なし）の写しに入れ替える。保存は元の乗車で（記録は書き換えない）
 const MV = { real: null };
 const meterRides = L => L.map(r => r.fare ? { ...r, total: meterAmt(r), toll: 0, fare: { ...r.fare, appFee: 0, handleFee: 0, feeIn: false, tollIn: false } } : r);
 function withMeter(fn) { if (!S.settings.meterView || MV.real) return fn(); MV.real = S.rides; S.rides = meterRides(MV.real); try { return fn(); } finally { S.rides = MV.real; MV.real = null; } }
-// 目標のカード（今日の営業・次の営業・1日の目標）は、ホームと同じく売上で
+// 日報は売上のまま（メーターの表示の中から開いても）
 function withReal(fn) { if (!MV.real) return fn(); const m = S.rides; S.rides = MV.real; MV.real = null; try { return fn(); } finally { MV.real = S.rides; S.rides = m; } }
 function shiftStats(sh) {
   const rides = ridesOf(sh.id);
@@ -3413,9 +3415,8 @@ function renderHud() {
   const t0 = sh ? sh.start : Date.now(), mg = hasGoal(), goal = dayTarget(t0), need = S.settings.monthGoal ? dailyNeed(t0) : 0;
   const sales = st ? st.sales : 0;
   const ratio = goal > 0 ? sales / goal : 0;
-  // 大きな金額は設定でメーターと同じ金額に（目標までの残り・％は売上のまま）
-  const mv = !!S.settings.meterView, shown = st && mv ? st.rides.reduce((a, r) => a + meterAmt(r), 0) : sales;
-  $('#meterTag').hidden = !mv;
+  const shown = sales;   // 設定がオンの時は、乗車がメーターの金額の写しになっている（withMeter）
+  $('#meterTag').hidden = !S.settings.meterView;
 
   const se = $('#sales');
   if (se.dataset.v !== String(shown)) { se.dataset.v = shown; se.innerHTML = yenHtml(shown); }
@@ -3440,7 +3441,7 @@ function renderHud() {
 
   $('#stCount').innerHTML = (st ? st.count : 0) + '<small>回</small>';
   const fit = n => n >= 100000 ? compactYen(n) : yen(n);   // 狭い欄に収める
-  $('#stAvg').textContent = st && st.avg != null ? fit(mv && st.count ? shown / st.count : st.avg) : '—';
+  $('#stAvg').textContent = st && st.avg != null ? fit(st.avg) : '—';
   $('#stOcc').innerHTML = st && st.occRate != null ? Math.round(st.occRate * 100) + '<small>%</small>' : '—';
   $('#stHourly').textContent = st && st.hourly != null ? fit(st.hourly) : '—';
   $('#stTime').textContent = st ? dur(st.elapsed) : '0:00';
@@ -4097,7 +4098,8 @@ function moveLogDay(d) {
   haptic(); LOG_SH = list[i].id; renderLog();
   $('section[data-view="log"]').scrollTop = 0;
 }
-function renderLog() {
+function renderLog(...a) { return withMeter(() => renderLog0(...a)); }
+function renderLog0() {
   const sh = logShift();
   const st = sh ? shiftStats(sh) : null;
   const list0 = logShifts(), idx = sh ? list0.indexOf(sh) : -1;
@@ -4112,6 +4114,7 @@ function renderLog() {
     $('#logIn').classList.toggle('ongoing', !sh.end);
   }
   $('#logTotal').textContent = yen(st ? st.sales : 0);
+  $('#logTotalK').textContent = MV.real ? 'メーター' : '営業収入';
   $('#logCount').textContent = st ? st.count + '件' : '';
   $('#logReport').hidden = !st;
   $('#logShiftEdit').hidden = !sh;
@@ -4672,7 +4675,8 @@ function fcListHtml() {
       ${B.recent.toReversed().map(r => `<li class="${Math.abs(r.err) <= .1 ? 'hit' : 'miss'}"><span class="num">${md(r.t)}<small>${WEEKDAYS[r.dow]}${festive(r.t) ? '・祝' : ''}</small></span><span class="num pm">${yen(Math.round(r.est / 100) * 100)}</span><span class="num pm">${yen(r.act)}</span><span class="r num">${sgnPct(r.err)}</span></li>`).join('')}
     </ol>`;
 }
-function openFc() { haptic(); const el = $('#fcList'); el.innerHTML = fcListHtml(); openSheet($('#fcSheet')); el.closest('.np-inner').scrollTop = 0; }
+function openFc(...a) { return withMeter(() => openFc0(...a)); }
+function openFc0() { haptic(); const el = $('#fcList'); el.innerHTML = fcListHtml(); openSheet($('#fcSheet')); el.closest('.np-inner').scrollTop = 0; }
 
 // 目標の見直しと安定度のカード（分析の「次の営業」の下）
 function reviewHtml() {
@@ -4970,10 +4974,8 @@ function renderAnalysis0() {
     .filter(c => { const k = placeName(c); if (plSeen.has(k)) return false; plSeen.add(k); return true; }).slice(0, 6);
   const plMax = Math.max(...plRows.map(c => ps.v(c)), 1e-9);
 
-  const plan = !MV.real ? nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) : withReal(() => {
-    const Ar = analyze(range), ms = Ar.dayList.reduce((a, d) => a + d.ms, 0), ph = ms ? Ar.dayList.reduce((a, d) => a + d.earn, 0) / (ms / 3600e3) : 0;
-    return nextPlan(Ar, Ar.dayList, { perHour: ph, hiFrom, effOf: rideTimes(Ar), shrink });
-  });
+  const plan = nextPlan(A, D, { perHour, hiFrom, effOf, shrink });
+
   const pct0 = v => Math.round(v * 100) + '<small>%</small>';
   const dayOfShift = new Map(A.shifts.map(sh => [sh.id, dayKey(new Date(sh.start))]));
   // 最近4週
@@ -5077,7 +5079,7 @@ function renderAnalysis0() {
       <div class="kpi"><div class="k">実車率</div><div class="v num">${pct0(K.occ)}</div>${recent('occ', pct0)}</div>
       <div class="kpi"><div class="k">1回あたり</div><div class="v num">${kv(Math.round(K.perRide))}</div>${recent('perRide', v => kv(Math.round(v)))}</div>
     </div>
-    ${withReal(reviewHtml)}
+    ${reviewHtml()}
 
     `;
   // 時間割がスクロールする時は「走る」時間が見える位置へ
@@ -5264,7 +5266,8 @@ function renderData() {
 }
 
 // ホーム：出庫前は出庫画面、出庫後はコックピット
-function renderHome() {
+function renderHome(...a) { return withMeter(() => renderHome0(...a)); }
+function renderHome0() {
   const sh = curShift();
   $('#depart').hidden = !!sh;
   $('#cockpit').hidden = !sh;
@@ -5281,7 +5284,8 @@ function renderDepart() {
 }
 
 // 各画面右上のステータス表示（タップでホームへ）
-function renderMini() {
+function renderMini(...a) { return withMeter(() => renderMini0(...a)); }
+function renderMini0() {
   const sh = curShift();
   const sales = sh ? shiftStats(sh).sales : 0;
   $$('.mini').forEach(m => {
@@ -5303,7 +5307,8 @@ function depart() {
   toast('出庫しました。安全運転で！');
 }
 
-function renderAll() {
+function renderAll(...a) { return withMeter(() => renderAll0(...a)); }
+function renderAll0() {
   autoGoalTick();   // 1日の目標（ステップアップ）：毎週月曜に決め直す（営業中は何もしない）
   renderHome(); renderMini(); renderGps(); renderClock();
   if (RP_ID && NAV.stack.includes($('#reportSheet'))) openReport(RP_ID, true);   // 日報を開いたまま乗車を修正・削除した時
@@ -6701,7 +6706,8 @@ function openFind() {
   $('#findSheet .rp-body').scrollTop = 0;
   openSheet($('#findSheet'));
 }
-function renderFind() {
+function renderFind(...a) { return withMeter(() => renderFind0(...a)); }
+function renderFind0() {
   $$('#fdMin [data-min]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.min === FD.min));
   $$('#fdSort [data-sort]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sort === FD.sort));
   const q = normName(FD.q);
@@ -6809,7 +6815,7 @@ $$('[data-export]').forEach(b => b.addEventListener('click', () => {
 $$('.switch[data-setting]').forEach(s => s.addEventListener('click', () => {
   const k = s.dataset.setting; S.settings[k] = !S.settings[k]; save(); applySettings(); renderData();
   if (k === 'addr') queueAddr();
-  if (k === 'meterView') { renderHome(); renderAnalysis(); }
+  if (k === 'meterView') renderAll();
   if (k === 'autoPlace' && linkPlaces()) { fixStationStand(); save(); renderAll(); }
   if (k === 'stationStand' && S.settings.stationStand) { const n = fixStationStand(); if (n) { save(); renderAll(); toast(`駅で乗せた ${n}件を「乗り場」にしました`); } }
 }));
