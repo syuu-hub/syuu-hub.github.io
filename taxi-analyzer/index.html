@@ -204,6 +204,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 
 .hud-main{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
 .sales-box{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.mv-tag{margin-left:8px;font-size:11px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 7px}
 .meter-tag{align-self:flex-start;font-size:11px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;line-height:1.5}
 .sales{flex:1;min-width:0;font-size:clamp(38px,min(8.5vh,13vw),84px);font-weight:800;letter-spacing:-.02em;line-height:1;white-space:nowrap}
 .sales .cur{font-size:.5em;font-weight:700;margin-right:.08em;color:var(--muted);vertical-align:.32em}
@@ -1589,8 +1590,8 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
           <button class="switch" role="switch" aria-checked="true" data-setting="wake" aria-label="画面を常時点灯"></button>
         </div>
           <div class="setting">
-          <div class="k">ホームの金額をメーターと同じに<small class="k-sub">アプリ手数料・取扱手数料・高速代を除いた運賃（迎車料金を含む）で表示。履歴・分析・日報・CSVは今までどおり</small></div>
-          <button class="switch" role="switch" aria-checked="false" data-setting="meterView" aria-label="ホームの金額をメーターと同じに"></button>
+          <div class="k">ホーム・分析の金額をメーターと同じに<small class="k-sub">アプリ手数料・取扱手数料・高速代を除いた運賃（迎車料金を含む）で表示。分析の目標のカード（今日の営業・次の営業・1日の目標）と、履歴・日報・CSVは今までどおり</small></div>
+          <button class="switch" role="switch" aria-checked="false" data-setting="meterView" aria-label="ホーム・分析の金額をメーターと同じに"></button>
         </div>
           <div class="setting hol-setting">
           <div class="k">履歴の並び順</div>
@@ -2422,7 +2423,7 @@ function ridesOf(id) { if (IDX.r !== S.rides || IDX.rl !== S.rides.length) { IDX
 function eventsOf(id) { if (IDX.e !== S.events || IDX.el !== S.events.length) { IDX.e = S.events; IDX.el = S.events.length; IDX.evs = groupByShift(S.events); } return (IDX.evs.get(id) || []).slice(); }
 function save() {
   clearTimeout(saveTimer); saveTimer = null;
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(MV.real ? { ...S, rides: MV.real } : S)); }
   catch (e) { toast('保存できませんでした（容量不足の可能性）— バックアップ後に古いデータを整理してください'); }
 }
 function saveSoon() { if (!saveTimer) saveTimer = setTimeout(save, 5000); }
@@ -3364,6 +3365,12 @@ function stepReport(d) {
    ============================================================ */
 // メーターと見比べる金額：割引後の運賃＋迎車料金（アプリ手数料・取扱手数料・高速代を除く）。売上（total）は変えない
 const meterAmt = r => (r.fare ? (r.fare.meter || 0) + (r.fare.pickup || 0) : r.total);
+// 分析をメーターの金額で出す：描く間だけ、乗車をメーターの金額（手数料・高速代なし）の写しに入れ替える。保存は元の乗車で
+const MV = { real: null };
+const meterRides = L => L.map(r => r.fare ? { ...r, total: meterAmt(r), toll: 0, fare: { ...r.fare, appFee: 0, handleFee: 0, feeIn: false, tollIn: false } } : r);
+function withMeter(fn) { if (!S.settings.meterView || MV.real) return fn(); MV.real = S.rides; S.rides = meterRides(MV.real); try { return fn(); } finally { S.rides = MV.real; MV.real = null; } }
+// 目標のカード（今日の営業・次の営業・1日の目標）は、ホームと同じく売上で
+function withReal(fn) { if (!MV.real) return fn(); const m = S.rides; S.rides = MV.real; MV.real = null; try { return fn(); } finally { MV.real = S.rides; S.rides = m; } }
 function shiftStats(sh) {
   const rides = ridesOf(sh.id);
   const byPay = {}; const fare = { meter: 0, pickup: 0, appFee: 0, handleFee: 0, long: 0, handi: 0 };
@@ -4891,7 +4898,8 @@ function placeDetail(c, rideOf) {
     </div>`;
 }
 
-function renderAnalysis() {
+function renderAnalysis() { withMeter(renderAnalysis0); }
+function renderAnalysis0() {
   queueMicrotask(renderAdvice);   // 描き終わったらアドバイスも（どの描き直しでも）
   const range = 'all';   // 分析の期間は全期間
   const A = analyze(range), body = $('#anaBody'), D = A.dayList;
@@ -4962,7 +4970,10 @@ function renderAnalysis() {
     .filter(c => { const k = placeName(c); if (plSeen.has(k)) return false; plSeen.add(k); return true; }).slice(0, 6);
   const plMax = Math.max(...plRows.map(c => ps.v(c)), 1e-9);
 
-  const plan = nextPlan(A, D, { perHour, hiFrom, effOf, shrink });
+  const plan = !MV.real ? nextPlan(A, D, { perHour, hiFrom, effOf, shrink }) : withReal(() => {
+    const Ar = analyze(range), ms = Ar.dayList.reduce((a, d) => a + d.ms, 0), ph = ms ? Ar.dayList.reduce((a, d) => a + d.earn, 0) / (ms / 3600e3) : 0;
+    return nextPlan(Ar, Ar.dayList, { perHour: ph, hiFrom, effOf: rideTimes(Ar), shrink });
+  });
   const pct0 = v => Math.round(v * 100) + '<small>%</small>';
   const dayOfShift = new Map(A.shifts.map(sh => [sh.id, dayKey(new Date(sh.start))]));
   // 最近4週
@@ -5016,7 +5027,7 @@ function renderAnalysis() {
   const srcHtml = (() => { const a = new Date(D[0].t), b = new Date(D[D.length - 1].t), ny = new Date().getFullYear();
     const f = (d, y) => `${y ? d.getFullYear() + '/' : ''}${d.getMonth() + 1}/${d.getDate()}`;
     const y = a.getFullYear() !== b.getFullYear() || b.getFullYear() !== ny;
-    return `<div class="ana-src num"><span>${f(a, y)}〜${f(b, y)}</span><span>・</span><b>${D.length}日</b><span>・</span><b>${A.rides.length.toLocaleString()}件</b><span>の記録から</span></div>`; })();
+    return `<div class="ana-src num"><span>${f(a, y)}〜${f(b, y)}</span><span>・</span><b>${D.length}日</b><span>・</span><b>${A.rides.length.toLocaleString()}件</b><span>の記録から</span>${MV.real ? '<span class="mv-tag">メーター</span>' : ''}</div>`; })();
   body.innerHTML = `
     ${srcHtml}
     ${plan}
@@ -5066,7 +5077,7 @@ function renderAnalysis() {
       <div class="kpi"><div class="k">実車率</div><div class="v num">${pct0(K.occ)}</div>${recent('occ', pct0)}</div>
       <div class="kpi"><div class="k">1回あたり</div><div class="v num">${kv(Math.round(K.perRide))}</div>${recent('perRide', v => kv(Math.round(v)))}</div>
     </div>
-    ${reviewHtml()}
+    ${withReal(reviewHtml)}
 
     `;
   // 時間割がスクロールする時は「走る」時間が見える位置へ
@@ -5152,7 +5163,8 @@ function adviceList() {
   return { items, perHour, D: D.length, n: A.rides.length };
 }
 
-function renderAdvice() {
+function renderAdvice() { withMeter(renderAdvice0); }
+function renderAdvice0() {
   // 分析の「次の営業」のすぐ下に出す（記録が少なく分析が出ない時は下の欄に）
   const slot = $('#advSlot'), body = slot || $('#advBody');
   $('#advBody').hidden = !!slot; $('.adv-sh').hidden = !!slot;
@@ -6797,7 +6809,7 @@ $$('[data-export]').forEach(b => b.addEventListener('click', () => {
 $$('.switch[data-setting]').forEach(s => s.addEventListener('click', () => {
   const k = s.dataset.setting; S.settings[k] = !S.settings[k]; save(); applySettings(); renderData();
   if (k === 'addr') queueAddr();
-  if (k === 'meterView') renderHome();
+  if (k === 'meterView') { renderHome(); renderAnalysis(); }
   if (k === 'autoPlace' && linkPlaces()) { fixStationStand(); save(); renderAll(); }
   if (k === 'stationStand' && S.settings.stationStand) { const n = fixStationStand(); if (n) { save(); renderAll(); toast(`駅で乗せた ${n}件を「乗り場」にしました`); } }
 }));
