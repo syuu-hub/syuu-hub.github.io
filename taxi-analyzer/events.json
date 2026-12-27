@@ -1,94 +1,18 @@
 {
- "updated": "2026-12-27",
+ "updated": "2026-12-28",
  "status": {
   "world": 13,
-  "kih": 17,
-  "bunka": 32,
-  "kcc": 16,
+  "kih": 16,
+  "bunka": "error: fetch failed",
+  "kcc": "error: fetch failed",
   "vissel": 3,
-  "storks": 0,
+  "storks": 5,
   "glion": 23,
   "npb": 0,
-  "ships": "error: fetch failed",
-  "sanbo": 21
+  "ships": 47,
+  "sanbo": "error: fetch failed"
  },
  "events": [
-  {
-   "date": "2026-12-27",
-   "start": "10:20",
-   "end": "12:50",
-   "venue": "神戸文化ホール 中ホール",
-   "cap": 900,
-   "title": "第54回兵庫県アンサンブルコンテスト 第36回神戸地区大会 中学生部門",
-   "open": "10:00",
-   "price": "当日1,000円・自由席",
-   "contact": "神戸市吹奏楽連盟 080-2893-6156 ※内容は予告なく変更する場合がございます。 前の月へ 次の月へ カスタマーハラスメント対策方針 プライバシーポリシー リンク･著作権について サイトマッ…",
-   "src": "bunka"
-  },
-  {
-   "date": "2026-12-27",
-   "start": "12:00",
-   "end": "14:30",
-   "venue": "ワールド記念ホール",
-   "cap": 8000,
-   "title": "プロジェクトセカイ COLORFUL LIVE 6th-Crossing-",
-   "contact": "ｷｮｰﾄﾞｰｲﾝﾌｫﾒｰｼｮﾝ （12:00〜17:00 土日祝休業） 0570-200-888",
-   "url": "https://pjsekai.sega.jp/colorfullive/6th-crossing/schedule-and-ticket.html",
-   "src": "world"
-  },
-  {
-   "date": "2026-12-27",
-   "start": "13:00",
-   "end": "15:30",
-   "venue": "GLION ARENA KOBE",
-   "cap": 10000,
-   "title": "【当日券販売あり】マーベル・スタジオ インフィニティ・サーガ コンサート・エクスペリエンス 2026",
-   "url": "https://www.totteikobe.jp/event/article/30847",
-   "performer": "栗田博文 / 関西フィルハーモニー管弦楽団",
-   "contact": "受付について一覧 ホーム イベント情報【当日券販売あり】マーベル・スタジオ インフィニティ・サーガ コンサート・エクスペリエンス 2026【当日券販売あり】マーベル・スタジオ インフィニティ・サーガ…",
-   "official": "https://www.koacreative.co.jp/marvel-isce/",
-   "open": "12:00",
-   "src": "glion"
-  },
-  {
-   "date": "2026-12-27",
-   "start": "15:00",
-   "end": "17:30",
-   "venue": "神戸サンボーホール",
-   "cap": 1000,
-   "title": "DRAGONGATEプロレス 神戸大会",
-   "sport": true,
-   "room": "2階 大展示場",
-   "contact": "DRAGONGATE株式会社",
-   "url": "https://kobe-sanbo.net/event/1770#hall",
-   "src": "sanbo"
-  },
-  {
-   "date": "2026-12-27",
-   "start": "18:00",
-   "end": "20:30",
-   "venue": "神戸国際会館こくさいホール",
-   "cap": 2000,
-   "title": "角松敏生 TOSHIKI KADOMATSU 45th Anniversary Live 〜御礼参り〜",
-   "url": "https://www.kih.co.jp/kokusaihall/event/detail/2236",
-   "performer": "角松敏生",
-   "price": "[全席指定] 11,000円",
-   "contact": "サウンドクリエーター https://www.sound-c.co.jp お電話でのお問い合わせ：06-6357-4400（平日 12:00〜15:00 ※祝日を除く） メールでのお問い合わせ：ht…",
-   "open": "17:00",
-   "src": "kih"
-  },
-  {
-   "date": "2026-12-27",
-   "start": "18:00",
-   "end": "20:30",
-   "venue": "神戸文化ホール 大ホール",
-   "cap": 2000,
-   "title": "神戸学院大学吹奏楽部 第50回定期演奏会",
-   "open": "17:30",
-   "price": "大人1,000円、中高生500円 自由席",
-   "contact": "神戸学院大学吹奏楽部 kguea006@kobegakuin.ac.jp",
-   "src": "bunka"
-  },
   {
    "date": "2026-12-31",
    "start": null,
@@ -99,6 +23,18 @@
    "url": "https://www.totteikobe.jp/event/article/34742",
    "contact": "受付について一覧 ホーム イベント情報【アリーナライトアップ：ホワイト】大晦日｜KOBEライトアップDAY【アリーナライトアップ：ホワイト】大晦日｜KOBEライトアップDAY2026.12.31 (…",
    "src": "glion"
+  },
+  {
+   "date": "2027-01-01",
+   "start": "14:05",
+   "end": "16:05",
+   "venue": "GLION ARENA KOBE",
+   "cap": 10000,
+   "title": "神戸ストークス vs 信州",
+   "sport": true,
+   "performer": "B.LEAGUE",
+   "url": "https://www.storks.jp/schedule/list/",
+   "src": "storks"
   },
   {
    "date": "2027-01-01",
@@ -175,6 +111,18 @@
    "tons": 34138,
    "url": "https://www.kobe-meriken.or.jp/terminal/eta/",
    "src": "ships"
+  },
+  {
+   "date": "2027-01-03",
+   "start": "14:05",
+   "end": "16:05",
+   "venue": "GLION ARENA KOBE",
+   "cap": 10000,
+   "title": "神戸ストークス vs 信州",
+   "sport": true,
+   "performer": "B.LEAGUE",
+   "url": "https://www.storks.jp/schedule/list/",
+   "src": "storks"
   },
   {
    "date": "2027-01-04",
@@ -888,6 +836,18 @@
    "src": "kih"
   },
   {
+   "date": "2027-01-26",
+   "start": "19:05",
+   "end": "21:05",
+   "venue": "GLION ARENA KOBE",
+   "cap": 10000,
+   "title": "神戸ストークス vs 京都",
+   "sport": true,
+   "performer": "B.LEAGUE",
+   "url": "https://www.storks.jp/schedule/list/",
+   "src": "storks"
+  },
+  {
    "date": "2027-01-27",
    "start": "13:00",
    "end": "15:30",
@@ -976,6 +936,18 @@
   },
   {
    "date": "2027-01-30",
+   "start": "14:05",
+   "end": "16:05",
+   "venue": "GLION ARENA KOBE",
+   "cap": 10000,
+   "title": "神戸ストークス vs 滋賀",
+   "sport": true,
+   "performer": "B.LEAGUE",
+   "url": "https://www.storks.jp/schedule/list/",
+   "src": "storks"
+  },
+  {
+   "date": "2027-01-30",
    "start": null,
    "end": null,
    "venue": "神戸文化ホール 中ホール",
@@ -984,6 +956,18 @@
    "price": "当日2,000円・自由席・関係者",
    "contact": "ヴィクトワールバレエ企画 06-6351-5224",
    "src": "bunka"
+  },
+  {
+   "date": "2027-01-31",
+   "start": "14:05",
+   "end": "16:05",
+   "venue": "GLION ARENA KOBE",
+   "cap": 10000,
+   "title": "神戸ストークス vs 滋賀",
+   "sport": true,
+   "performer": "B.LEAGUE",
+   "url": "https://www.storks.jp/schedule/list/",
+   "src": "storks"
   },
   {
    "date": "2027-01-31",
