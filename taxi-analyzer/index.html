@@ -621,6 +621,17 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .pd-grid > span.r{font-size:11px;color:var(--muted)}
 .pd-grid > span.pd-band{background:var(--accent-soft);margin:-3px;border-radius:7px;min-height:0}   /* 今日の曜日の行・今の時間の列の帯（マスの後ろ） */
 .pd-grid > span.c.now,.pd-grid > span.r.now{color:var(--accent)}
+.kb-h{margin-top:16px;font-weight:700}
+.kb{list-style:none;display:grid;gap:0;margin-top:4px}
+.kb li{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;align-items:baseline;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+.kb li:first-child{border-top:0}
+.kb .t{font-size:12px;color:var(--muted);font-weight:700}
+.kb .k{display:flex;flex-wrap:wrap;column-gap:6px;align-items:baseline;min-width:0}
+.kb .k b{font-size:14px;font-weight:800}
+.kb .k small{font-size:11px;color:var(--faint);white-space:nowrap}
+.kb .v{font-size:12px;color:var(--muted);white-space:nowrap}
+.kb .v i{font-style:normal;color:var(--faint)}
+.kb li.now .t,.kb li.now .k b{color:var(--accent)}
 .sp-list{list-style:none;display:grid;gap:0}
 .sp-list li{padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0}
 .sp-list li + li{border-top:1px solid var(--line)}
@@ -4766,6 +4777,24 @@ function kindEff(rides, effOf, perHour, minN = 3) {
   }
   return [...m.values()].filter(x => x.n >= minN).map(x => ({ ...x, eff: (x.s + perHour) / (x.min / 60 + 1) })).sort((a, b) => b.eff - a.eff);
 }
+// 時間帯ごとの乗せ方：乗せた時刻の時間帯（HEAT_BLOCKS）ごとに、乗せ方の1時間あたりを比べる
+//  ・1時間あたり ＝ 運賃 ÷（前の降車から次の降車までの時間。空車・待機・乗車を含む）
+//  ・少ない記録が上に来すぎないよう、その乗せ方の全時間の値へ寄せる（2時間ぶん）。5回未満の乗せ方は比べない
+//  ・2つ以上の乗せ方を比べられる時間帯だけ出す。1位と2位の差が5%未満なら「差は小さい」
+function kindByBlock(rides, effOf, perHour, blocks, minN = 5) {
+  const all = new Map(kindEff(rides, effOf, perHour, 1).map(x => [x.l, x.eff]));
+  return blocks.map(b => {
+    const m = new Map();
+    for (const r of rides) {
+      const e = effOf.get(r.id); if (!e) continue;
+      if (!b.hs.includes(new Date(r.start || r.ts).getHours())) continue;
+      const l = kindLabel(r.kind, r.app) || 'その他', x = m.get(l) || { l, n: 0, s: 0, min: 0 };
+      x.n++; x.s += earnOf(r); x.min += e.gap + e.ride; m.set(l, x);
+    }
+    const L = [...m.values()].filter(x => x.n >= minN).map(x => ({ ...x, eff: (x.s + 2 * (all.get(x.l) || perHour)) / (x.min / 60 + 2) })).sort((a, c) => c.eff - a.eff);
+    return { b, L, n: [...m.values()].reduce((a, x) => a + x.n, 0) };
+  }).filter(x => x.L.length >= 2);
+}
 /* ============================================================
    いま行くなら（営業中）：次にどこで乗せるかの候補を、あなたの記録から3つまで
    ・最後に降ろした場所が分かれば、その近く（800m、少なければ1.5km）で前後2時間に降ろした後の、同じ営業の次の乗車から
@@ -5034,7 +5063,12 @@ function renderAnalysis0() {
         <span class="bar"><i class="${i === 0 ? 'hi' : ''}" style="width:${(x.eff / keMax * 100).toFixed(1)}%"></i></span>
         <b class="num">${kv(Math.round(x.eff))}<small>/時</small></b></li>`).join('')}</ol>
     <div class="ana-note wrap">1時間あたりは空車・待機の時間も入れた額（前の降車から次の降車まで）</div>
-    <div class="ana-tip"></div>` : '<div class="ana-empty">乗車時刻のある記録が少ないです</div>';
+    <div class="ana-tip"></div>
+    ${(() => { const KB = kindByBlock(A.rides, effOf, perHour, HEAT_BLOCKS); if (!KB.length) return '';
+      const nowH = new Date().getHours();
+      return `<div class="vc-h kb-h">時間帯ごとの一番</div><ol class="kb">${KB.map(({ b, L }) => { const a = L[0], c = L[1], d = a.eff / c.eff - 1, now = b.hs.includes(nowH);
+        return `<li class="${now ? 'now' : ''}"><span class="t num">${b.label}時</span><span class="k"><b>${esc(a.l)}</b><small class="num">${kv(Math.round(a.eff))}/時・${a.n}回</small></span><span class="v num">${d < 0.05 ? '<i>差は小さい</i>' : `${esc(c.l)}より＋${Math.round(d * 100)}%`}</span></li>`; }).join('')}</ol>
+      <div class="ana-note wrap">乗せた時刻の時間帯ごと。5回以上ある乗せ方だけで比べ、少ない記録はその乗せ方の全時間の値へ寄せています。金色は今の時間帯</div>`; })()}` : '<div class="ana-empty">乗車時刻のある記録が少ないです</div>';
   const kindTake = KE.length >= 2 ? `${KE[0].l}が一番 ${kv(Math.round(KE[0].eff))}/時（${KE.at(-1).l}の${(KE[0].eff / KE.at(-1).eff).toFixed(1)}倍）` : KE.length ? `${KE[0].l} ${kv(Math.round(KE[0].eff))}/時` : '';
 
     // 「くわしく見る」：見出しの下に要点を1行、その下にグラフ（常に表示）
