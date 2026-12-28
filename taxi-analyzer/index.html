@@ -4171,7 +4171,9 @@ function renderLog0() {
   const no = new Map(st.rides.toSorted((a, b) => (a.start || a.ts) - (b.start || b.ts)).map((r, i) => [r.id, i + 1]));
   const top = (t1, t2, amt, cls, n) => `<div class="rc-top">${n ? `<span class="rc-no num ${n === '‖' ? 'p' : ''}">${n}</span>` : ''}<span class="rc-time num">${t1}<i>→</i>${t2}</span><span class="rc-amt num ${cls || ''}">${amt}</span></div>`;
   const route = (a, b) => `<div class="rc-route"><div class="rc-pl from">${esc(a)}</div><div class="rc-pl to">${esc(b)}</div></div>`;
-  list.innerHTML = items.map(({ r, p }) => p ? `
+  // 「この日の記録」の各乗車は、メーターの設定でも売上のまま（合計の行だけメーター）
+  const realOf = MV.real ? new Map(MV.real.map(x => [x.id, x])) : null;
+  list.innerHTML = items.map(({ r: r0, p }) => { const r = r0 && realOf ? realOf.get(r0.id) || r0 : r0; return p ? `
     <li><button class="rcard pause" data-pause="${p.ev.id}">
       ${top(hhmm(p.start), p.end ? hhmm(p.end) : '継続中', dur(p.ms), 'dur', '‖')}
       <div class="rc-meta"><span class="tag pause">${PL()}</span></div>
@@ -4181,7 +4183,7 @@ function renderLog0() {
       ${route(placeText(r.from), placeText(r.to))}
       <div class="rc-meta"><span class="tag ${r.pay === 'cash' ? 'cash' : ''}">${esc(payLabel(r.pay, r.app))}</span><span class="rc-kind">${esc(kindLabel(r.kind, r.app))}</span>${[r.fare.long || r.fare.handi ? '割引' : '', r.toll ? '高速 ' + yen(r.toll) : ''].filter(Boolean).map(x => `<span class="rc-flag">${x}</span>`).join('')}</div>
       ${r.memo ? `<div class="rc-memo">${esc(r.memo)}</div>` : ''}
-    </button></li>`).join('');
+    </button></li>`; }).join('');
 }
 
 /* ============================================================
