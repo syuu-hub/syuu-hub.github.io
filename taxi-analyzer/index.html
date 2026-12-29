@@ -2171,7 +2171,10 @@ const isUberName = name => /uber/i.test(name || '');
 // Uber の「それ以外の決済の時」の手数料は、Uber端末で足される手配料（メーターの合計には入らない）。運賃の内訳からは引かず、現金決済の日報で分ける
 const appFeeFor = (cfg, pay) => (pay === appPayKey(cfg) ? cfg.fee : isUberName(cfg.name) ? 0 : cfg.feeOther) || 0;
 const handleFeeFor = (cfg, pay) => (pay === appPayKey(cfg) ? cfg.handle : cfg.handleOther) || 0;   // 取扱手数料
-const feeInFor = () => true;   // 手数料はいつも売上に含める（売上外にしない）
+const feeInFor = () => true;
+// GO の配車：現金決済で配車して、途中で GO Pay に変えた乗車（payChg）は、手数料が現金の時と同じ（既定は アプリ手数料100＋取扱手数料100）
+const payChgOk = (cfg, pay) => !!cfg && isGo(cfg) && pay === appPayKey(cfg);
+const feePayOf = (cfg, pay, chg) => chg && payChgOk(cfg, pay) ? 'cash' : pay;   // 手数料はいつも売上に含める（売上外にしない）
 // 効率の計算に使う額：売上から高速代（売上に含めた分）を除く。売上・手取り・目標は高速代を含む売上のまま
 const earnOf = r => r.total - (r.toll && r.fare && r.fare.tollIn ? r.toll : 0);
 const tollOut = r => r.toll && !(r.fare && r.fare.tollIn) ? r.toll : 0;   // 売上外の高速代（以前の記録だけ。今は売上に含める）
@@ -4181,7 +4184,7 @@ function renderLog0() {
     <li><button class="rcard" data-ride="${r.id}">
       ${top(r.start ? hhmm(r.start) : '--:--', hhmm(r.ts), yen(r.total), '', no.get(r.id))}
       ${route(placeText(r.from), placeText(r.to))}
-      <div class="rc-meta"><span class="tag ${r.pay === 'cash' ? 'cash' : ''}">${esc(payLabel(r.pay, r.app))}</span><span class="rc-kind">${esc(kindLabel(r.kind, r.app))}</span>${[r.fare.long || r.fare.handi ? '割引' : '', r.toll ? '高速 ' + yen(r.toll) : ''].filter(Boolean).map(x => `<span class="rc-flag">${x}</span>`).join('')}</div>
+      <div class="rc-meta"><span class="tag ${r.pay === 'cash' ? 'cash' : ''}">${esc(payLabel(r.pay, r.app))}</span><span class="rc-kind">${esc(kindLabel(r.kind, r.app))}</span>${[r.fare.long || r.fare.handi ? '割引' : '', r.payChg ? 'GO Pay（手数料あり）' : '', r.toll ? '高速 ' + yen(r.toll) : ''].filter(Boolean).map(x => `<span class="rc-flag">${x}</span>`).join('')}</div>
       ${r.memo ? `<div class="rc-memo">${esc(r.memo)}</div>` : ''}
     </button></li>`; }).join('');
 }
@@ -5488,7 +5491,7 @@ function openEntry(rideId, shiftId) {
       editId: r.id, start: r.start, ts: r.ts,
       amount: r.total ? String(r.total + tollOut(r) + feeOut(r)) : '', app: r.app || null, noPickup: !!r.noPickup,
       handi: !!r.fare.handi,
-      pay: r.pay, kind: r.kind || 'street', ticket: r.ticket || null, toll: r.toll || 0, uberShown: r.uberShown != null ? r.uberShown : null,
+      pay: r.pay, kind: r.kind || 'street', ticket: r.ticket || null, toll: r.toll || 0, uberShown: r.uberShown != null ? r.uberShown : null, payChg: !!r.payChg,
       from: { ...(r.from || {}) }, to: { ...(r.to || {}) }, dirty: {},
     };
   } else {
@@ -5557,7 +5560,8 @@ function entryBreakdown() {
   const gross = entryTotal(), toll = E.toll || 0;
   const cfg = E.kind === 'app' && E.app && S.settings.apps.find(a => a.id === E.app.id);
   const pickup = (cfg || E.kind === 'radio') && !E.noPickup ? pickupFor(cfg) : 0;
-  const appFee = cfg ? appFeeFor(cfg, E.pay) : 0, handleFee = cfg ? handleFeeFor(cfg, E.pay) : 0;
+  const fp = feePayOf(cfg, E.pay, E.payChg);
+  const appFee = cfg ? appFeeFor(cfg, fp) : 0, handleFee = cfg ? handleFeeFor(cfg, fp) : 0;
   const net = gross - pickup - appFee - handleFee - toll;   // 割引後の運賃
   const feeIn = feeInFor(cfg, E.pay) && !!(appFee || handleFee);   // 手数料は売上に含める
   const { fare, long, handi } = solveFare(net, !!E.handi);   // 遠距離割は自動（設定の金額を超えた時だけ効く）
@@ -5694,6 +5698,11 @@ function renderEntry() {
        ...PAYS().filter(p => p.k !== 'cash' && p.k !== own && p.k !== 'app')]   // 汎用の「アプリ決済」は他アプリのものなので出さない
     : PAYS().filter(p => p.k !== 'app');   // アプリ決済は配車アプリを選んだ時だけ（GO Pay はいつでも選べる）
   if (!pays.some(p => p.k === E.pay)) pays.push({ k: E.pay, label: payLabel(E.pay, E.app) });   // 削除済みの決済で記録した乗車
+  // GO：現金決済で配車して途中で GO Pay に変えた乗車は、現金の時の手数料（既定200円）がかかる → 「GO Pay（¥200）」のボタン
+  if (E.kind === 'app' && payChgOk(ecfg, own)) {
+    const f = (appFeeFor(ecfg, 'cash') || 0) + (handleFeeFor(ecfg, 'cash') || 0), i = pays.findIndex(p => p.k === own);
+    if (f) pays.splice(i + 1, 0, { k: own, chg: true, label: payLabel(own, E.app), sub: `(+${f.toLocaleString()}円)` });
+  }
   $('#eTicketWrap').hidden = E.pay !== 'ticket';
   // Uberの現金決済：Uber端末の表示額から割引と日報の分け方を出す
   const eu = $('#eUber'), isUC = E.kind === 'app' && isUberApp(E.app) && E.pay === 'cash';
@@ -5713,7 +5722,7 @@ function renderEntry() {
     $('#eTicket').innerHTML = tks.map(t => `<button class="opt" data-ticket="${esc(t.id)}" aria-pressed="${!!E.ticket && E.ticket.id === t.id}"><span class="ell">${esc(t.name)}</span></button>`).join('') +
       '<button class="opt" data-ticket-add>＋ 追加</button>';
   }
-  $('#ePay').innerHTML = pays.map(p => `<button class="opt" data-pay="${p.k}" aria-pressed="${E.pay === p.k}"><span class="ell">${esc(p.label)}</span>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</button>`).join('');
+  $('#ePay').innerHTML = pays.map(p => `<button class="opt" data-pay="${p.k}"${p.chg ? ' data-chg="1"' : ''} aria-pressed="${E.pay === p.k && !!p.chg === (!!E.payChg && payChgOk(ecfg, E.pay))}"><span class="ell">${esc(p.label)}</span>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</button>`).join('');
   // 編集中の記録が削除済みアプリなら、その名前でボタンを残す
   const apps = S.settings.apps.slice();
   if (E.app && !apps.some(a => a.id === E.app.id)) apps.push({ ...E.app });
@@ -5845,6 +5854,7 @@ function saveEntry() {
   const memo = $('#eMemo').value.trim().replace(/\s+/g, ' ').slice(0, 60);
   const isUC = E.kind === 'app' && isUberApp(E.app) && E.pay === 'cash';
   const uberShown = isUC && E.uberShown != null ? E.uberShown : null;
+  const payChg = !!E.payChg && payChgOk(E.kind === 'app' && E.app && S.settings.apps.find(a => a.id === E.app.id), E.pay);
   if (uberShown != null && uberCashOf({}, entryTotal(), uberShown, E.app).disc < 0) { toast(`${E.app.name}の表示額がメーター合計＋${uberFee(E.app)}円より多くなっています`); return; }
   if (E.editId) {
     const r = S.rides.find(x => x.id === E.editId);
@@ -5853,6 +5863,7 @@ function saveEntry() {
     if (ticket) r.ticket = ticket; else delete r.ticket;
     if (E.toll) r.toll = E.toll; else delete r.toll;
     if (uberShown != null) r.uberShown = uberShown; else delete r.uberShown;
+    if (payChg) r.payChg = true; else delete r.payChg;
     if (memo) r.memo = memo; else delete r.memo;
     const fixed = fixPauseForRide(r);
     toast(fixed ? `修正しました（${PL()}を${hhmm(fixed)}で終了）` : '修正しました');
@@ -5860,14 +5871,14 @@ function saveEntry() {
     // 入力忘れの追加：その営業の時間内であること
     const sh = S.shifts.find(x => x.id === E.shiftId), endT = sh.end || Date.now();
     if (E.ts < sh.start || E.ts > endT || (E.start != null && E.start < sh.start)) { toast(`${toHM(sh.start)}〜${toHM(endT)}（営業時間内）で入力してください`); return; }
-    const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(E.kindTouched && E.kind === 'street' ? { kindManual: true } : {}), ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(uberShown != null ? { uberShown } : {}), ...(memo ? { memo } : {}) };
+    const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(E.kindTouched && E.kind === 'street' ? { kindManual: true } : {}), ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(uberShown != null ? { uberShown } : {}), ...(payChg ? { payChg } : {}), ...(memo ? { memo } : {}) };
     S.rides.push(ride);
     const fixed = fixPauseForRide(ride);
     toast(`${yen(total)} を${ymdShow(sh.start)}の営業に追加しました` + (fixed ? `・${PL()}は${hhmm(fixed)}まで` : ''));
   } else {
     const sh = curShift() || startShift();
     if (sh.status === 'off') { logEvent(sh, 'vacant', 'off'); sh.status = 'vacant'; sh.statusSince = Date.now(); }
-    const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(E.kindTouched && E.kind === 'street' ? { kindManual: true } : {}), ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(uberShown != null ? { uberShown } : {}), ...(memo ? { memo } : {}) };
+    const ride = { id: uid(), shiftId: sh.id, ts: E.ts, start: E.start, fare, total, noPickup, pay: E.pay, kind: E.kind, app: E.app, from: E.from, to: E.to, ...(E.kindTouched && E.kind === 'street' ? { kindManual: true } : {}), ...(ticket ? { ticket } : {}), ...(E.toll ? { toll: E.toll } : {}), ...(uberShown != null ? { uberShown } : {}), ...(payChg ? { payChg } : {}), ...(memo ? { memo } : {}) };
     S.rides.push(ride);
     if (E.pend) sh.pending = (sh.pending || []).filter(t => t !== E.pend && t.start !== E.pend.start);
     else sh.trip = null;
@@ -6908,7 +6919,7 @@ $('#wipeBtn').addEventListener('click', () => {
 mountKeypad($('#eKeys'), k => { E.amount = applyKey(E.amount, k); renderEntry(); });
 $('#ePay').addEventListener('click', e => {
   const b = e.target.closest('[data-pay]'); if (!b) return;
-  haptic(); E.pay = b.dataset.pay; E.payAuto = false;
+  haptic(); E.pay = b.dataset.pay; E.payChg = !!b.dataset.chg; E.payAuto = false;
   renderEntry();
 });
 $('#eNoPick').addEventListener('click', () => { haptic(); E.noPickup = !E.noPickup; renderEntry(); });
