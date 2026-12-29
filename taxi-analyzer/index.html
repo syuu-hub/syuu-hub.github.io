@@ -888,8 +888,6 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .opt[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--bg)}
 .opt[aria-pressed="true"] small{color:#3A414C}
 .opts.kind .opt,.opts.pay .opt{min-height:56px;font-size:15px}
-.pay-chg{width:100%;margin-top:10px;min-height:52px;flex-direction:row;gap:10px;justify-content:center}
-.pay-chg small{margin:0;font-variant-numeric:tabular-nums}
 .uber-shown{width:100%;margin-top:10px;min-height:56px;font-size:15px}
 .uber-shown small{font-variant-numeric:tabular-nums}
 .uber-shown.warn small{color:var(--danger,#FF453A)}
@@ -1709,7 +1707,6 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
             <div class="opts tk" id="eTicket"></div>
           </div>
           <!-- Uberの現金決済：Uber端末の表示額（割引があるとメーター＋手配料より少ない） -->
-          <button class="opt pay-chg" id="ePayChg" aria-pressed="false" hidden><span>現金から GO Pay に変更</span><small id="ePayChgSub"></small></button>
           <button class="opt uber-shown" id="eUber" hidden><span id="eUberT">表示額</span><small id="eUberSub"></small></button>
         </div>
         <div class="group">
@@ -4187,7 +4184,7 @@ function renderLog0() {
     <li><button class="rcard" data-ride="${r.id}">
       ${top(r.start ? hhmm(r.start) : '--:--', hhmm(r.ts), yen(r.total), '', no.get(r.id))}
       ${route(placeText(r.from), placeText(r.to))}
-      <div class="rc-meta"><span class="tag ${r.pay === 'cash' ? 'cash' : ''}">${esc(payLabel(r.pay, r.app))}</span><span class="rc-kind">${esc(kindLabel(r.kind, r.app))}</span>${[r.fare.long || r.fare.handi ? '割引' : '', r.payChg ? '現金→GO Pay' : '', r.toll ? '高速 ' + yen(r.toll) : ''].filter(Boolean).map(x => `<span class="rc-flag">${x}</span>`).join('')}</div>
+      <div class="rc-meta"><span class="tag ${r.pay === 'cash' ? 'cash' : ''}">${esc(payLabel(r.pay, r.app))}</span><span class="rc-kind">${esc(kindLabel(r.kind, r.app))}</span>${[r.fare.long || r.fare.handi ? '割引' : '', r.payChg ? 'GO Pay（手数料あり）' : '', r.toll ? '高速 ' + yen(r.toll) : ''].filter(Boolean).map(x => `<span class="rc-flag">${x}</span>`).join('')}</div>
       ${r.memo ? `<div class="rc-memo">${esc(r.memo)}</div>` : ''}
     </button></li>`; }).join('');
 }
@@ -5701,10 +5698,12 @@ function renderEntry() {
        ...PAYS().filter(p => p.k !== 'cash' && p.k !== own && p.k !== 'app')]   // 汎用の「アプリ決済」は他アプリのものなので出さない
     : PAYS().filter(p => p.k !== 'app');   // アプリ決済は配車アプリを選んだ時だけ（GO Pay はいつでも選べる）
   if (!pays.some(p => p.k === E.pay)) pays.push({ k: E.pay, label: payLabel(E.pay, E.app) });   // 削除済みの決済で記録した乗車
+  // GO：現金決済で配車して途中で GO Pay に変えた乗車は、現金の時の手数料（既定200円）がかかる → 「GO Pay（¥200）」のボタン
+  if (E.kind === 'app' && payChgOk(ecfg, own)) {
+    const f = (appFeeFor(ecfg, 'cash') || 0) + (handleFeeFor(ecfg, 'cash') || 0), i = pays.findIndex(p => p.k === own);
+    if (f) pays.splice(i + 1, 0, { k: own, chg: true, label: payLabel(own, E.app), sub: `${yen(f)}かかる` });
+  }
   $('#eTicketWrap').hidden = E.pay !== 'ticket';
-  // GO：現金で配車して途中で GO Pay に変えた時は、現金の時の手数料がかかる
-  { const ok = E.kind === 'app' && payChgOk(ecfg, E.pay), pc = $('#ePayChg'); pc.hidden = !ok;
-    if (ok) { const f = (appFeeFor(ecfg, 'cash') || 0) + (handleFeeFor(ecfg, 'cash') || 0); pc.setAttribute('aria-pressed', !!E.payChg); $('#ePayChgSub').textContent = `手数料 ${yen(f)}`; } }
   // Uberの現金決済：Uber端末の表示額から割引と日報の分け方を出す
   const eu = $('#eUber'), isUC = E.kind === 'app' && isUberApp(E.app) && E.pay === 'cash';
   eu.hidden = !isUC;
@@ -5723,7 +5722,7 @@ function renderEntry() {
     $('#eTicket').innerHTML = tks.map(t => `<button class="opt" data-ticket="${esc(t.id)}" aria-pressed="${!!E.ticket && E.ticket.id === t.id}"><span class="ell">${esc(t.name)}</span></button>`).join('') +
       '<button class="opt" data-ticket-add>＋ 追加</button>';
   }
-  $('#ePay').innerHTML = pays.map(p => `<button class="opt" data-pay="${p.k}" aria-pressed="${E.pay === p.k}"><span class="ell">${esc(p.label)}</span>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</button>`).join('');
+  $('#ePay').innerHTML = pays.map(p => `<button class="opt" data-pay="${p.k}"${p.chg ? ' data-chg="1"' : ''} aria-pressed="${E.pay === p.k && !!p.chg === (!!E.payChg && payChgOk(ecfg, E.pay))}"><span class="ell">${esc(p.label)}</span>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</button>`).join('');
   // 編集中の記録が削除済みアプリなら、その名前でボタンを残す
   const apps = S.settings.apps.slice();
   if (E.app && !apps.some(a => a.id === E.app.id)) apps.push({ ...E.app });
@@ -6918,10 +6917,9 @@ $('#wipeBtn').addEventListener('click', () => {
 
 // 入力シート
 mountKeypad($('#eKeys'), k => { E.amount = applyKey(E.amount, k); renderEntry(); });
-$('#ePayChg').addEventListener('click', () => { haptic(); E.payChg = !E.payChg; renderEntry(); });
 $('#ePay').addEventListener('click', e => {
   const b = e.target.closest('[data-pay]'); if (!b) return;
-  haptic(); E.pay = b.dataset.pay; E.payAuto = false;
+  haptic(); E.pay = b.dataset.pay; E.payChg = !!b.dataset.chg; E.payAuto = false;
   renderEntry();
 });
 $('#eNoPick').addEventListener('click', () => { haptic(); E.noPickup = !E.noPickup; renderEntry(); });
