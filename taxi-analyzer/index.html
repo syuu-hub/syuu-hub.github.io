@@ -5701,7 +5701,7 @@ function renderEntry() {
   // GO：現金決済で配車して途中で GO Pay に変えた乗車は、現金の時の手数料（既定200円）がかかる → 「GO Pay（¥200）」のボタン
   if (E.kind === 'app' && payChgOk(ecfg, own)) {
     const f = (appFeeFor(ecfg, 'cash') || 0) + (handleFeeFor(ecfg, 'cash') || 0), i = pays.findIndex(p => p.k === own);
-    if (f) pays.splice(i + 1, 0, { k: own, chg: true, label: payLabel(own, E.app), sub: `${yen(f)}かかる` });
+    if (f) pays.splice(i + 1, 0, { k: own, chg: true, label: payLabel(own, E.app), sub: `(+${f.toLocaleString()}円)` });
   }
   $('#eTicketWrap').hidden = E.pay !== 'ticket';
   // Uberの現金決済：Uber端末の表示額から割引と日報の分け方を出す
