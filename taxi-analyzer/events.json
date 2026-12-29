@@ -1,16 +1,16 @@
 {
- "updated": "2026-12-28",
+ "updated": "2026-12-29",
  "status": {
   "world": 13,
   "kih": 16,
-  "bunka": "error: fetch failed",
-  "kcc": "error: fetch failed",
+  "bunka": 32,
+  "kcc": 16,
   "vissel": 3,
   "storks": 5,
   "glion": 23,
   "npb": 0,
   "ships": 47,
-  "sanbo": "error: fetch failed"
+  "sanbo": 19
  },
  "events": [
   {
