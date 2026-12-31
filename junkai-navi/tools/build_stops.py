@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""巡回ナビ：タクシー乗り場・バス停の位置を OpenStreetMap から取り出す（地図にアイコンで出す）
+"""巡回ナビ：タクシー乗り場の位置を OpenStreetMap から取り出す（地図にアイコンで出す）
 
 使い方：python3 tools/build_stops.py 入力(.osm.pbf/.osm または Overpass の JSON) 出力.json [西,南,東,北]
 
-出力：{ bbox, taxi: [[経度, 緯度, 名前, 印, 営業時間]], bus: [[経度, 緯度, 名前]] }
+出力：{ bbox, taxi: [[経度, 緯度, 名前, 印, 営業時間]] }
   印：1 = 夜間の乗り場（名前・説明に「夜間・深夜」、または営業時間が夜だけ）
-タクシー乗り場（amenity=taxi）は点・線・面、バス停は highway=bus_stop か、バスの乗り場（public_transport=platform かつ bus=yes）
+タクシー乗り場（amenity=taxi）は点・線・面。バス停は使わない（地図が見づらくなるため）
 """
 import json
 import re
@@ -32,10 +32,6 @@ def is_night(t):
 def kind(t):
     if t.get('amenity') == 'taxi':
         return 'taxi'
-    if t.get('highway') == 'bus_stop':
-        return 'bus'
-    if t.get('public_transport') == 'platform' and t.get('bus') == 'yes':
-        return 'bus'
     return None
 
 
@@ -84,23 +80,19 @@ def main():
         items = [x for x in items if w <= x[1] <= e and s <= x[2] <= n]
     if zone:  # 営業区域の中だけ
         items = [x for x in items if zone.contains(x[1], x[2])]
-    taxi, bus, seen = [], [], set()
+    taxi, seen = [], set()
     for k, lon, lat, t in items:
         p = (round(lon, 5), round(lat, 5))
         if (k, p) in seen:  # 同じ所の重なり（点と面の両方で書かれている等）
             continue
         seen.add((k, p))
-        if k == 'taxi':
-            taxi.append([p[0], p[1], name_of(t), 1 if is_night(t) else 0, t.get('opening_hours', '')])
-        else:
-            bus.append([p[0], p[1], name_of(t)])
+        taxi.append([p[0], p[1], name_of(t), 1 if is_night(t) else 0, t.get('opening_hours', '')])
     taxi.sort()
-    bus.sort()
-    if len(taxi) < 5 or len(bus) < 50:
-        sys.exit(f'乗り場・バス停が少なすぎます（タクシー乗り場 {len(taxi)}・バス停 {len(bus)}）。地図データを確かめてください')
+    if len(taxi) < 5:
+        sys.exit(f'タクシー乗り場が少なすぎます（{len(taxi)}）。地図データを確かめてください')
     with open(dst, 'w', encoding='utf-8') as f:
-        json.dump({'bbox': bbox, 'taxi': taxi, 'bus': bus}, f, ensure_ascii=False, separators=(',', ':'))
-    print(f'タクシー乗り場 {len(taxi)}（夜間 {sum(x[3] for x in taxi)}）・バス停 {len(bus)}', file=sys.stderr)
+        json.dump({'bbox': bbox, 'taxi': taxi}, f, ensure_ascii=False, separators=(',', ':'))
+    print(f'タクシー乗り場 {len(taxi)}（夜間 {sum(x[3] for x in taxi)}）', file=sys.stderr)
 
 
 if __name__ == '__main__':

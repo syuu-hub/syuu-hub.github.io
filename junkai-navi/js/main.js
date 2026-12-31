@@ -1,24 +1,24 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=88';
-import { LocalRouterClient, HybridRouter } from './router.js?v=88';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=88';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=88';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=88';
-import { dropCategory, LIFE_JA } from './life.js?v=88';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=88';
-import { FixGate } from './fixgate.js?v=88';
-import { loadArea, HOME_MODES } from './zone.js?v=88';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=88';
-import { TodayLearner } from './today.js?v=88';
-import { isDispatch } from './dispatch.js?v=88';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=88';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=88';
-import { profText, manualProf } from './profile.js?v=88';
-import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=88';
-import { rideKey, mergeRides, addHours } from './learn.js?v=88';
-import { isOffDay } from './calendar.js?v=88';
-import { isDark, sunTimes, mapColors } from './theme.js?v=88';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=88';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=88';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=90';
+import { LocalRouterClient, HybridRouter } from './router.js?v=90';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=90';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=90';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=90';
+import { dropCategory, LIFE_JA } from './life.js?v=90';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=90';
+import { FixGate } from './fixgate.js?v=90';
+import { loadArea, HOME_MODES } from './zone.js?v=90';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=90';
+import { TodayLearner } from './today.js?v=90';
+import { isDispatch } from './dispatch.js?v=90';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=90';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=90';
+import { profText, manualProf } from './profile.js?v=90';
+import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=90';
+import { rideKey, mergeRides, addHours } from './learn.js?v=90';
+import { isOffDay } from './calendar.js?v=90';
+import { isDark, sunTimes, mapColors } from './theme.js?v=90';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=90';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=90';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -43,7 +43,7 @@ const cfg = Object.assign(
     waitMode: true, // ふだん配車が多い時間・エリアでは、配車を待つ走り方にする（js/dispatch.js）
     pickMode: 'demand', // 行き先の選び方：demand＝需要の高さ優先（初期設定）、nearest＝今いる所から近い需要エリア
     sheetCollapsed: false, // 巡回中の表示エリアをたたんでいるか
-    stopsOn: true, // タクシー乗り場・バス停を地図に出すか（出すだけ。巡回の行き先には入れない）
+    stopsOn: true, // タクシー乗り場を地図に出すか（出すだけ。巡回の行き先には入れない）
     hailOn: true, // ルート上の手上げの需要（橙の帯・手のマーク）を地図に出すか
     eco: false, // 省電力モード（平面の地図・解像度を下げる・短いアニメーション）
     theme: 'auto', // 画面の昼・夜：auto＝今いる所の日の入り〜日の出は夜、light＝昼、dark＝夜
@@ -238,7 +238,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=88', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=90', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -342,6 +342,9 @@ try {
 const empty = { type: 'FeatureCollection', features: [] };
 map.on('load', () => {
   mapThemed = null; applyTheme(); // 夜なら地図も暗く
+  // 元の地図のバス停の印・名前も出さない（駅・空港は残す。数が多く運転中に地図が見づらくなるため）
+  if (map.getLayer('poi_transit')) map.setFilter('poi_transit', ['match', ['get', 'class'], ['airport', 'rail'], true, false]);
+  for (const id of ['poi_r1', 'poi_r7', 'poi_r20']) if (map.getLayer(id)) { const f = map.getFilter(id); map.setFilter(id, ['all', ...(f ? [f] : []), ['!=', ['get', 'class'], 'bus']]); }
   // 地名を日本語優先に
   for (const layer of map.getStyle().layers) {
     if (layer.type !== 'symbol') continue;
@@ -390,31 +393,27 @@ map.on('load', () => {
   // 手上げの需要が多い所（ルートの先の、ひとかたまりごとの一番高い所。近い3か所）に手のマーク
   map.addLayer({ id: 'hail-hand', type: 'symbol', source: 'hailroute', filter: ['==', ['geometry-type'], 'Point'],
     layout: { visibility: hailVis, 'icon-image': 'hail-hand', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 17, ['match', ['get', 'level'], 2, 1.4, 1.15]], 'icon-allow-overlap': true } });
-  // タクシー乗り場・バス停（地図に出すだけ。巡回の行き先・需要には入れない）。地図の地名・お店のマークより上、右左折の矢印の下に描く
+  // タクシー乗り場（地図に出すだけ。巡回の行き先・需要には入れない）。バス停は使わない（数が多く地図が見づらいため）。地図の地名・お店のマークより上、右左折の矢印の下に描く
   // （地名より下に置くと、地名・お店のマークが先に場所を取って乗り場が隠れる）
-  // タクシー乗り場は広く見た時から（ズーム12〜）、数の多いバス停は近づいた時だけ（ズーム15〜）。乗り場の名前はズーム15〜
+  // タクシー乗り場は広く見た時から（ズーム12〜）。乗り場の名前はズーム15〜
   // 乗り場は青い「TAXI」の看板。今の需要度は外側の枠の色（低い：白・ふつう：黄・高い：橙）。夜間の乗り場は右上に月
-  // 重なり：巡回の番号・手上げの手・右左折の矢じりの所には乗り場・バス停を出さない（そちらを優先）。
-  //   乗り場どうし・バス停と重なる時は需要の高い乗り場を残す
+  // 重なり：巡回の番号・手上げの手・右左折の矢じりの所には乗り場を出さない（そちらを優先）。乗り場どうしが重なる時は需要の高い乗り場を残す
   const stopsVis = cfg.stopsOn === false ? 'none' : 'visible';
   // 文字の書体は地図（ベースの地図）の地名と同じものを使う（日本語が出るように）
   const stopFont = ((map.getStyle().layers.find((l) => l.layout && Array.isArray(l.layout['text-font'])) || {}).layout || {})['text-font'] || ['Noto Sans Regular'];
-  // 乗り場とバス停は同じ大きさ（需要の高い乗り場は枠の色と太さで分かる）
+  // 需要の高い乗り場は枠の色と太さで分かる
   const STOP_SIZE = ['interpolate', ['linear'], ['zoom'], 12, 0.7, 17, 1.1];
   map.addSource('stops', { type: 'geojson', data: empty });
-  // バス停を先に（下に）置き、乗り場をその上に（上の層から場所を取るので、重なる時は乗り場が残る）
-  map.addLayer({ id: 'stops-bus', type: 'symbol', source: 'stops', minzoom: 15, filter: ['==', ['get', 'kind'], 'bus'],
-    layout: { visibility: stopsVis, 'icon-image': 'stop-bus', 'icon-size': STOP_SIZE, 'icon-padding': 1 } }, 'turn-casing');
-  map.addLayer({ id: 'stops-taxi', type: 'symbol', source: 'stops', minzoom: 12, filter: ['!=', ['get', 'kind'], 'bus'],
+  map.addLayer({ id: 'stops-taxi', type: 'symbol', source: 'stops', minzoom: 12,
     layout: { visibility: stopsVis, 'symbol-sort-key': ['get', 'sort'], 'icon-padding': 1,
       'icon-image': ['concat', ['match', ['get', 'kind'], 'taxi-night', 'stop-taxi-night-', 'stop-taxi-'], ['to-string', ['get', 'lv']]],
       'icon-size': STOP_SIZE,
       'text-field': ['step', ['zoom'], '', 15, ['get', 'name']], 'text-size': 12, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-optional': true, 'text-font': stopFont },
     paint: { 'text-color': '#3a2c00', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } }, 'turn-casing');
-  for (const id of ['stops-taxi', 'stops-bus']) {
+  for (const id of ['stops-taxi']) {
     map.on('click', id, (e) => { const f = e.features && e.features[0]; if (f) toast(stopText(f.properties), 5000); });
   }
-  // 巡回の番号（HTMLのマーカー）の場所を、見えない記号で押さえる（その下の乗り場・バス停を隠す）
+  // 巡回の番号（HTMLのマーカー）の場所を、見えない記号で押さえる（その下の乗り場を隠す）
   map.addSource('tourblock', { type: 'geojson', data: empty });
   map.addLayer({ id: 'tour-block', type: 'symbol', source: 'tourblock',
     layout: { 'icon-image': 'tour-block', 'icon-allow-overlap': true }, paint: { 'icon-opacity': 0 } });
@@ -484,21 +483,10 @@ function addArrowImages() {
   const taxiNightImgs = LV.map(([ring, w]) => make((x, s) => { sign(x, s, ring, w); moon(x, s); }, 64));
   // 巡回の番号の場所を押さえる見えない四角（番号の丸 約28px）
   const block = make(() => {}, 60);
-  // バス停：丸い板（バス停の標識のように）。青に白いバス。乗り場（四角）と形で見分ける
-  const bus = make((x, s) => {
-    const u = s / 64;
-    x.beginPath(); x.arc(s / 2, s / 2, 30.5 * u, 0, Math.PI * 2); x.fillStyle = '#ffffff'; x.fill(); x.lineWidth = 1.5 * u; x.strokeStyle = 'rgba(0,0,0,.45)'; x.stroke();
-    x.beginPath(); x.arc(s / 2, s / 2, 26.5 * u, 0, Math.PI * 2); x.fillStyle = '#0072b2'; x.fill();
-    x.fillStyle = '#ffffff'; x.fillRect(19 * u, 15 * u, 26 * u, 29 * u);
-    x.fillStyle = '#0072b2'; x.fillRect(22 * u, 19 * u, 20 * u, 10 * u); // 窓
-    x.fillRect(22 * u, 35 * u, 5 * u, 3 * u); x.fillRect(37 * u, 35 * u, 5 * u, 3 * u); // ライト
-    x.fillStyle = '#ffffff'; x.fillRect(20 * u, 44 * u, 6 * u, 5 * u); x.fillRect(38 * u, 44 * u, 6 * u, 5 * u); // 車輪
-  }, 64);
   try {
     taxiImgs.forEach((im, i) => map.addImage(`stop-taxi-${i}`, im, { pixelRatio: 2 }));
     taxiNightImgs.forEach((im, i) => map.addImage(`stop-taxi-night-${i}`, im, { pixelRatio: 2 }));
     map.addImage('tour-block', block, { pixelRatio: 2 });
-    map.addImage('stop-bus', bus, { pixelRatio: 2 });
     map.addImage('turn-head', head, { pixelRatio: 2 });
     map.addImage('hail-hand', hand, { pixelRatio: 2 });
   } catch { /* 地図が使えない端末 */ }
@@ -562,7 +550,7 @@ function drawTourBlock() {
   if (src) src.setData({ type: 'FeatureCollection', features: tourCenters.map((c) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } })) });
 }
 
-// ===== タクシー乗り場・バス停 =====
+// ===== タクシー乗り場 =====
 // 乗り場の色（需要度）は、日報の「乗り場」の乗車（今の時刻・曜日に近いほど重い）から。無ければその場所の需要エリアの強さから
 let stopsData = null;
 function drawStops() {
@@ -1965,10 +1953,10 @@ const setHail = (on) => {
 };
 $('btn-hail').onclick = () => { setHail(cfg.hailOn === false); save(); };
 $('btn-hail').classList.toggle('on', cfg.hailOn !== false);
-// タクシー乗り場・バス停の表示・非表示（初期は表示）
+// タクシー乗り場の表示・非表示（初期は表示）
 const setStops = (on) => {
   cfg.stopsOn = on;
-  for (const id of ['stops-taxi', 'stops-bus']) if (map.getLayer && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  for (const id of ['stops-taxi']) if (map.getLayer && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   $('btn-stops').classList.toggle('on', on);
 };
 $('btn-stops').onclick = () => { setStops(cfg.stopsOn === false); save(); };
