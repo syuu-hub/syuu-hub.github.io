@@ -14,9 +14,9 @@
 //  ・「配車が多い時間」：空車で走った時間あたりの配車の数が、1日の平均以上（日報に空車の時間が無い時は、配車の時刻の集まり具合で）
 //  ・「配車が多いエリア」：その時刻の配車のうち SHARE 以上が、中心から半径 R_M の中で、MIN_RIDES 件分以上。
 //    そのうち同じ日の種類（平日／休日）の配車が MIN_SAME 件分以上（平日の記録だけで休日に待たない）
-import { rideType } from './csv.js?v=90';
-import { isOffDay } from './calendar.js?v=90';
-import { haversine } from './geo.js?v=90';
+import { rideType } from './csv.js?v=91';
+import { isOffDay } from './calendar.js?v=91';
+import { haversine } from './geo.js?v=91';
 
 export const WAIT = { R_M: 1000, H_M: 500, ST: 60, MIN_RIDES: 3, MIN_SAME: 2, SHARE: 0.3, MIN_REL: 1, GO_M: 3000, ZIG: 0.4, STEP_M: 250, MAIN_SEC: 0.12, OTHER_DAY: 0.3 };
 // 配車の乗車（アプリ配車・無線。予約は時刻を決めて迎えに行くので入れない）
