@@ -5,6 +5,10 @@ import { DemandEngine } from '../js/demand.js';
 import { EndlessNavigator } from '../js/navcore.js';
 import { haversine, destination } from '../js/geo.js';
 import { isOffDay } from '../js/calendar.js';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { parseGraph } from '../js/roadgraph.js';
+import { LocalRouter } from '../js/localrouter.js';
 DemandEngine.useStreets = false;
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'OK: ' : 'NG: ') + m); if (!c) fails++; };
@@ -55,7 +59,7 @@ ok(!isDispatch({ kind: '流し', app: '', lat: 1, lng: 1 }) && !isDispatch({ kin
   for (let i = 0; i < 12; i++) { p = zigzagPoint(z, p, st); pts.push(p); }
   const ns = pts.map((q) => Math.sign(q[1] - SAN[1]));
   ok(ns.every((v, i) => i === 0 || v === -ns[i - 1]), '北 → 南 → 北 … と交互');
-  ok(pts.every((q) => haversine(q, SAN) <= WAIT.R_M), '範囲（半径1km）から出ない');
+  ok(pts.every((q) => haversine(q, SAN) <= WAIT.R_M * WAIT.ZIG * 1.5), `配車の多い所の真ん中の近く（約${Math.round(WAIT.R_M * WAIT.ZIG)}m）で回り、範囲の端まで行かない`);
   const xs = new Set(pts.map((q) => q[0].toFixed(4)));
   ok(xs.size >= 5, `1回ごとに東西にずらす（同じ道ばかり走らない。${xs.size}本の筋）`);
 }
@@ -86,6 +90,19 @@ ok(!isDispatch({ kind: '流し', app: '', lat: 1, lng: 1 }) && !isDispatch({ kin
   now = wd(11).getTime();
   const p2 = await nav.candidatePlans('initial', start).catch(() => null);
   ok(!nav.waitTarget(start, true) && (!p2 || !p2.length || !p2[0][0].wait), '11時（配車が少ない）：ふつうの巡回に戻る');
+}
+// ⑤ 大通りに沿って走らないルート（神戸の道路網）
+{
+  const b = gunzipSync(readFileSync(new URL('../data/kobe-roads.bin.gz', import.meta.url)));
+  const rt = new LocalRouter(parseGraph(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
+  for (const [a, c, nm] of [[[135.192, 34.701], [135.199, 34.6915], '三宮の北 → 南東'], [[135.180, 34.688], [135.189, 34.696], '元町の南西 → 北東']]) {
+    const n = rt.routeSync({ point: a, heading: null }, c, { alternates: 0 })[0], k = rt.routeSync({ point: a, heading: null }, c, { alternates: 0, calm: true })[0];
+    ok(k.mainM < n.mainM * 0.5 && k.time < n.time * 1.5, `${nm}：大通りに沿って走る長さ ${Math.round(n.mainM)}m → ${Math.round(k.mainM)}m（時間 ${Math.round(n.time)}秒 → ${Math.round(k.time)}秒）`);
+  }
+  const nav = new EndlessNavigator({ router: {}, demand: new DemandEngine(), now: () => 0, settings: {} });
+  const r = { maneuvers: [], mainM: 500 };
+  const e0 = nav.routeEffortSec(r); nav._calm = true; const e1 = nav.routeEffortSec(r);
+  ok(Math.abs(e1 - e0 - 60) < 1e-9, 'ルート案の比べ：待つ走り方の間は、大通りに沿って500m走る案を1分ぶん減点');
 }
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS');
 process.exit(fails ? 1 : 0);

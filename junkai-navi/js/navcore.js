@@ -5,9 +5,9 @@
 // ・需要の小さな変化では切り替えない（ヒステリシス＋最小間隔）
 // ・候補のエリアが複数あるときは、近くの需要エリアをつないで「通り抜ける」ルートにする（巡回ツアー）
 // ・ゴールは作らない：ルートの先が短くなる前に、今のルートの終わりから次のポイントを計算して後ろにつなぎ続ける
-import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=86';
-import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=86';
-import { WAIT, zigzagPoint } from './dispatch.js?v=86';
+import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=87';
+import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=87';
+import { WAIT, zigzagPoint } from './dispatch.js?v=87';
 
 export const DEFAULTS = {
   commitSec: 30, // 確定区間（秒）
@@ -481,7 +481,10 @@ export class EndlessNavigator {
         const via = tour.slice(0, -1).map((a) => a.center);
         let routes;
         try {
-          routes = await this.router.route({ point: start.point, heading: start.bearing }, dest.center, via.length ? { via } : undefined);
+          // 配車を待つ走り方：大通りに沿って走らないルート（calm）
+          const ro = { ...(via.length ? { via } : {}), ...(dest.wait ? { calm: true } : {}) };
+          routes = await this.router.route({ point: start.point, heading: start.bearing }, dest.center, Object.keys(ro).length ? ro : undefined);
+          this._calm = !!dest.wait;
         } catch (e) {
           lastErr = e;
           // 通信の問題の時は行き先のせいではないので、行き先を外さない
@@ -565,6 +568,8 @@ export class EndlessNavigator {
     const acts = r.maneuvers.filter((m) => m.action);
     let sec = acts.length * 15 + acts.filter((m) => m.right).length * 20 + acts.filter((m) => m.uturn).length * 400;
     for (let i = 1; i < acts.length; i++) if (acts[i].at - acts[i - 1].at < 100) sec += 60;
+    // 配車を待つ走り方：大通りに沿って走る長さ1mあたり WAIT.MAIN_SEC 秒（500mで約1分）
+    if (this._calm) sec += (r.mainM || 0) * WAIT.MAIN_SEC;
     return sec;
   }
 

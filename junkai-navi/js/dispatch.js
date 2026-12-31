@@ -7,16 +7,18 @@
 //  ・同じ範囲の中を小さく回ると、どの方向の依頼にも近い（大通りを一方向へ流すと、後ろの依頼は着くまでが長い）
 //  ・神戸は東西に細長く、大通り（国道2号・43号・山手幹線）は東西に通る。南北に動くと、短い距離で何本もの大通りを渡れる
 //    （南北のジグザグは乗務員の経験。効き目は、空車になってから配車が来るまでの時間で確かめる）
+//  ・大通りには中央分離帯のある所が多く、沿って走ると反対側の依頼へは回り込みが要る。待つ間のルートは、大通りに沿って
+//    走らない（横切るだけ）ようにする（js/localrouter.js の calm。大通りの辺を3倍遅いとみなし、ルート案の比べでも沿って走る長さを減点）
 // 決め方（営業ログから。決め打ちの場所は使わない）
 //  ・今の時刻の前後（幅 ST 分）・同じ日の種類（平日／休日）の配車の乗車を重く数え、乗車地の密度（幅 H_M）が一番高い所を中心にする
 //  ・「配車が多い時間」：空車で走った時間あたりの配車の数が、1日の平均以上（日報に空車の時間が無い時は、配車の時刻の集まり具合で）
 //  ・「配車が多いエリア」：その時刻の配車のうち SHARE 以上が、中心から半径 R_M の中で、MIN_RIDES 件分以上。
 //    そのうち同じ日の種類（平日／休日）の配車が MIN_SAME 件分以上（平日の記録だけで休日に待たない）
-import { rideType } from './csv.js?v=86';
-import { isOffDay } from './calendar.js?v=86';
-import { haversine } from './geo.js?v=86';
+import { rideType } from './csv.js?v=87';
+import { isOffDay } from './calendar.js?v=87';
+import { haversine } from './geo.js?v=87';
 
-export const WAIT = { R_M: 1000, H_M: 500, ST: 60, MIN_RIDES: 3, MIN_SAME: 2, SHARE: 0.3, MIN_REL: 1, GO_M: 3000, ZIG: 0.7, STEP_M: 300, OTHER_DAY: 0.3 };
+export const WAIT = { R_M: 1000, H_M: 500, ST: 60, MIN_RIDES: 3, MIN_SAME: 2, SHARE: 0.3, MIN_REL: 1, GO_M: 3000, ZIG: 0.4, STEP_M: 250, MAIN_SEC: 0.12, OTHER_DAY: 0.3 };
 // 配車の乗車（アプリ配車・無線。予約は時刻を決めて迎えに行くので入れない）
 export const isDispatch = (r) => rideType(r) === 'app' && !/予約/.test(r.kind || '') && Number.isFinite(r.lat) && Number.isFinite(r.lng);
 const todOf = (t) => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
@@ -77,7 +79,9 @@ export function waitZone(rides, now, { rate = null } = {}) {
   return { key: `${center[0].toFixed(3)},${center[1].toFixed(3)}`, center, r: WAIT.R_M, n, share, rel, name };
 }
 
-// 次に向かうジグザグの点：今いる所が範囲の中心より北なら南へ、南なら北へ（範囲の ZIG の所まで）。
+// 次に向かうジグザグの点：今いる所が範囲の中心より北なら南へ、南なら北へ（範囲の ZIG＝4割、約400m の所まで）。
+// 配車は「迎えに着くまでの時間が一番短い車」に打診される（GO は車両の向き・迎車ルートなどを点数にする）ので、
+// 範囲の端まで行かず、配車の多い所の真ん中の近くで回る（端にいると、反対側の依頼までが長い）。
 // 1回ごとに東か西へ STEP_M ずらし、範囲の端（ZIG）まで行ったら向きを変える（同じ道ばかり走らない）
 // st：{ ew: 1|−1 }（呼ぶたびに書きかえる）
 export function zigzagPoint(zone, p, st) {
@@ -85,6 +89,6 @@ export function zigzagPoint(zone, p, st) {
   const x = (p[0] - c[0]) * kx, y = (p[1] - c[1]) * ky, lim = WAIT.ZIG * zone.r;
   const ns = y >= 0 ? -1 : 1;
   let nx = x + st.ew * WAIT.STEP_M;
-  if (Math.abs(nx) > lim) { st.ew = -st.ew; nx = Math.max(-lim, Math.min(lim, x + st.ew * WAIT.STEP_M)); }
+  if (Math.abs(nx) >= lim) { nx = Math.sign(nx) * lim; st.ew = -st.ew; } // 端で止めて、次から逆へ（筋が毎回ずれる）
   return [c[0] + nx / kx, c[1] + (ns * lim) / ky];
 }
