@@ -5,8 +5,9 @@
 // ・需要の小さな変化では切り替えない（ヒステリシス＋最小間隔）
 // ・候補のエリアが複数あるときは、近くの需要エリアをつないで「通り抜ける」ルートにする（巡回ツアー）
 // ・ゴールは作らない：ルートの先が短くなる前に、今のルートの終わりから次のポイントを計算して後ろにつなぎ続ける
-import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=85';
-import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=85';
+import { haversine, bearing, angleDiff, destination, cumulative, snapToRoute, pointAt, sliceRoute, sampleLine } from './geo.js?v=86';
+import { nearestUtility, expectedRevenueRate, CIRCUITY, tourRate, travelMinutes } from './demand.js?v=86';
+import { WAIT, zigzagPoint } from './dispatch.js?v=86';
 
 export const DEFAULTS = {
   commitSec: 30, // 確定区間（秒）
@@ -30,6 +31,7 @@ export const DEFAULTS = {
   passM: 250, // エリアの中心からこの距離以内を通ったら「通過」
   pickMode: 'demand', // 行き先の選び方：'demand'＝需要の高さ優先（空車の時間あたりの期待収入。初期設定）、'nearest'＝今いる所から近い需要エリア順
   revisitMin: 60, // 回ったエリア（とその近く）は、この時間は行き先にしない
+  waitMode: true, // ふだん配車が多い時間・エリアでは、その範囲の中を南北にジグザグに走って配車を待つ（js/dispatch.js）
   trackMin: 45, // 走った道を覚えておく時間（同じ道を何度も通らないように）
   maxOverlap: 0.4, // 新しい区間のうち、最近走った道と重なる割合がこれを超えるルートは使わない（他の案があれば）
   poorAccuracyM: 60, // これより精度の悪いGPS（ビル街・トンネル）は、ルートから外れた判定に使わない
@@ -218,6 +220,13 @@ export class EndlessNavigator {
     if (this.now() - this.lastPlanAt > this.s.replanMs && this.target) {
       const c = this.commitAlong();
       const start = pointAt(this.route, c);
+      // 配車を待つ走り方：待つ時間・エリアでなくなったらふつうの巡回へ。ふつうの巡回中に待つ時間・エリアになったら待つ走り方へ
+      if (this.target.wait) {
+        if (!this.waitTarget(start, true)) return void this.plan('switch');
+        this.lastPlanAt = this.now();
+        return;
+      }
+      if (this.waitTarget(start, true)) return void this.plan('switch');
       const ranked = this.rankFrom(start.point, start.bearing);
       const remain = this.tourRemaining();
       const inTour = new Set(remain.map((a) => a.key));
@@ -370,6 +379,8 @@ export class EndlessNavigator {
     // 近づくにつれて増やす：先へつなぐ時（今のルートの終わりが近づいた時）は1か所ずつ足す。
     // そのたびに、その時の需要で選ぶ（はじめから先まで決めない）
     const maxStops = mode === 'extend' ? 1 : Math.max(1, Math.round(this.s.tourMax || 1));
+    // 配車を待つ走り方：ふだん配車が多い時間・エリアなら、その範囲の中のジグザグの点へ（範囲の外なら、範囲の中心へ）
+    if (!preferred) { const w = this.waitTarget(start); if (w) return [[w]]; }
     let firsts = preferred;
     if (!firsts) {
       const exclude = mode === 'extend' ? old : new Set();
@@ -404,6 +415,24 @@ export class EndlessNavigator {
     if (tour.length > 1) plans.push(tour);
     for (const a of firsts.slice(0, 2)) plans.push([a]);
     return plans;
+  }
+
+  // 配車を待つ走り方の次の行き先（待つ時間・エリアでなければ null）。check：今も待つ時間・エリアかを見るだけ（ジグザグの向きを変えない）
+  waitTarget(start, check = false) {
+    if (!this.s.waitMode || !this.demand.waitZoneAt) return null;
+    const z = this.demand.waitZoneAt(this.now());
+    if (!z) { this.wait = null; return null; }
+    const ao = this.areaOpts || {};
+    if (ao.zone && !ao.zone.contains(z.center)) return null; // 営業区域の外
+    if (ao.home && ao.homeMode && ao.homeMode !== 'off' && this.demand.homeDist(ao.home, z.center) > 0) return null; // 拠点エリアの外
+    const d = haversine(start.point, z.center);
+    if (d > WAIT.GO_M + z.r) return null; // 遠い時は、ふつうの巡回（需要エリアとして選ばれれば向かう）
+    if (check) return z;
+    if (!this.wait || this.wait.key !== z.key) this.wait = { key: z.key, ew: 1, n: 0 };
+    const name = `配車待ち（${z.name ? `${z.name}周辺` : '配車の多い所'}）`;
+    const area = (center, go) => ({ key: `wait:${z.key}:${this.wait.n++}`, center, name, wait: true, go, score: 0, dens: 0, fare: 1, why: { wait: z } });
+    if (d > z.r) return area(z.center, true);
+    return area(zigzagPoint(z, start.point, this.wait), false);
   }
 
   // 休止：案内を止め、計算中のルートは届いても使わない
