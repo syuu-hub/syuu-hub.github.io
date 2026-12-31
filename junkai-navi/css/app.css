@@ -183,6 +183,9 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: 0 0 auto; }
 .b-dist { font-size: 36px; line-height: 44px; font-weight: 600; }
 .b-unit { font-size: 0.7em; margin-left: 1px; letter-spacing: 0; }
 .b-street { font-size: 18px; line-height: 24px; font-weight: 500; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 曲がる所が近い時：明るい緑（夜でもまぶしすぎない明るさ） */
+.banner-main.near { background: #1e7d4a; transition: background .3s; }
+.banner-main.near + .b-then { background: #145c36; }
 .b-then { display: flex; align-items: center; gap: 8px; background: #0a3b24; color: #fff; padding: 8px 20px; font-size: 16px; font-weight: 600; width: max-content; border-radius: 0 0 var(--r-l) var(--r-l); }
 .b-then-icon { width: 24px; height: 24px; display: inline-block; }
 
@@ -190,7 +193,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: 0 0 auto; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(128px + var(--sat)); z-index: 40; background: var(--md-inverse-surface); color: var(--md-inverse-on-surface); padding: 14px 16px; border-radius: var(--r-xs); font-size: 14px; line-height: 20px; max-width: min(560px, calc(100vw - 32px)); width: max-content; box-shadow: var(--el-3); }
 
 /* ===== 中央に戻す（拡張FAB） ===== */
-.recenter { position: fixed; right: var(--edge); bottom: calc(212px + var(--sab)); z-index: 9; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 20px 0 16px; border: 0; border-radius: var(--r-l); background: var(--md-primary-container); color: var(--md-on-primary-container); font-size: 14px; font-weight: 600; box-shadow: var(--el-3); overflow: hidden; }
+.recenter { position: fixed; right: var(--edge); bottom: calc(var(--sheet-h, 252px) + 48px); z-index: 9; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 20px 0 16px; border: 0; border-radius: var(--r-l); background: var(--md-primary-container); color: var(--md-on-primary-container); font-size: 14px; font-weight: 600; box-shadow: var(--el-3); overflow: hidden; }
 .recenter svg { width: 24px; height: 24px; }
 .recenter svg path { fill: currentColor; }
 
@@ -202,9 +205,12 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: 0 0 auto; }
 /* 近接：状態と次の行き先を1行に、補足をすぐ下に、操作は間をあけて下に */
 .sheet-row1 { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .s-mode { flex: 0 0 auto; height: 32px; padding: 0 12px; border-radius: var(--r-s); display: inline-flex; align-items: center; background: var(--md-primary-container); color: var(--md-on-primary-container); font-size: 16px; font-weight: 600; }
+.s-mode.waiting { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
 .s-mode.riding { background: var(--md-error-container); color: var(--md-on-error-container); }
 .s-target { font-size: 16px; line-height: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sheet-row2 { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--md-on-surface-variant); font-size: 16px; line-height: 22px; margin: 8px 0 20px; }
+#s-meta { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#s-meta.hail { color: var(--demand-text); font-weight: 600; }
 .s-level { flex: 0 0 auto; color: var(--demand-text); font-size: 16px; letter-spacing: 1px; font-weight: 600; }
 /* 操作：アイコン＋ラベル（反復：4つとも同じ形、対比：休止だけ色付き、終了はエラー色） */
 .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
@@ -216,6 +222,8 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: 0 0 auto; }
 .tile-primary .ti { background: var(--md-primary-container); color: var(--md-on-primary-container); }
 .tile.on .ti { background: var(--demand-container); color: var(--on-demand-container); }
 .tile-danger .ti { color: var(--md-error); }
+.tile-danger.armed .ti { background: var(--md-error); color: var(--md-on-error); }
+.tile-danger.armed { color: var(--md-error); white-space: nowrap; letter-spacing: 0; font-size: 13px; }
 .tile .ic-play { display: none; }
 .tile.riding .ic-pause { display: none; }
 .tile.riding .ic-play { display: block; }
@@ -224,8 +232,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: 0 0 auto; }
 .sheet.collapsed { padding-bottom: calc(12px + var(--sab)); }
 .sheet.collapsed .sheet-row2, .sheet.collapsed .tiles { display: none; }
 .sheet.collapsed .s-target { font-size: 16px; }
-body.sheet-collapsed .recenter { bottom: calc(92px + var(--sab)); }
-body.sheet-collapsed .maplibregl-ctrl-bottom-right { bottom: calc(80px + var(--sab)); }
+body.sheet-collapsed .recenter { bottom: calc(var(--sheet-h, 72px) + 48px); }
 
 /* ===== 自車・ポイントの印 ===== */
 .puck { width: 44px; height: 44px; }
@@ -314,7 +321,22 @@ body.eco .target-dot::after, body.eco .tour-dot.next::after { animation: none; d
 
 /* ===== 地図の表記 ===== */
 .maplibregl-ctrl-attrib { font-size: 10px; }
-.maplibregl-ctrl-bottom-right { bottom: calc(268px + var(--sab)); }
+.maplibregl-ctrl-bottom-right { bottom: calc(var(--sheet-h, 252px) + 8px); }
+body.sheet-collapsed .maplibregl-ctrl-bottom-right { bottom: calc(var(--sheet-h, 72px) + 8px); }
+.maplibregl-ctrl-attrib.maplibregl-compact { opacity: .7; }
+
+/* ===== 横向き（ダッシュボードに横で付ける時）：案内と表示エリアを左に寄せ、右の地図を広く ===== */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 520px) {
+  #banner { right: auto; width: calc(min(400px, 42vw) - 24px); }
+  .banner-main { min-height: 72px; padding: 10px 16px; }
+  .b-icon { width: 48px; height: 48px; flex-basis: 48px; }
+  .b-dist { font-size: 30px; line-height: 36px; }
+  .sheet { right: auto; width: min(400px, 42vw); margin: 0; }
+  .sheet-row2 { margin: 6px 0 12px; }
+  .maplibregl-ctrl-bottom-right, body.sheet-collapsed .maplibregl-ctrl-bottom-right { bottom: calc(8px + var(--sab)); }
+  .recenter, body.sheet-collapsed .recenter { bottom: calc(16px + var(--sab)); }
+  .toast { left: calc(min(400px, 42vw) + 50% - min(200px, 21vw)); }
+}
 
 /* ===== 登録地点の一覧（M3 リスト・カード） ===== */
 .pl-count { font-size: 14px; color: var(--md-on-surface-variant); font-weight: 500; margin-left: 4px; }

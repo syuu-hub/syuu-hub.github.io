@@ -1,12 +1,12 @@
-// タクシー乗り場・バス停（地図にアイコンで出すだけ。巡回の行き先・需要には入れない）
+// タクシー乗り場（地図にアイコンで出すだけ。巡回の行き先・需要には入れない）。バス停は使わない
 // data/kobe-stops.json は GitHub Actions が週1回 OpenStreetMap から作る（tools/build_stops.py）
-//   { bbox, taxi: [[経度, 緯度, 名前, 夜間なら1, 営業時間]], bus: [[経度, 緯度, 名前]] }
-import { fetchT } from './sources.js?v=87';
-import { isOffDay, serviceDay } from './calendar.js?v=87';
+//   { bbox, taxi: [[経度, 緯度, 名前, 夜間なら1, 営業時間]] }
+import { fetchT } from './sources.js?v=91';
+import { isOffDay, serviceDay } from './calendar.js?v=91';
 
 export const STOPS_URL = new URL('../data/kobe-stops.json', import.meta.url).href;
 
-// 地図に出す形（GeoJSON）。kind：taxi / taxi-night / bus
+// 地図に出す形（GeoJSON）。kind：taxi / taxi-night
 // levels：乗り場ごとの需要度（0 低い・1 ふつう・2 高い。standLevels で作る）。無ければ 0
 export function stopsGeoJSON(j, levels = null) {
   const features = [];
@@ -14,9 +14,6 @@ export function stopsGeoJSON(j, levels = null) {
     const lv = levels ? levels[i] || 0 : 0;
     features.push({ type: 'Feature', properties: { kind: night ? 'taxi-night' : 'taxi', name: name || '', hours: hours || '', lv, sort: -lv }, geometry: { type: 'Point', coordinates: [lng, lat] } });
   });
-  for (const [lng, lat, name] of (j && j.bus) || []) {
-    features.push({ type: 'Feature', properties: { kind: 'bus', name: name || '' }, geometry: { type: 'Point', coordinates: [lng, lat] } });
-  }
   return { type: 'FeatureCollection', features };
 }
 
@@ -26,7 +23,7 @@ export async function loadStops(url = STOPS_URL) {
     const res = await fetchT(url, {}, 20000);
     if (!res.ok) return null;
     const j = await res.json();
-    return j && Array.isArray(j.taxi) && Array.isArray(j.bus) ? j : null;
+    return j && Array.isArray(j.taxi) ? j : null;
   } catch { return null; }
 }
 
@@ -69,8 +66,8 @@ export function standLevels(taxi, scores, areaLevel = () => 0) {
 
 // タップした時の説明
 export function stopText(p) {
-  const what = p.kind === 'bus' ? 'バス停' : p.kind === 'taxi-night' ? '夜間タクシー乗り場' : 'タクシー乗り場';
+  const what = p.kind === 'taxi-night' ? '夜間タクシー乗り場' : 'タクシー乗り場';
   const nm = p.name && !p.name.includes(what) ? `${p.name}（${what}）` : p.name || what;
-  const lv = p.kind !== 'bus' && p.lv != null ? `・今の需要：${LEVEL_NAME[p.lv] || LEVEL_NAME[0]}` : '';
-  return p.hours ? `${nm}・${p.hours}${lv}` : p.kind === 'bus' ? `${nm}：バス停の前後10mは駐停車禁止` : nm + lv;
+  const lv = p.lv != null ? `・今の需要：${LEVEL_NAME[p.lv] || LEVEL_NAME[0]}` : '';
+  return p.hours ? `${nm}・${p.hours}${lv}` : nm + lv;
 }

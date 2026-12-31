@@ -1,24 +1,24 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=87';
-import { LocalRouterClient, HybridRouter } from './router.js?v=87';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=87';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=87';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=87';
-import { dropCategory, LIFE_JA } from './life.js?v=87';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=87';
-import { FixGate } from './fixgate.js?v=87';
-import { loadArea, HOME_MODES } from './zone.js?v=87';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=87';
-import { TodayLearner } from './today.js?v=87';
-import { isDispatch } from './dispatch.js?v=87';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=87';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=87';
-import { profText, manualProf } from './profile.js?v=87';
-import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=87';
-import { rideKey, mergeRides, addHours } from './learn.js?v=87';
-import { isOffDay } from './calendar.js?v=87';
-import { isDark, sunTimes, mapColors } from './theme.js?v=87';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=87';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=87';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=91';
+import { LocalRouterClient, HybridRouter } from './router.js?v=91';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=91';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=91';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=91';
+import { dropCategory, LIFE_JA } from './life.js?v=91';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=91';
+import { FixGate } from './fixgate.js?v=91';
+import { loadArea, HOME_MODES } from './zone.js?v=91';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=91';
+import { TodayLearner } from './today.js?v=91';
+import { isDispatch } from './dispatch.js?v=91';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=91';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=91';
+import { profText, manualProf } from './profile.js?v=91';
+import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=91';
+import { rideKey, mergeRides, addHours } from './learn.js?v=91';
+import { isOffDay } from './calendar.js?v=91';
+import { isDark, sunTimes, mapColors } from './theme.js?v=91';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=91';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=91';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -43,7 +43,7 @@ const cfg = Object.assign(
     waitMode: true, // ふだん配車が多い時間・エリアでは、配車を待つ走り方にする（js/dispatch.js）
     pickMode: 'demand', // 行き先の選び方：demand＝需要の高さ優先（初期設定）、nearest＝今いる所から近い需要エリア
     sheetCollapsed: false, // 巡回中の表示エリアをたたんでいるか
-    stopsOn: true, // タクシー乗り場・バス停を地図に出すか（出すだけ。巡回の行き先には入れない）
+    stopsOn: true, // タクシー乗り場を地図に出すか（出すだけ。巡回の行き先には入れない）
     hailOn: true, // ルート上の手上げの需要（橙の帯・手のマーク）を地図に出すか
     eco: false, // 省電力モード（平面の地図・解像度を下げる・短いアニメーション）
     theme: 'auto', // 画面の昼・夜：auto＝今いる所の日の入り〜日の出は夜、light＝昼、dark＝夜
@@ -238,7 +238,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=87', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=91', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -329,7 +329,11 @@ try {
     fadeDuration: 0,
     refreshExpiredTiles: false,
   });
-  map.addControl(new ML.AttributionControl({ compact: true }), 'bottom-right');
+  // 地図の出典は小さな「i」だけ（押すと開く）。地図ライブラリは最初に開いた形で出すので、出したらすぐ閉じる
+  const attrib = new ML.AttributionControl({ compact: true });
+  map.addControl(attrib, 'bottom-right');
+  const closeAttrib = () => { const el = document.querySelector('.maplibregl-ctrl-attrib'); if (el) { el.classList.remove('maplibregl-compact-show'); el.removeAttribute('open'); } };
+  map.once('load', closeAttrib); map.once('idle', closeAttrib); setTimeout(closeAttrib, 0);
 } catch (e) {
   mapError = /WebGL/i.test(String(e && (e.message || e))) ? 'この端末・ブラウザはWebGLに非対応' : (e.message || String(e));
   map = createNullMap(cfg.lastCenter || DEFAULT_CENTER);
@@ -338,6 +342,10 @@ try {
 const empty = { type: 'FeatureCollection', features: [] };
 map.on('load', () => {
   mapThemed = null; applyTheme(); // 夜なら地図も暗く
+  // 元の地図のバス停の印・名前も出さない（駅・空港は残す。数が多く運転中に地図が見づらくなるため）
+  if (map.getLayer('poi_transit')) map.setFilter('poi_transit', ['match', ['get', 'class'], ['airport', 'rail'], true, false]);
+  addRouteShields();
+  for (const id of ['poi_r1', 'poi_r7', 'poi_r20']) if (map.getLayer(id)) { const f = map.getFilter(id); map.setFilter(id, ['all', ...(f ? [f] : []), ['!=', ['get', 'class'], 'bus']]); }
   // 地名を日本語優先に
   for (const layer of map.getStyle().layers) {
     if (layer.type !== 'symbol') continue;
@@ -386,31 +394,27 @@ map.on('load', () => {
   // 手上げの需要が多い所（ルートの先の、ひとかたまりごとの一番高い所。近い3か所）に手のマーク
   map.addLayer({ id: 'hail-hand', type: 'symbol', source: 'hailroute', filter: ['==', ['geometry-type'], 'Point'],
     layout: { visibility: hailVis, 'icon-image': 'hail-hand', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 17, ['match', ['get', 'level'], 2, 1.4, 1.15]], 'icon-allow-overlap': true } });
-  // タクシー乗り場・バス停（地図に出すだけ。巡回の行き先・需要には入れない）。地図の地名・お店のマークより上、右左折の矢印の下に描く
+  // タクシー乗り場（地図に出すだけ。巡回の行き先・需要には入れない）。バス停は使わない（数が多く地図が見づらいため）。地図の地名・お店のマークより上、右左折の矢印の下に描く
   // （地名より下に置くと、地名・お店のマークが先に場所を取って乗り場が隠れる）
-  // タクシー乗り場は広く見た時から（ズーム12〜）、数の多いバス停は近づいた時だけ（ズーム15〜）。乗り場の名前はズーム15〜
+  // タクシー乗り場は広く見た時から（ズーム12〜）。乗り場の名前はズーム15〜
   // 乗り場は青い「TAXI」の看板。今の需要度は外側の枠の色（低い：白・ふつう：黄・高い：橙）。夜間の乗り場は右上に月
-  // 重なり：巡回の番号・手上げの手・右左折の矢じりの所には乗り場・バス停を出さない（そちらを優先）。
-  //   乗り場どうし・バス停と重なる時は需要の高い乗り場を残す
+  // 重なり：巡回の番号・手上げの手・右左折の矢じりの所には乗り場を出さない（そちらを優先）。乗り場どうしが重なる時は需要の高い乗り場を残す
   const stopsVis = cfg.stopsOn === false ? 'none' : 'visible';
   // 文字の書体は地図（ベースの地図）の地名と同じものを使う（日本語が出るように）
   const stopFont = ((map.getStyle().layers.find((l) => l.layout && Array.isArray(l.layout['text-font'])) || {}).layout || {})['text-font'] || ['Noto Sans Regular'];
-  // 乗り場とバス停は同じ大きさ（需要の高い乗り場は枠の色と太さで分かる）
+  // 需要の高い乗り場は枠の色と太さで分かる
   const STOP_SIZE = ['interpolate', ['linear'], ['zoom'], 12, 0.7, 17, 1.1];
   map.addSource('stops', { type: 'geojson', data: empty });
-  // バス停を先に（下に）置き、乗り場をその上に（上の層から場所を取るので、重なる時は乗り場が残る）
-  map.addLayer({ id: 'stops-bus', type: 'symbol', source: 'stops', minzoom: 15, filter: ['==', ['get', 'kind'], 'bus'],
-    layout: { visibility: stopsVis, 'icon-image': 'stop-bus', 'icon-size': STOP_SIZE, 'icon-padding': 1 } }, 'turn-casing');
-  map.addLayer({ id: 'stops-taxi', type: 'symbol', source: 'stops', minzoom: 12, filter: ['!=', ['get', 'kind'], 'bus'],
+  map.addLayer({ id: 'stops-taxi', type: 'symbol', source: 'stops', minzoom: 12,
     layout: { visibility: stopsVis, 'symbol-sort-key': ['get', 'sort'], 'icon-padding': 1,
       'icon-image': ['concat', ['match', ['get', 'kind'], 'taxi-night', 'stop-taxi-night-', 'stop-taxi-'], ['to-string', ['get', 'lv']]],
       'icon-size': STOP_SIZE,
       'text-field': ['step', ['zoom'], '', 15, ['get', 'name']], 'text-size': 12, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-optional': true, 'text-font': stopFont },
     paint: { 'text-color': '#3a2c00', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } }, 'turn-casing');
-  for (const id of ['stops-taxi', 'stops-bus']) {
+  for (const id of ['stops-taxi']) {
     map.on('click', id, (e) => { const f = e.features && e.features[0]; if (f) toast(stopText(f.properties), 5000); });
   }
-  // 巡回の番号（HTMLのマーカー）の場所を、見えない記号で押さえる（その下の乗り場・バス停を隠す）
+  // 巡回の番号（HTMLのマーカー）の場所を、見えない記号で押さえる（その下の乗り場を隠す）
   map.addSource('tourblock', { type: 'geojson', data: empty });
   map.addLayer({ id: 'tour-block', type: 'symbol', source: 'tourblock',
     layout: { 'icon-image': 'tour-block', 'icon-allow-overlap': true }, paint: { 'icon-opacity': 0 } });
@@ -480,21 +484,10 @@ function addArrowImages() {
   const taxiNightImgs = LV.map(([ring, w]) => make((x, s) => { sign(x, s, ring, w); moon(x, s); }, 64));
   // 巡回の番号の場所を押さえる見えない四角（番号の丸 約28px）
   const block = make(() => {}, 60);
-  // バス停：丸い板（バス停の標識のように）。青に白いバス。乗り場（四角）と形で見分ける
-  const bus = make((x, s) => {
-    const u = s / 64;
-    x.beginPath(); x.arc(s / 2, s / 2, 30.5 * u, 0, Math.PI * 2); x.fillStyle = '#ffffff'; x.fill(); x.lineWidth = 1.5 * u; x.strokeStyle = 'rgba(0,0,0,.45)'; x.stroke();
-    x.beginPath(); x.arc(s / 2, s / 2, 26.5 * u, 0, Math.PI * 2); x.fillStyle = '#0072b2'; x.fill();
-    x.fillStyle = '#ffffff'; x.fillRect(19 * u, 15 * u, 26 * u, 29 * u);
-    x.fillStyle = '#0072b2'; x.fillRect(22 * u, 19 * u, 20 * u, 10 * u); // 窓
-    x.fillRect(22 * u, 35 * u, 5 * u, 3 * u); x.fillRect(37 * u, 35 * u, 5 * u, 3 * u); // ライト
-    x.fillStyle = '#ffffff'; x.fillRect(20 * u, 44 * u, 6 * u, 5 * u); x.fillRect(38 * u, 44 * u, 6 * u, 5 * u); // 車輪
-  }, 64);
   try {
     taxiImgs.forEach((im, i) => map.addImage(`stop-taxi-${i}`, im, { pixelRatio: 2 }));
     taxiNightImgs.forEach((im, i) => map.addImage(`stop-taxi-night-${i}`, im, { pixelRatio: 2 }));
     map.addImage('tour-block', block, { pixelRatio: 2 });
-    map.addImage('stop-bus', bus, { pixelRatio: 2 });
     map.addImage('turn-head', head, { pixelRatio: 2 });
     map.addImage('hail-hand', hand, { pixelRatio: 2 });
   } catch { /* 地図が使えない端末 */ }
@@ -558,7 +551,64 @@ function drawTourBlock() {
   if (src) src.setData({ type: 'FeatureCollection', features: tourCenters.map((c) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } })) });
 }
 
-// ===== タクシー乗り場・バス停 =====
+// ===== 道路番号の看板（国道・県道） =====
+// 元の地図の看板は番号をまとめて「2;171」のように1枚に書くので、路線ごとに独立した看板を、
+// 国道は青い逆五角形（おにぎり形の国道の標識）、県道は青い六角形（都道府県道の標識）で横に並べる。
+// 地図のデータ（transportation_name）の route_1〜3 に路線の種類（JP:national / JP:prefectural）と番号が入っている
+const SHIELD_NET = { 'JP:national': 'n', 'JP:prefectural': 'p' };
+function addRouteShields() {
+  const base = map.getLayer('highway-shield-non-us');
+  if (!base) return;
+  const sec = (k) => {
+    const net = ['get', `route_${k}_network`], ref = ['to-string', ['get', `route_${k}_ref`]];
+    const ok = ['all', ['has', `route_${k}_ref`], ['match', net, Object.keys(SHIELD_NET), true, false], ['<=', ['length', ref], 3]];
+    return { ok, img: ['image', ['case', ok, ['concat', 'jp-shield:', ['match', net, 'JP:national', 'n', 'p'], ':', ref], 'jp-shield-blank']] };
+  };
+  const S = [1, 2, 3].map(sec);
+  const font = (map.getLayoutProperty('highway-shield-non-us', 'text-font')) || ['Noto Sans Regular'];
+  map.addLayer({
+    id: 'jp-shield', type: 'symbol', source: 'openmaptiles', 'source-layer': 'transportation_name', minzoom: 9,
+    filter: ['all', ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false], ['any', ...S.map((x) => x.ok)]],
+    layout: {
+      'symbol-placement': ['step', ['zoom'], 'point', 11, 'line'], 'symbol-spacing': 220,
+      'text-rotation-alignment': 'viewport', 'text-pitch-alignment': 'viewport', 'text-font': font, 'text-size': 10,
+      'text-field': ['format', S[0].img, {}, ' ', {}, S[1].img, {}, ' ', {}, S[2].img, {}],
+    },
+  }, 'highway-shield-non-us');
+  for (const id of ['highway-shield-non-us', 'road_shield_us']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
+}
+// 看板の絵は、使う番号の分だけその場で描く（styleimagemissing）
+function shieldImage(kind, num) {
+  const r = 2, digits = String(num).length, h = 20 * r, w = (kind === 'n' ? 16 + digits * 7 : 20 + digits * 7) * r;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  const path = () => {
+    x.beginPath();
+    if (kind === 'n') { // 逆五角形（上が平ら、下がとがる）
+      const m = 1.5 * r;
+      x.moveTo(m, m); x.lineTo(w - m, m); x.lineTo(w - m, h * 0.58); x.lineTo(w / 2, h - m); x.lineTo(m, h * 0.58);
+    } else { // 六角形（左右がとがる）
+      const m = 1.5 * r, e = 5 * r;
+      x.moveTo(e, m); x.lineTo(w - e, m); x.lineTo(w - m, h / 2); x.lineTo(w - e, h - m); x.lineTo(e, h - m); x.lineTo(m, h / 2);
+    }
+    x.closePath();
+  };
+  path(); x.fillStyle = '#ffffff'; x.fill(); x.lineWidth = 3 * r; x.strokeStyle = '#ffffff'; x.lineJoin = 'round'; x.stroke();
+  path(); x.fillStyle = '#1d50a2'; x.fill();
+  x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `700 ${12 * r}px "Roboto", "Hiragino Sans", "Noto Sans JP", sans-serif`;
+  x.fillText(String(num), w / 2, kind === 'n' ? h * 0.42 : h / 2 + r * 0.5);
+  return { width: w, height: h, data: new Uint8Array(x.getImageData(0, 0, w, h).data.buffer) };
+}
+if (map.on) map.on('styleimagemissing', (e) => {
+  const id = e.id || '';
+  try {
+    if (id === 'jp-shield-blank') map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
+    else if (id.startsWith('jp-shield:')) { const [, kind, num] = id.split(':'); map.addImage(id, shieldImage(kind, num), { pixelRatio: 2 }); }
+  } catch { /* もう追加済み */ }
+});
+
+// ===== タクシー乗り場 =====
 // 乗り場の色（需要度）は、日報の「乗り場」の乗車（今の時刻・曜日に近いほど重い）から。無ければその場所の需要エリアの強さから
 let stopsData = null;
 function drawStops() {
@@ -1010,8 +1060,8 @@ function hailText() {
   const g = { from: segs[i].from, to: segs[i].to };
   for (let k = i + 1; k < segs.length && segs[k].from <= g.to + 1; k++) g.to = segs[k].to;
   g.to = Math.min(g.to, end);
-  if (g.from <= a) return `✋手上げ 走行中（あと${fmtDist(g.to - a)}）`;
-  return `✋手上げ ${fmtDist(g.from - a)}先（約${fmtDist(g.to - g.from)}）`;
+  if (g.from <= a) return `✋ 手上げの多い道 あと${fmtDist(g.to - a)}`;
+  return `✋ 手上げの多い道まで ${fmtDist(g.from - a)}`;
 }
 // ルート上の手上げの需要（橙の帯と手のマーク）。ルートが変わった時・需要を計算し直した時に区間を求め、進むたびに通り過ぎた所を消す
 function drawHail() {
@@ -1060,6 +1110,23 @@ function drawTurnArrow() {
   ] });
 }
 
+// 自車を置く高さ：案内の表示（上）と下の表示エリアの間に見えている地図の、下から約2割の所（前の道を広く見せ、
+// 自車が下の表示エリアや地図の出典に隠れないように）。画面の向き・表示エリアをたたんだ時も実際の高さで
+function navPadding() {
+  const h = window.innerHeight, w = window.innerWidth;
+  const b = $('banner'), sh = $('sheet');
+  const landscape = w > h && w >= 640 && h <= 520; // css/app.css の横向きの配置と同じ条件
+  const top = b && !b.classList.contains('hidden') && !landscape ? b.getBoundingClientRect().bottom : 0;
+  const bottom = sh && !sh.classList.contains('hidden') && !landscape ? sh.getBoundingClientRect().top : h;
+  const t = Math.max(top + 40, bottom - Math.max(64, (bottom - top) * 0.22));
+  const v = t >= h / 2 ? { top: 2 * t - h, bottom: 0 } : { top: 0, bottom: h - 2 * t };
+  // 横向き：表示を左に寄せているので、自車は右側の地図の真ん中
+  if (landscape) { const lw = Math.min(400, w * 0.42); v.left = lw; v.right = 0; } else { v.left = 0; v.right = 0; }
+  return v;
+}
+// 下の表示エリアの高さ（地図の出典・「現在地に戻る」をその上に置く）
+if (typeof ResizeObserver === 'function') new ResizeObserver(() => { const sh = $('sheet'); document.documentElement.style.setProperty('--sheet-h', `${sh.classList.contains('hidden') ? 0 : sh.offsetHeight}px`); }).observe($('sheet'));
+
 function render() {
   if (!running) return;
   if (document.visibilityState === 'hidden') return; // 見えていない間は描かない（案内・音声は続ける）
@@ -1077,12 +1144,12 @@ function render() {
       // アニメーションは次の位置が来る前に終わる長さにして、その間は地図を休ませる
       const c = render.cam;
       const pitch = cfg.eco ? 0 : 55;
-      const moved = !c || haversine(c.p, dp.point) > 4 || Math.abs(((hd - c.b + 540) % 360) - 180) > 4 || c.z !== zoom || c.pitch !== pitch || c.col !== cfg.sheetCollapsed;
+      const pad = navPadding(), ps = `${Math.round(pad.top)},${Math.round(pad.bottom)}`;
+      const moved = !c || haversine(c.p, dp.point) > 4 || Math.abs(((hd - c.b + 540) % 360) - 180) > 4 || c.z !== zoom || c.pitch !== pitch || c.ps !== ps;
       if (moved) {
-        render.cam = { p: dp.point, b: hd, z: zoom, pitch, col: cfg.sheetCollapsed };
+        render.cam = { p: dp.point, b: hd, z: zoom, pitch, ps };
         map.easeTo({
-          center: dp.point, bearing: hd, pitch, zoom,
-          padding: { top: window.innerHeight * (cfg.eco ? 0.3 : 0.38), bottom: cfg.sheetCollapsed ? 60 : 170 },
+          center: dp.point, bearing: hd, pitch, zoom, padding: pad,
           duration: render.jump ? 0 : dur, easing: (t) => t,
         });
         render.jump = false;
@@ -1097,7 +1164,8 @@ function render() {
     $('b-dist').textContent = '休止中';
     $('b-street').textContent = '「再開」を押すと、今いる所から巡回を再開します';
     $('b-then').classList.add('hidden');
-    $('s-mode').textContent = '休止中'; $('s-mode').classList.add('riding');
+    $('s-mode').textContent = '休止中'; $('s-mode').classList.add('riding'); $('s-mode').classList.remove('waiting');
+    $('banner').querySelector('.banner-main').classList.remove('near');
     $('s-target').textContent = '';
     $('s-meta').textContent = '案内を止めています（乗車の記録はタクシーアナライザで）';
     $('s-level').textContent = '';
@@ -1105,7 +1173,8 @@ function render() {
     $('btn-ride').classList.add('riding');
     return;
   }
-  $('s-mode').textContent = '巡回中'; $('s-mode').classList.remove('riding');
+  const waiting = !!(nav.target && nav.target.wait);
+  $('s-mode').textContent = waiting ? '配車待ち' : '巡回中'; $('s-mode').classList.remove('riding'); $('s-mode').classList.toggle('waiting', waiting);
   $('btn-ride-label').textContent = '休止';
   $('btn-ride').classList.remove('riding');
   if (!v) {
@@ -1125,6 +1194,8 @@ function render() {
     $('b-then').classList.add('hidden');
     return;
   }
+  // 曲がる所が近い（150m以内）時は、案内の表示を明るくして目に入りやすく
+  $('banner').querySelector('.banner-main').classList.toggle('near', !!(v.next && v.next.action !== false && v.nextDist < 150));
   if (v.next) {
     $('b-icon').innerHTML = arrowSVG(v.next.kind);
     setBannerDist(v.nextDist);
@@ -1139,7 +1210,10 @@ function render() {
   // ゴールは無いので、残り距離・到着時刻は出さず「次に通るポイント」を出す
   $('s-target').textContent = v.tour && v.tour.length ? `次：${tourText(v.tour.slice(0, 2))}${v.tour.length > 2 ? ` ほか${v.tour.length - 2}` : ''}` : '次のポイントを計算中…';
   const ht = hailText();
-  $('s-meta').textContent = `${ht ? ht + ' ・ ' : ''}${v.nextPointDist != null ? `次のポイントまで ${fmtDist(v.nextPointDist)}` : ''}${ht ? '' : ` ・ ${weatherJa()}`}`;
+  // 1行に1つのこと（運転中にひと目で）：手上げの多い道が近ければそれだけ、無ければ次のポイントまでと天気
+  const wj = weatherJa();
+  $('s-meta').textContent = ht || [v.nextPointDist != null ? `次のポイントまで ${fmtDist(v.nextPointDist)}` : '', wj].filter(Boolean).join(' ・ ');
+  $('s-meta').classList.toggle('hail', !!ht);
   const lv = demand.level(v.target && demand.areas.get(v.target.key));
   $('s-level').textContent = '需要 ' + '●'.repeat(lv) + '○'.repeat(5 - lv);
 }
@@ -1920,7 +1994,13 @@ $('btn-start').onclick = () => start(false);
 $('btn-sim').onclick = () => start(true);
 $('btn-settings').onclick = openSettings;
 $('btn-settings2').onclick = openSettings;
-$('btn-stop').onclick = stop;
+// 終了は2回押し（走行中に隣の「設定」と押し間違えて案内が止まらないように）
+$('btn-stop').onclick = () => {
+  const b = $('btn-stop');
+  if (b.classList.contains('armed')) { clearTimeout(b._t); b.classList.remove('armed'); b.lastElementChild.textContent = '終了'; stop(); return; }
+  b.classList.add('armed'); b.lastElementChild.textContent = 'もう一度';
+  b._t = setTimeout(() => { b.classList.remove('armed'); b.lastElementChild.textContent = '終了'; }, 3000);
+};
 $('btn-ride').onclick = toggleRide;
 // 手上げのエリアの表示・非表示（初期は表示）
 const setHail = (on) => {
@@ -1931,10 +2011,10 @@ const setHail = (on) => {
 };
 $('btn-hail').onclick = () => { setHail(cfg.hailOn === false); save(); };
 $('btn-hail').classList.toggle('on', cfg.hailOn !== false);
-// タクシー乗り場・バス停の表示・非表示（初期は表示）
+// タクシー乗り場の表示・非表示（初期は表示）
 const setStops = (on) => {
   cfg.stopsOn = on;
-  for (const id of ['stops-taxi', 'stops-bus']) if (map.getLayer && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  for (const id of ['stops-taxi']) if (map.getLayer && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   $('btn-stops').classList.toggle('on', on);
 };
 $('btn-stops').onclick = () => { setStops(cfg.stopsOn === false); save(); };
