@@ -344,6 +344,10 @@ map.on('load', () => {
   mapThemed = null; applyTheme(); // 夜なら地図も暗く
   // 元の地図のバス停の印・名前も出さない（駅・空港は残す。数が多く運転中に地図が見づらくなるため）
   if (map.getLayer('poi_transit')) map.setFilter('poi_transit', ['match', ['get', 'class'], ['airport', 'rail'], true, false]);
+  // 道路番号の看板：重なっている区間（例 国道2号と171号）は地図のデータでは「2;171」なので「2・171」と出す
+  const ref = ['to-string', ['get', 'ref']], semi = ['index-of', ';', ref];
+  const refText = ['case', ['>=', semi, 0], ['concat', ['slice', ref, 0, semi], '・', ['slice', ref, ['+', semi, 1]]], ref];
+  for (const id of ['highway-shield-non-us', 'road_shield_us']) if (map.getLayer(id)) map.setLayoutProperty(id, 'text-field', refText);
   for (const id of ['poi_r1', 'poi_r7', 'poi_r20']) if (map.getLayer(id)) { const f = map.getFilter(id); map.setFilter(id, ['all', ...(f ? [f] : []), ['!=', ['get', 'class'], 'bus']]); }
   // 地名を日本語優先に
   for (const layer of map.getStyle().layers) {
