@@ -5,8 +5,8 @@
 //   辺ごとに探すので、右左折の向きで時間を変えたり（右折は対向車を待つ）、右左折禁止・Uターン禁止をそのまま入れられる
 // ・時間：道の種類ごとの速さ（市街地の流し。混み具合は入らない）＋ 曲がる時間 ＋ 曲がる回数を減らすための重み（Valhalla の maneuver_penalty と同じ考え）
 // ・別ルート案：使った道を少し遅いとみなして探し直す（ペナルティ法）。重なりの多い案は捨てる
-import { MANEUVER, RouterError } from './valhalla.js?v=85';
-import { REV, F_SERVICE_MINOR, brg } from './roadgraph.js?v=85';
+import { MANEUVER, RouterError } from './valhalla.js?v=87';
+import { REV, F_SERVICE_MINOR, brg } from './roadgraph.js?v=87';
 
 // 道の種類ごとの速さ（km/h）：0 国道（trunk）・1 主要地方道・2 県道・3 市道（幹線）・4 その他・5 住宅地・6 生活道路・7 敷地内の道
 export const SPEED = [38, 34, 30, 26, 22, 18, 12, 12];
@@ -19,6 +19,9 @@ export const COST = {
   uturn: 90, // 行き止まりでしかしない
   service: 30, // 敷地内の道に入る（ホテルの車寄せなど。通り抜けに使わない）
 };
+// 大通り（国道・主要地方道）に沿って走らない時（配車を待つ走り方。calm）：大通りの辺を CALM_MULT 倍遅いとみなす。
+// 大通りは中央分離帯のある所が多く、沿って走ると反対側の依頼へ着くまでが長い（js/dispatch.js）。横切るだけなら短いので効かない
+export const CALM_MULT = 3, MAIN_CLASS = 1, MAIN_RUN_M = 100;
 const R = 6371008.8, RAD = Math.PI / 180;
 const hav = (ax, ay, bx, by) => {
   const s = Math.sin(((by - ay) * RAD) / 2) ** 2 + Math.cos(ay * RAD) * Math.cos(by * RAD) * Math.sin(((bx - ax) * RAD) / 2) ** 2;
@@ -291,10 +294,12 @@ export class LocalRouter {
   }
 
   // ===== ルート =====
-  async route(from, to, { alternates = 2, via = [] } = {}) {
-    return this.routeSync(from, to, { alternates, via });
+  async route(from, to, { alternates = 2, via = [], calm = false } = {}) {
+    return this.routeSync(from, to, { alternates, via, calm });
   }
-  routeSync(from, to, { alternates = 2, via = [] } = {}) {
+  isMain(e) { return this.G.gclass[this.geomOf(e)] <= MAIN_CLASS; }
+  routeSync(from, to, { alternates = 2, via = [], calm = false } = {}) {
+    const calmX = calm ? (e) => (this.isMain(e) ? CALM_MULT : 1) : null;
     const s0 = this.snap(from.point, from.heading ?? null, 150);
     if (!s0.length) throw this.err(171, '近くに通れる道が見つかりませんでした');
     // 向きに合う辺（無ければ一番近い辺）から。向きが分からない時は、近い両方の向きから
@@ -306,7 +311,7 @@ export class LocalRouter {
       for (let i = 0; i < stops.length; i++) {
         const ts = this.snapTarget(stops[i], i < via.length ? 200 : 150);
         if (!ts.length) { if (i < via.length) continue; throw this.err(171, '近くに通れる道が見つかりませんでした'); }
-        const r = this.search(cur, ts, { heur: this.heurTo(stops[i]) });
+        const r = this.search(cur, ts, { heur: this.heurTo(stops[i]), extra: calmX });
         if (!r) throw this.err(442, 'この場所からは道が見つかりませんでした');
         parts.push(r);
         cur = [{ e: r.t.e, off: r.t.off, pt: r.t.pt }];
@@ -316,7 +321,7 @@ export class LocalRouter {
     const ts = this.snapTarget(to, 150);
     if (!ts.length) throw this.err(171, '近くに通れる道が見つかりませんでした');
     const heur = this.heurTo(to);
-    const first = this.search(starts, ts, { heur });
+    const first = this.search(starts, ts, { heur, extra: calmX });
     if (!first) throw this.err(442, 'この場所からは道が見つかりませんでした');
     const trips = [this.toTrip([first], from.point, to)];
     // 別ルート案：使った道を遅いとみなして探し直す。重なりが7割を超える案・2割以上遅い案は使わない
@@ -326,7 +331,7 @@ export class LocalRouter {
     const results = [first];
     for (let k = 0; k < alternates * 2 && trips.length <= alternates; k++) {
       const pen = 1.4 + 0.3 * k;
-      const r = this.search(starts, ts, { heur, extra: (e) => (used.has(this.geomOf(e)) ? pen : 1) });
+      const r = this.search(starts, ts, { heur, extra: (e) => (used.has(this.geomOf(e)) ? pen : 1) * (calmX ? calmX(e) : 1) });
       if (!r) break;
       mark(r);
       const realT = this.pathTime(r);
@@ -356,21 +361,24 @@ export class LocalRouter {
     const coords = [];
     const push = (pts) => { for (const p of pts) { const l = coords[coords.length - 1]; if (!l || Math.abs(l[0] - p[0]) > 1e-9 || Math.abs(l[1] - p[1]) > 1e-9) coords.push(p); } };
     const marks = []; // [辺, その辺の始まりの coords の番号]
-    let time = 0;
+    let time = 0, mainM = 0, run = 0; // mainM：大通りに沿って続けて MAIN_RUN_M 以上走る長さ（横切るだけの所は数えない）
+    const endRun = () => { if (run >= MAIN_RUN_M) mainM += run; run = 0; };
     for (const r of parts) {
       const E = r.edges;
       time += this.pathTime(r);
       for (let i = 0; i < E.length; i++) {
         const L = this.edgeLen(E[i]);
         const a = i === 0 ? r.s.off : 0, b = i === E.length - 1 ? r.t.off : L;
+        if (this.isMain(E[i])) run += Math.max(0, b - a); else endRun();
         if (i > 0) marks.push([E[i - 1], E[i], coords.length - 1]);
         push(this.edgeSlice(E[i], a, Math.max(a, b)));
       }
     }
+    endRun();
     if (coords.length < 2) push([coords[0] || fromPt, toPt]);
     const cum = [0];
     for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + hav(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]));
-    return { coords, cum, length: cum[cum.length - 1], time, maneuvers: this.maneuvers(marks, cum, parts), hwyM: 0, tollM: 0, startOn: false, local: true };
+    return { coords, cum, length: cum[cum.length - 1], time, maneuvers: this.maneuvers(marks, cum, parts), hwyM: 0, tollM: 0, mainM, startOn: false, local: true };
   }
 
   nameOf(e) { return this.G.names[this.G.gname[this.geomOf(e)]] || ''; }

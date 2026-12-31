@@ -1,23 +1,24 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=85';
-import { LocalRouterClient, HybridRouter } from './router.js?v=85';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=85';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=85';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=85';
-import { dropCategory, LIFE_JA } from './life.js?v=85';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=85';
-import { FixGate } from './fixgate.js?v=85';
-import { loadArea, HOME_MODES } from './zone.js?v=85';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=85';
-import { TodayLearner } from './today.js?v=85';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=85';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=85';
-import { profText, manualProf } from './profile.js?v=85';
-import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=85';
-import { rideKey, mergeRides, addHours } from './learn.js?v=85';
-import { isOffDay } from './calendar.js?v=85';
-import { isDark, sunTimes, mapColors } from './theme.js?v=85';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=85';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=85';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=87';
+import { LocalRouterClient, HybridRouter } from './router.js?v=87';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=87';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=87';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=87';
+import { dropCategory, LIFE_JA } from './life.js?v=87';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=87';
+import { FixGate } from './fixgate.js?v=87';
+import { loadArea, HOME_MODES } from './zone.js?v=87';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=87';
+import { TodayLearner } from './today.js?v=87';
+import { isDispatch } from './dispatch.js?v=87';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=87';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=87';
+import { profText, manualProf } from './profile.js?v=87';
+import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=87';
+import { rideKey, mergeRides, addHours } from './learn.js?v=87';
+import { isOffDay } from './calendar.js?v=87';
+import { isDark, sunTimes, mapColors } from './theme.js?v=87';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=87';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=87';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -39,6 +40,7 @@ const cfg = Object.assign(
     revisitMin: 60, // 一度通ったエリアに、また向かうまでの時間（分）
     homeArea: '', // 拠点エリア（神戸市・各区・各市。data/kobe-area.json の名前）。空＝使わない
     homeMode: 'off', // 拠点エリアの使い方：off／return＝拠点に向かって帰りながら巡回／stay＝拠点の中で巡回
+    waitMode: true, // ふだん配車が多い時間・エリアでは、配車を待つ走り方にする（js/dispatch.js）
     pickMode: 'demand', // 行き先の選び方：demand＝需要の高さ優先（初期設定）、nearest＝今いる所から近い需要エリア
     sheetCollapsed: false, // 巡回中の表示エリアをたたんでいるか
     stopsOn: true, // タクシー乗り場・バス停を地図に出すか（出すだけ。巡回の行き先には入れない）
@@ -98,6 +100,9 @@ function syncDemand() {
   const manual = cfg.demandSource !== 'csv';
   demand.spots = manual ? cfg.spots.concat(cfg.events.filter((e) => e.kind === 'custom').map((e) => ({ ...e, cat: 'custom' }))) : [];
   demand.csvRides = manual ? [] : cfg.csvRides.filter(rideFilter(cfg.csvKinds));
+  // 配車を待つ走り方：営業ログの配車の乗車（使う乗車の種類の設定によらない。js/dispatch.js）
+  demand.dispatchRides = manual ? [] : cfg.csvRides.filter(isDispatch);
+  demand.dispatchRate = demand.dispatchRides.length ? pickupRateByTime(demand.dispatchRides, cfg.csvEmptyHours) : null;
   // 営業ログの需要に混ぜる街の地点（駅・ホテル・病院・繁華街・商業施設と登録地点）
   demand.poiSpots = manual ? [] : poiList();
   // お客様の1日：降ろした場所（乗り場から乗せたお客様も含む。どこへ行ったかは、どの乗り方でも同じ）
@@ -233,7 +238,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=85', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=87', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -618,18 +623,23 @@ const nav = new EndlessNavigator({
     if (type === 'voice') { speak(data); }
     else if (type === 'status') { toast(data); }
     else if (type === 'pass') {
+      if (data.wait) { drawRoute(); return; } // 配車を待つジグザグの点は読み上げない
       const next = nav.tourRemaining()[0];
       speak(`${demand.areaName(data)}です${next ? `。次は${demand.areaName(next)}を通ります` : ''}`);
       drawRoute();
     }
     else if (type === 'route') {
-      if (data.mode === 'switch') toast(`需要の変化に合わせて、${tourText(data.tour)}を通るルートに変えます`);
-      if (data.mode === 'initial') speak(`巡回を開始します。${tourSpeech(data.tour)}`);
+      const w = data.tour && data.tour[0] && data.tour[0].wait ? data.tour[0] : null;
+      if (w && !emitWait.on) { emitWait.on = true; speak(`ふだん配車が多い時間です。${w.name.replace(/^配車待ち（|）$/g, '')}を、南北に走って配車を待ちます`); }
+      else if (!w && emitWait.on) { emitWait.on = false; if (data.mode !== 'initial') speak('配車を待つ走り方を終えて、巡回に戻ります'); }
+      if (data.mode === 'switch' && !w) toast(`需要の変化に合わせて、${tourText(data.tour)}を通るルートに変えます`);
+      if (data.mode === 'initial') speak(`巡回を開始します。${w ? '' : tourSpeech(data.tour)}`);
       drawRoute();
     }
   },
 });
 // 「三宮駅周辺 → 新神戸駅 → 北野」のような表示と、読み上げ用の文
+const emitWait = { on: false }; // 配車を待つ走り方の最中か（入った時・終えた時に一度だけ読み上げる）
 const shortArea = (a) => (a && a.name) || '需要エリア';
 function tourText(tour) {
   if (!tour || !tour.length) return '需要エリア';
@@ -639,7 +649,7 @@ function tourSpeech(tour) {
   return `${(tour && tour.length ? tour : [null]).map((a) => demand.areaName(a)).join('、')}を通ります`;
 }
 function settingsForNav() {
-  return { commitSec: +cfg.commitSec, replanMs: cfg.replanMin * 60e3, switchGain: +cfg.switchGain, radiusM: cfg.radiusKm * 1000, tourMax: Math.min(3, Math.max(1, +cfg.tourMax || 2)), revisitMin: Math.min(180, Math.max(15, +cfg.revisitMin || 60)), pickMode: cfg.pickMode === 'nearest' ? 'nearest' : 'demand' };
+  return { commitSec: +cfg.commitSec, replanMs: cfg.replanMin * 60e3, switchGain: +cfg.switchGain, radiusM: cfg.radiusKm * 1000, tourMax: Math.min(3, Math.max(1, +cfg.tourMax || 2)), revisitMin: Math.min(180, Math.max(15, +cfg.revisitMin || 60)), pickMode: cfg.pickMode === 'nearest' ? 'nearest' : 'demand', waitMode: cfg.waitMode !== false };
 }
 
 let running = false, riding = false, simulate = false, follow = true;
@@ -1216,6 +1226,8 @@ function openSettings() {
   $('set-theme-info').textContent = themeInfo();
   document.querySelectorAll('input[name=set-pick]').forEach((r) => (r.checked = r.value === (cfg.pickMode === 'nearest' ? 'nearest' : 'demand')));
   $('set-events').checked = !!cfg.eventsOn;
+  $('set-wait').checked = cfg.waitMode !== false;
+  $('set-wait-info').textContent = waitSettingText();
   resetInfo();
   $('set-event-info').textContent = eventSettingText();
   routeEngineInfo();
@@ -1477,6 +1489,7 @@ function renderCands() {
     demand.social && (demand.social.pre || demand.social.cal) ? `暮らしのリズム：${[demand.social.pre ? '休みの前の夜（花金）' : '', demand.social.cal || ''].filter(Boolean).join('・')}` : '',
     cfg.demandSource === 'csv' ? `需要の元：タクシーアナライザのCSV${m && m.fitted ? `（営業ログで検証した見方：まわり${m.params.hs}m・前後${m.params.st}分）` : ''}` : '需要の元：任意で設定（駅・ホテル・登録地点など）',
     Object.keys(demand.activeEvents || {}).length ? `イベント前：${Object.keys(demand.activeEvents).map((k) => VENUES[k] ? VENUES[k].name : k).join('・')}` : '',
+    running && nav.target && nav.target.wait ? `配車を待つ走り方：${nav.target.name.replace(/^配車待ち（|）$/g, '')}の半径1km を南北にジグザグに走っています（この時間の配車は1日の平均の${nav.target.why.wait.rel.toFixed(1)}倍・その${Math.round(nav.target.why.wait.share * 100)}%がこの範囲）` : '',
     running && ns.pickMode === 'demand' && nav.lastOpt ? `今のルート（${nav.lastOpt.tour.map((a) => a.name || '需要エリア').join('→')}）の見込み：空車1時間あたり 約${(nav.lastOpt.v * 60).toFixed(2)}件${demand.meanFare ? `・約${Math.round((nav.lastOpt.v * 60 * demand.meanFare) / 100) * 100}円` : ''}（再生報酬定理で、通るエリアの組み合わせと順番を一番高いものに）` : '',
     running && nav.lastRouteValue ? `今のルートの選び方：ルートの案のうち、途中の需要も含めた期待収入が一番高い案（このルートを走る間に乗せる確率 約${Math.round(nav.lastRouteValue.pEnRoute * 100)}%）` : '',
     running ? '' : '巡回していないので、最後にいた所から見た候補です',
@@ -1576,6 +1589,15 @@ $('set-events').addEventListener('change', async () => {
   $('set-event-info').textContent = eventSettingText();
   if (cfg.eventsOn && (await loadEventFeed(true))) { applyDemandChange(); $('set-event-info').textContent = eventSettingText(); }
 });
+$('set-wait').addEventListener('change', () => { cfg.waitMode = $('set-wait').checked; save(); nav.s = { ...nav.s, ...settingsForNav() }; });
+// 配車を待つ走り方の説明（営業ログの配車の件数と、今が待つ時間・エリアか）
+function waitSettingText() {
+  const n = demand.dispatchRides.length;
+  const base = '営業ログで、アプリ配車（GO・Uber など）・無線の配車が多い時間に、配車の多い範囲（半径約1km）の近くにいる時は、遠くの需要エリアへ移らず、その範囲の中を南北にジグザグに走って配車を待ちます。';
+  if (!n) return base + '営業ログ（タクシーアナライザのCSV）を読み込むと使えます。';
+  const z = demand.waitZoneAt(demandTime());
+  return base + `営業ログの配車 ${n}件から決めます。` + (z ? `今は配車が多い時間です（1日の平均の${z.rel.toFixed(1)}倍）。${z.name ? `${z.name}周辺` : '配車の多い所'}の半径1km に、この時間の配車の${Math.round(z.share * 100)}%が集まっています。` : '今は配車が多い時間・エリアではありません。');
+}
 document.querySelectorAll('input[name=set-pick]').forEach((r) => r.addEventListener('change', () => { cfg.pickMode = r.value; save(); nav.s = { ...nav.s, ...settingsForNav() }; }));
 // ===== 画面の昼・夜 =====
 // 夜の運転では明るい画面はまぶしく、暗さに慣れた目を乱すので、日の入り〜日の出は画面も地図も暗くする（ISO 15008）
