@@ -124,4 +124,5 @@
 {"date":"2026-12-27","start":"13:00","open":"12:00","venue":"GLION ARENA KOBE","cap":10000,"title":"【当日券販売あり】マーベル・スタジオ インフィニティ・サーガ コンサート・エクスペリエンス 2026","src":"glion"},
 {"date":"2026-12-27","start":"15:00","venue":"神戸サンボーホール","cap":1000,"title":"DRAGONGATEプロレス 神戸大会","src":"sanbo"},
 {"date":"2026-12-27","start":"18:00","open":"17:00","venue":"神戸国際会館こくさいホール","cap":2000,"title":"角松敏生 TOSHIKI KADOMATSU 45th Anniversary Live 〜御礼参り〜","src":"kih"},
-{"date":"2026-12-27","start":"18:00","open":"17:30","venue":"神戸文化ホール 大ホール","cap":2000,"title":"神戸学院大学吹奏楽部 第50回定期演奏会","src":"bunka"}]}
+{"date":"2026-12-27","start":"18:00","open":"17:30","venue":"神戸文化ホール 大ホール","cap":2000,"title":"神戸学院大学吹奏楽部 第50回定期演奏会","src":"bunka"},
+{"date":"2026-12-31","venue":"GLION ARENA KOBE","cap":10000,"title":"【アリーナライトアップ：ホワイト】大晦日｜KOBEライトアップDAY","src":"glion"}]}
