@@ -1,27 +1,28 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=93';
-import { LocalRouterClient, HybridRouter } from './router.js?v=93';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=93';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=93';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=93';
-import { dropCategory, LIFE_JA } from './life.js?v=93';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=93';
-import { FixGate } from './fixgate.js?v=93';
-import { loadArea, HOME_MODES } from './zone.js?v=93';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=93';
-import { TodayLearner } from './today.js?v=93';
-import { isDispatch } from './dispatch.js?v=93';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=93';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=93';
-import { profText, manualProf } from './profile.js?v=93';
-import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=93';
-import { rideKey, mergeRides, addHours } from './learn.js?v=93';
-import { isOffDay } from './calendar.js?v=93';
-import { isDark, sunTimes, mapColors } from './theme.js?v=93';
-import { applySkin } from './mapskin.js?v=93';
-import { dropValues } from './dropvalue.js?v=93';
-import { EXP_FEATURES, armFor, mergeEmptyDays, expResults, expText, expDay } from './experiment.js?v=93';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=93';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=93';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=94';
+import { LocalRouterClient, HybridRouter } from './router.js?v=94';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=94';
+import { fetchSpots, fetchWeatherInfo, fetchT } from './sources.js?v=94';
+import { RAIL, stationFactors, affected } from './rail.js?v=94';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=94';
+import { dropCategory, LIFE_JA } from './life.js?v=94';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=94';
+import { FixGate } from './fixgate.js?v=94';
+import { loadArea, HOME_MODES } from './zone.js?v=94';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=94';
+import { TodayLearner } from './today.js?v=94';
+import { isDispatch } from './dispatch.js?v=94';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=94';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=94';
+import { profText, manualProf } from './profile.js?v=94';
+import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=94';
+import { rideKey, mergeRides, addHours } from './learn.js?v=94';
+import { isOffDay } from './calendar.js?v=94';
+import { isDark, sunTimes, mapColors } from './theme.js?v=94';
+import { applySkin } from './mapskin.js?v=94';
+import { dropValues } from './dropvalue.js?v=94';
+import { EXP_FEATURES, armFor, mergeEmptyDays, expResults, expText, expDay } from './experiment.js?v=94';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=94';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=94';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -128,12 +129,16 @@ function syncDemand() {
   demand.eventRides = cfg.eventsOn ? venueRides() : [];
   demand.eventFeed = cfg.eventsOn ? (cfg.eventFeed && cfg.eventFeed.events) || [] : [];
   demand.eventWin = (cfg.eventLearn && cfg.eventLearn.win) || null;
-  demand.railDisruption = cfg.railManual || odptDisruption;
+  // 鉄道の乱れは、地図の駅の色付けでいつも見せる。需要エリアに入れるのは「使う乗車の種類」に乗り場を含めた時だけ
+  // （駅で乗せるのは乗り場の乗車なので）。重みは遅延 ×1.5・運転見合わせ・運休 ×2.2（js/rail.js）
+  const railUse = !!(cfg.csvKinds && cfg.csvKinds.stand);
+  demand.railDisruption = railUse && cfg.railManual;
+  demand.railStations = railUse ? stationFactors(railData) : null;
   if (cfg.weatherMode !== 'auto') demand.weather = cfg.weatherMode;
   demand.calibStats = featureOn('calib') ? calibLog().stats : {};
   syncHail();
 }
-let odptDisruption = false;
+let railData = null; // data/rail.json（GitHub Actions が10分ごとに各社の公式サイトから集めた運行情報）
 // 駅・空港で降ろしたお客様は電車・飛行機に乗るので、お客様の1日には入れない（駅で次のお客様が待つのは乗り場の需要）
 // 降ろした所の価値の計算は重いので、乗車の記録が変わった時だけ
 function dropValueCache(use) {
@@ -264,7 +269,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=93', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=94', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -430,6 +435,20 @@ map.on('load', () => {
   const stopFont = ((map.getStyle().layers.find((l) => l.layout && Array.isArray(l.layout['text-font'])) || {}).layout || {})['text-font'] || ['Noto Sans Regular'];
   // 需要の高い乗り場は枠の色と太さで分かる
   const STOP_SIZE = ['interpolate', ['linear'], ['zoom'], 12, 0.7, 17, 1.1];
+  // 鉄道が乱れている駅（乗り場の下に置く）：駅の建物を塗り、駅の位置に丸と「遅延」「運休」の文字
+  map.addSource('railbld', { type: 'geojson', data: empty });
+  map.addLayer({ id: 'rail-building', type: 'fill', source: 'railbld', minzoom: 12,
+    paint: { 'fill-color': ['match', ['get', 'lv'], 2, '#d93025', '#f29900'], 'fill-opacity': 0.75, 'fill-outline-color': '#ffffff' } }, 'turn-casing');
+  map.on('idle', () => { if (drawRail.pts && drawRail.pts.length && (Date.now() - (railBuildings.at || 0) > 3000)) { railBuildings.at = Date.now(); railBuildings(); } });
+  map.addSource('railst', { type: 'geojson', data: empty });
+  // 駅の印：白い縁の黄色い丸に「！」（遅延・運休は建物の色と文字で分ける）。押すと路線・状況・原因・区間を出す
+  if (!map.hasImage('rail-warn')) map.addImage('rail-warn', railWarnIcon(), { pixelRatio: 2 });
+  map.addLayer({ id: 'rail-station', type: 'symbol', source: 'railst', minzoom: 10,
+    layout: { 'icon-image': 'rail-warn', 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 15, 1], 'icon-allow-overlap': true, 
+      'text-field': ['step', ['zoom'], '', 13, ['get', 'label']], 'text-size': 12, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true, 'text-font': stopFont },
+    paint: { 'text-color': ['match', ['get', 'lv'], 2, '#a50e0e', '#8a4b00'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } }, 'turn-casing');
+  map.on('click', 'rail-station', (e) => { const f = e.features && e.features[0]; if (f) toast(railStationText(f.properties.name), 8000); });
+  drawRail();
   map.addSource('stops', { type: 'geojson', data: empty });
   map.addLayer({ id: 'stops-taxi', type: 'symbol', source: 'stops', minzoom: 12,
     layout: { visibility: stopsVis, 'symbol-sort-key': ['get', 'sort'], 'icon-padding': 1,
@@ -935,9 +954,11 @@ async function refreshDemand() {
     refreshDemand.wAt = Date.now();
     try { const w = await fetchWeatherInfo(c); demand.weather = w.weather; demand.temp = w.temp; } catch { /* 前回値を維持 */ }
   }
-  if (cfg.odptKey && (!refreshDemand.rAt || Date.now() - refreshDemand.rAt > 5 * 60e3)) {
+  if (!refreshDemand.rAt || Date.now() - refreshDemand.rAt > 5 * 60e3) {
     refreshDemand.rAt = Date.now();
-    try { odptDisruption = (await fetchRailDisruption(cfg.odptKey)).length > 0; } catch { /* noop */ }
+    try { const r = await fetchT(`data/rail.json?t=${Date.now()}`, { cache: 'no-store' }, 10000); if (r.ok) railData = await r.json(); } catch { /* 前回値を維持 */ }
+    if ($('set-rail-info')) $('set-rail-info').textContent = railInfoText();
+    drawRail();
   }
   syncDemand();
   demand.update(demandTime());
@@ -1251,7 +1272,99 @@ function render() {
   const lv = demand.level(v.target && demand.areas.get(v.target.key));
   $('s-level').textContent = '需要 ' + '●'.repeat(lv) + '○'.repeat(5 - lv);
 }
-const weatherJa = () => ({ clear: '晴れ', rain: '雨', heavy: '大雨' }[demand.weather] || '') + (demand.temp != null && (demand.temp >= 31 || demand.temp <= 4) ? `・体感${Math.round(demand.temp)}℃` : '') + (demand.railDisruption ? '・鉄道遅延' : '');
+const weatherJa = () => ({ clear: '晴れ', rain: '雨', heavy: '大雨' }[demand.weather] || '') + (demand.temp != null && (demand.temp >= 31 || demand.temp <= 4) ? `・体感${Math.round(demand.temp)}℃` : '') + (demand.railDisruption ? '・鉄道遅延' : '') + affected(railData).map((l) => `・${l.name}${l.level >= 2 ? '見合わせ' : '遅延'}${l.stations.length}駅`).join('');
+// 設定画面：今の運行情報（乱れている路線・区間・影響の出ている駅の数と駅名）
+function railInfoText() {
+  if (!railData || !railData.checked) return '運行情報をまだ読み込んでいません。';
+  const at = new Date(railData.checked), hm = `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`;
+  const bad = Object.entries(railData.src || {}).filter(([, v]) => v !== 'ok').map(([k]) => ({ jr: 'JR西日本', sanyo: '山陽電車' }[k] || k));
+  const err = bad.length ? `（${bad.join('・')}は読み取れませんでした）` : '';
+  const a = affected(railData);
+  if (Date.now() - at > RAIL.MAX_AGE_MIN * 60e3) return `${hm}の情報で古いため使っていません（集めるのが遅れています）。${err}`;
+  if (!a.length) return bad.length === Object.keys(railData.src || {}).length ? `${hm}：運行情報を読み取れませんでした。` : `${hm}現在、JR神戸線・JR宝塚線・山陽電車に乱れはありません。${err}`;
+  const use = cfg.csvKinds && cfg.csvKinds.stand ? 'これらの駅のまわりの需要を上げています（遅延は1.5倍、運転見合わせ・運休は2.2倍）。' : '地図の駅を色付けしています（需要エリアには入れていません。「使う乗車の種類」で乗り場を含めると入れます）。';
+  return `${hm}現在：` + a.map((l) => `${l.name} ${l.status}${l.cause ? `（${l.cause}）` : ''}：${l.section ? `${l.section}、` : ''}${l.stations.length}駅（${l.stations.join('・')}）`).join(' ／ ') + `。${use}${err}`;
+}
+// 駅の警告の印（白い縁の黄色い丸に「！」）の画像
+function railWarnIcon() {
+  const c = document.createElement('canvas'); c.width = 52; c.height = 52;
+  const g = c.getContext('2d');
+  g.beginPath(); g.arc(26, 26, 23, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill();
+  g.beginPath(); g.arc(26, 26, 18.5, 0, Math.PI * 2); g.fillStyle = '#fbbc04'; g.fill();
+  g.fillStyle = '#202124'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 26, 27);
+  return g.getImageData(0, 0, 52, 52);
+}
+// 駅の印を押した時の詳細（その駅を通る乱れている路線ごと）
+function railStationText(name) {
+  const a = affected(railData).filter((l) => l.stations.includes(name));
+  if (!a.length) return `${name}駅：乱れは解消しました`;
+  const at = new Date(railData.checked), hm = `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`;
+  const use = cfg.csvKinds && cfg.csvKinds.stand ? `需要を${a.some((l) => l.level >= 2) ? '2.2' : '1.5'}倍にしています` : '需要エリアには入れていません';
+  return `${name}駅（${hm}現在）\n` + a.map((l) => `${l.name} ${l.status}${l.cause ? `・${l.cause}` : ''}${l.section ? `（${l.section}）` : ''}`).join('\n') + `\n${use}`;
+}
+// 地図：乱れている駅の建物そのものを塗る（地図データの建物のうち、駅の位置を含む・駅の位置から60m以内の建物）
+// 地図データの建物には種類（駅か）が無いので、駅の位置で選ぶ。見ている範囲の地図データが読み込まれるたびに選び直す
+function railBuildings() {
+  const src = map && map.getSource && map.getSource('railbld');
+  if (!src) return;
+  const pts = drawRail.pts || [];
+  if (!pts.length) { if (railBuildings.n) { src.setData(empty); railBuildings.n = 0; } return; }
+  let bl = [];
+  try { bl = map.querySourceFeatures('openmaptiles', { sourceLayer: 'building' }); } catch { return; }
+  const R = 60, out = [], seen = new Set();
+  const near = (ring, c, kx) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if (Math.hypot((xi - c[0]) * kx, (yi - c[1]) * 110540) < R) return true;
+      if ((yi > c[1]) !== (yj > c[1]) && c[0] < ((xj - xi) * (c[1] - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  for (const p of pts) {
+    const c = p.geometry.coordinates, kx = 111320 * Math.cos((c[1] * Math.PI) / 180), dx = (R * 3) / kx, dy = (R * 3) / 110540;
+    for (const b of bl) {
+      const g = b.geometry, polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+      for (const poly of polys) {
+        const ring = poly[0];
+        if (!ring || !ring.some(([x, y]) => Math.abs(x - c[0]) < dx && Math.abs(y - c[1]) < dy) || !near(ring, c, kx)) continue;
+        const k = `${ring[0][0].toFixed(6)},${ring[0][1].toFixed(6)},${ring.length}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push({ type: 'Feature', properties: { lv: p.properties.lv }, geometry: { type: 'Polygon', coordinates: poly } });
+      }
+    }
+  }
+  src.setData({ type: 'FeatureCollection', features: out });
+  railBuildings.n = out.length;
+}
+// 地図：乱れている区間の駅に色の丸（遅延：橙、運転見合わせ・運休：赤）と「遅延」「運休」の文字
+function drawRail() {
+  const src = map && map.getSource && map.getSource('railst');
+  if (!src) return;
+  const lv = new Map();
+  for (const l of affected(railData)) for (const st of l.stations) lv.set(st, Math.max(lv.get(st) || 0, l.level >= 2 ? 2 : 1));
+  const seen = new Set(), features = [];
+  for (const sp of cfg.spots || []) {
+    if (sp.cat !== 'station') continue;
+    const nm = String(sp.name || '').replace(/駅$/, ''), v = lv.get(nm);
+    if (!v || seen.has(nm)) continue;
+    seen.add(nm);
+    features.push({ type: 'Feature', properties: { lv: v, name: nm, label: `${nm} ${v >= 2 ? '運休' : '遅延'}` }, geometry: { type: 'Point', coordinates: [sp.lng, sp.lat] } });
+  }
+  src.setData({ type: 'FeatureCollection', features });
+  drawRail.pts = features;
+  railBuildings();
+  // 地図の駅そのもの（駅の名前）も色を変える：遅延は橙、運転見合わせ・運休は赤
+  // 昼・夜の色を塗った後の色を元の色にする（applyTheme の後で呼び直す）
+  if (mapThemed !== null && map.getLayer('poi_transit')) {
+    if (drawRail.base === undefined) drawRail.base = { c: map.getPaintProperty('poi_transit', 'text-color'), h: map.getPaintProperty('poi_transit', 'text-halo-color') };
+    const nm = ['coalesce', ['get', 'name:ja'], ['get', 'name']], d = [...lv].filter(([, v]) => v === 1).map(([k]) => k), x = [...lv].filter(([, v]) => v >= 2).map(([k]) => k);
+    const pick = (red, orange, base) => (d.length || x.length ? ['case', ...(x.length ? [['in', nm, ['literal', x]], red] : []), ...(d.length ? [['in', nm, ['literal', d]], orange] : []), base || '#666'] : base);
+    map.setPaintProperty('poi_transit', 'text-color', pick('#d93025', '#e37400', drawRail.base.c));
+    map.setPaintProperty('poi_transit', 'text-halo-color', pick('#ffffff', '#ffffff', drawRail.base.h));
+  }
+}
 
 // 開始画面：今日の実験の割り当て
 function expStartLine() {
@@ -1328,7 +1441,7 @@ function openSettings() {
   homeInfo();
   $('set-weather').value = cfg.weatherMode;
   $('set-rail').checked = cfg.railManual;
-  $('set-odpt').value = cfg.odptKey;
+  $('set-rail-info').textContent = railInfoText();
   $('set-voice').checked = cfg.voice;
   $('set-commit').value = cfg.commitSec;
   $('set-replan').value = cfg.replanMin;
@@ -1577,7 +1690,7 @@ function candItem(e, i, best, maxScore, ctx) {
 const PLAN_BANDS = [[7, 9], [9, 11], [11, 13], [13, 15], [15, 17], [17, 19], [19, 21], [21, 23], [23, 25]];
 function renderPlan() {
   const e = new DemandEngine();
-  for (const k of ['spots', 'csvRides', 'model', 'poiSpots', 'dropRides', 'eventRides', 'eventFeed', 'eventWin', 'weather', 'temp', 'railDisruption', 'searchMin', 'searchByTime', 'hailRel']) e[k] = demand[k];
+  for (const k of ['spots', 'csvRides', 'model', 'poiSpots', 'dropRides', 'eventRides', 'eventFeed', 'eventWin', 'weather', 'temp', 'railDisruption', 'railStations', 'searchMin', 'searchByTime', 'hailRel']) e[k] = demand[k];
   const now = new Date(), hNow = now.getHours();
   const rows = PLAN_BANDS.map(([a, b]) => {
     const t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), a, 60 * (b - a) / 2);
@@ -1682,7 +1795,6 @@ const bind = (id, key, conv = (v) => v, prop = 'value') => $(id).addEventListene
   syncDemand();
   nav.s = { ...nav.s, ...settingsForNav() };
   if (key === 'weatherMode') refreshDemand.wAt = 0;
-  if (key === 'odptKey') refreshDemand.rAt = 0;
 });
 bind('set-radius', 'radiusKm', Number);
 // 拠点エリア：変えたらすぐ行き先の選び方に入れ、需要スポットも取り直す（巡回中なら行き先も選び直す）
@@ -1697,7 +1809,6 @@ $('set-home').addEventListener('change', () => { cfg.homeArea = $('set-home').va
 document.querySelectorAll('input[name=set-home-mode]').forEach((r) => r.addEventListener('change', () => { if (r.checked) { cfg.homeMode = r.value; homeChanged(); } }));
 bind('set-weather', 'weatherMode');
 bind('set-rail', 'railManual', Boolean, 'checked');
-bind('set-odpt', 'odptKey', (v) => v.trim());
 bind('set-voice', 'voice', Boolean, 'checked');
 bind('set-commit', 'commitSec', Number);
 bind('set-replan', 'replanMin', Number);
@@ -1780,6 +1891,7 @@ function applyTheme() {
   }
   try { if (map.getLayer('heat')) map.setPaintProperty('heat', 'heatmap-opacity', dark ? 0.75 : 1); } catch { /* noop */ }
   mapThemed = dark;
+  drawRail.base = undefined; drawRail();
 }
 function themeInfo() {
   const c = (lastFix && lastFix.point) || cfg.lastCenter || DEFAULT_CENTER;
@@ -2114,4 +2226,4 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 // デバッグ用
-window.__navi = { nav, demand, cfg };
+window.__navi = { nav, demand, cfg, get map() { return map; } };

@@ -1,8 +1,8 @@
 // タクシー乗り場（地図にアイコンで出すだけ。巡回の行き先・需要には入れない）。バス停は使わない
 // data/kobe-stops.json は GitHub Actions が週1回 OpenStreetMap から作る（tools/build_stops.py）
 //   { bbox, taxi: [[経度, 緯度, 名前, 夜間なら1, 営業時間]] }
-import { fetchT } from './sources.js?v=93';
-import { isOffDay, serviceDay } from './calendar.js?v=93';
+import { fetchT } from './sources.js?v=94';
+import { isOffDay, serviceDay } from './calendar.js?v=94';
 
 export const STOPS_URL = new URL('../data/kobe-stops.json', import.meta.url).href;
 

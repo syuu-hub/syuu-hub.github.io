@@ -1,0 +1,28 @@
+# 鉄道の運行情報（JR西日本・山陽電車）を10分ごとに各社の公式サイトから集めて junkai-navi/data/rail.json を更新する
+# （スマホから各社のサイトは直接読めないため。定期実行は混んでいると数分〜30分ほど遅れることがある）
+name: junkai-navi-rail
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: junkai-navi-rail
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node junkai-navi/tools/fetch_rail.mjs
+      - name: 変わっていれば保存
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add junkai-navi/data/rail.json
+          git diff --cached --quiet && exit 0
+          git commit -q -m "鉄道の運行情報を更新"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
+          exit 1

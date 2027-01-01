@@ -1,8 +1,8 @@
 // 街の成り立ち（駅・ホテル・病院・繁華街・商業施設・登録地点）からの需要の見込み
 // 人の行動の決まった流れ（通勤・宿泊・通院・飲食・買い物）ごとの、時間帯の傾向・曜日・天気・鉄道の乱れ
-import { profFactor } from './profile.js?v=93';
-import { isOffDay, isNight, serviceDay, socialCalendar, dayCalendar } from './calendar.js?v=93';
-import { isRush } from './season.js?v=93';
+import { profFactor } from './profile.js?v=94';
+import { isOffDay, isNight, serviceDay, socialCalendar, dayCalendar } from './calendar.js?v=94';
+import { isRush } from './season.js?v=94';
 
 // 時間帯プロファイル（0〜23時、0〜1）
 export const P = {
@@ -61,7 +61,8 @@ export function weatherFactor(cat, weather, date = null) {
 // 1つの地点の、時刻 date の需要の見込み（相対的な重み）
 export function poiWeight(s, date, weather = 'clear', rail = false) {
   let v = (BASE[s.cat] || 0.3) * timeFactor(s.cat, date, s) * weatherFactor(s.cat, weather, date);
-  if (s.cat === 'station' && rail) v *= 1.8;
+  // rail：true（手動で「発生中」）なら全部の駅、Map（data/rail.json から、駅名 → 倍率）なら乱れている路線の駅だけ
+  if (s.cat === 'station' && rail) v *= rail instanceof Map ? rail.get(String(s.name || '').replace(/駅$/, '')) || 1 : 1.8;
   // タクシーアナライザから取り込んだ地点は、乗車が多いほど重く（1回=1倍、4回=1.5倍、上限3倍）
   if (s.rides > 1) v *= Math.min(3, 0.5 + 0.5 * Math.sqrt(s.rides));
   return v;
