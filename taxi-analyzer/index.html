@@ -474,6 +474,24 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
 .su-back{flex:none;height:60px;padding:0 20px}
 /* 祝日・連休（情報タブの上） */
 .inf-day{scroll-margin-top:84px}
+.rail{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 12px}   /* 鉄道の運行情報 */
+.rail.r-late{border-color:rgba(255,176,32,.45)}
+.rail.r-stop{border-color:rgba(255,107,107,.5)}
+.rail-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rail-h b{font-size:15px}
+.rail-h span{font-size:12px;color:var(--faint);white-space:nowrap}
+.rail-h span.old{color:var(--accent)}
+.rail-ok{margin-top:6px;font-size:13px;color:var(--muted);line-height:1.5}
+.rail-l{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:auto 1fr;column-gap:8px;row-gap:2px;align-items:baseline}
+.rail-l li{display:contents}
+.rail-l li + li .rs,.rail-l li + li .rn{margin-top:8px}
+.rail-l .rs{justify-self:start}
+.rail-l .rs{font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;white-space:nowrap}
+.rail-l .rs.r-late{color:var(--accent);background:rgba(255,176,32,.14)}
+.rail-l .rs.r-stop{color:var(--danger);background:rgba(255,107,107,.14)}
+.rail-l .rn{font-weight:700;font-size:15px}
+.rail-l .rd{grid-column:2;font-size:12.5px;color:var(--muted);line-height:1.45}
+.rail-x{margin-top:8px;font-size:12px;color:var(--faint)}
 .cal-strip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}   /* これからの連休・祝日（横に続く） */
 .cal-strip::-webkit-scrollbar{display:none}
 .cal-strip button{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 12px;border-radius:var(--r-sm);border:1px solid var(--line-2);background:var(--surface);text-align:left}
@@ -4440,11 +4458,38 @@ function calStripHtml(C) {
 }
 function renderInfoTop(C) {
   const el = $('#infoTop'); if (!el) return;
-  el.innerHTML = calStripHtml(C);
+  el.innerHTML = railHtml() + calStripHtml(C);
 }
+// ── 鉄道の運行情報：巡回ナビと同じ data/rail.json（GitHub Actions が10分ごとに各社の公式サイトから集める）
+const RAIL = { d: null, at: 0, busy: false };
+const RAIL_SRC = { jr: 'JR西日本', sanyo: '山陽電車', hankyu: '阪急', hanshin: '阪神', shintetsu: '神戸電鉄', knt: 'ポートライナー・六甲ライナー' };
+function loadRail(force) {
+  if (RAIL.busy || (!force && Date.now() - RAIL.at < 4 * 60e3)) return;
+  RAIL.busy = true;
+  fetch('../junkai-navi/data/rail.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null)
+    .then(d => { if (d && Array.isArray(d.lines)) { RAIL.d = d; RAIL.at = Date.now(); if (S.settings.tab === 'info') renderInfoTop(calendar()); } })
+    .catch(() => {}).finally(() => { RAIL.busy = false; });
+}
+function railHtml() {
+  const d = RAIL.d;
+  if (!d) return `<div class="rail"><div class="rail-h"><b>鉄道の運行情報</b></div><div class="rail-ok">${RAIL.busy || !RAIL.at ? '読み込み中…' : '読み込めません'}</div></div>`;
+  const t = new Date(d.checked), old = Date.now() - t > 40 * 60e3;
+  const hm = `${t.getMonth() + 1 !== new Date().getMonth() + 1 || t.getDate() !== new Date().getDate() ? `${t.getMonth() + 1}/${t.getDate()} ` : ''}${pad2(t.getHours())}:${pad2(t.getMinutes())}`;
+  const bad = Object.entries(d.src || {}).filter(([, v]) => v !== 'ok').map(([k]) => RAIL_SRC[k] || k);
+  const L = d.lines.slice().sort((a, b) => (b.level || 0) - (a.level || 0));
+  return `<div class="rail${L.some(l => l.level >= 2) ? ' r-stop' : L.length ? ' r-late' : ''}">
+    <div class="rail-h"><b>鉄道の運行情報</b><span class="num${old ? ' old' : ''}">${hm} 時点${old ? '（古い情報）' : ''}</span></div>
+    ${L.length ? `<ul class="rail-l">${L.map(l => `<li><span class="rs ${l.level >= 2 ? 'r-stop' : 'r-late'}">${esc(l.status || '遅延')}</span><span class="rn">${esc(l.name)}</span>${l.section || l.cause ? `<span class="rd">${[l.section, l.cause].filter(Boolean).map(esc).join('・')}</span>` : ''}</li>`).join('')}</ul>`
+      : '<div class="rail-ok">JR・山陽・阪急・阪神・神戸電鉄・ポートライナー・六甲ライナーは平常運転</div>'}
+    ${bad.length ? `<div class="rail-x">${esc(bad.join('・'))}は取得できませんでした</div>` : ''}
+  </div>`;
+}
+setInterval(() => { if (S.settings.tab === 'info' && !document.hidden) loadRail(); }, 5 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.settings.tab === 'info') loadRail(); });
 
 function renderInfo() {
   const C = calendar();
+  loadRail();
   renderInfoTop(C);
   $$('#infoFilt [data-if]').forEach(b => b.setAttribute('aria-pressed', b.dataset.if === (S.settings.infoAll ? 'all' : 'main')));
   const body = $('#infoBody');
@@ -5007,30 +5052,8 @@ function renderAnalysis0() {
   const bestBlock = (blocks.filter(c => c.du >= 180).length ? blocks.filter(c => c.du >= 180) : blocks).toSorted((a, b) => b.rate - a.rate)[0];   // 記録が十分あるマスから選ぶ
   const heatCols = allBlocks.filter(c => c.c > 0).map(c => c.b);   // 乗車の記録のない時間は出さない（出庫前後の数分だけの営業では出さない）
 
-  // ── 乗車地：回数・空車・待機の時間込みの時間効率・高額の出やすさを1つの表に（並べ替えで切り替え）
-  const hiAuto = !S.settings.hiFare;
   const hiFrom = S.settings.hiFare || Math.max(3000, Math.ceil(quant(A.rides.map(r => r.total), .8) / 1000) * 1000);
-  const hiN = A.rides.filter(r => r.total >= hiFrom).length, hiP0 = hiN / A.rides.length;
-  const allPl = demandPlaces(A.rides, hiFrom).filter(c => c.n >= 2);
   const effOf = rideTimes(A);
-  const rideOf = new Map(A.rides.map(r => [r.id, r]));
-  // 並べるのは施設（乗り場・ホテルなど）を選んで記録した場所。住所のまとめ（◯丁目 付近）は流しの通り道で行き先にならないので、
-  // 施設が2か所未満の時だけ出す
-  const plBase = allPl.filter(c => c.name && c.exact).length >= 2 ? allPl.filter(c => c.name && c.exact) : allPl.filter(c => c.name);
-  const pls = plBase.map(c => {
-    const rs = c.ids.map(id => A.rides.find(r => r.id === id)).filter(Boolean), tr = rs.filter(r => effOf.has(r.id));
-    const mins = sumOf(tr, r => effOf.get(r.id).gap + effOf.get(r.id).ride);
-    return { ...c, avg: c.sales / c.n, wait: meanWait(tr, effOf),
-      eff: tr.length >= 3 ? shrink(sumOf(tr, earnOf), mins / 60, perHour, 1) : null, hiR: shrink(c.hi, c.n, hiP0, 5) };
-  });
-  const PS = { eff: { k: 'eff', label: '時間効率', note: '空車・待機の時間込み・推定/時', v: c => c.eff, fmt: c => `${kv(Math.round(c.eff))}<small>/時</small>` },
-               n: { k: 'n', label: '回数', note: '乗せた回数', v: c => c.n, fmt: c => `${c.n}<small>回</small>` },
-               hi: { k: 'hi', label: '高額', note: `${hiFrom >= 100000 ? compactYen(hiFrom) : yen(hiFrom)}以上の割合${hiAuto ? '・自動' : ''}`, v: c => c.hi ? c.hiR : null, fmt: c => `${Math.round(c.hi / c.n * 100)}<small>%</small>` } };
-  const ps = PS[S.settings.anaPlace] || PS.eff;
-  const plSeen = new Set();   // 同じ名前（例：◯◯丁目 付近）が並ばないよう、上位のものだけ
-  const plRows = pls.filter(c => ps.v(c) != null).sort((a, b) => ps.v(b) - ps.v(a))
-    .filter(c => { const k = placeName(c); if (plSeen.has(k)) return false; plSeen.add(k); return true; }).slice(0, 6);
-  const plMax = Math.max(...plRows.map(c => ps.v(c)), 1e-9);
 
   const plan = nextPlan(A, D, { perHour, hiFrom, effOf, shrink });
 
@@ -5061,20 +5084,6 @@ function renderAnalysis0() {
       ${cols(DW.map(x => ({ v: x.perDay, hi: x.dw === NOW_H.d, cap: k1c(x.perDay), x: WEEKDAYS[x.dw], tip: `${WEEKDAYS[x.dw]}曜：1日あたり ${yen(Math.round(x.perDay))}（${x.n}日）` })), { avg: avgDay })}</div>
     <div class="ana-tip"></div></div>` : '';
 
-  // ── 乗せ方：空車・待機の時間込みの1時間あたり（横棒・高い順）と回数の割合
-  const KE = kindEff(A.rides, effOf, perHour, 3), keMax = Math.max(...KE.map(x => x.eff), 1);
-  const kindHtml = KE.length ? `<ol class="hb">${KE.map((x, i) => `<li data-tip="${esc(x.l)}：空車・待機の時間込み ${yen(Math.round(x.eff))}/時・${x.n}回（${Math.round(x.n / A.rides.length * 100)}%）・1回あたり 空車・待機＋乗車 ${Math.round(x.min / x.n)}分" aria-pressed="false" role="button" tabindex="0">
-        <span class="nm">${esc(x.l)}<small class="num">${x.n}回・${Math.round(x.n / A.rides.length * 100)}%</small></span>
-        <span class="bar"><i class="${i === 0 ? 'hi' : ''}" style="width:${(x.eff / keMax * 100).toFixed(1)}%"></i></span>
-        <b class="num">${kv(Math.round(x.eff))}<small>/時</small></b></li>`).join('')}</ol>
-    <div class="ana-note wrap">1時間あたりは空車・待機の時間も入れた額（前の降車から次の降車まで）</div>
-    <div class="ana-tip"></div>
-    ${(() => { const KB = kindByBlock(A.rides, effOf, perHour, HEAT_BLOCKS); if (!KB.length) return '';
-      const nowH = new Date().getHours();
-      return `<div class="vc-h kb-h">時間帯ごとの一番</div><ol class="kb">${KB.map(({ b, L }) => { const a = L[0], c = L[1], d = a.eff / c.eff - 1, now = b.hs.includes(nowH);
-        return `<li class="${now ? 'now' : ''}"><span class="t num">${b.label}時</span><span class="k"><b>${esc(a.l)}</b><small class="num">${kv(Math.round(a.eff))}/時・${a.n}回</small></span><span class="v num">${d < 0.05 ? '<i>差は小さい</i>' : `${esc(c.l)}より＋${Math.round(d * 100)}%`}</span></li>`; }).join('')}</ol>
-      <div class="ana-note wrap">乗せた時刻の時間帯ごと。5回以上ある乗せ方だけで比べ、少ない記録はその乗せ方の全時間の値へ寄せています。金色は今の時間帯</div>`; })()}` : '<div class="ana-empty">乗車時刻のある記録が少ないです</div>';
-  const kindTake = KE.length >= 2 ? `${KE[0].l}が一番 ${kv(Math.round(KE[0].eff))}/時（${KE.at(-1).l}の${(KE[0].eff / KE.at(-1).eff).toFixed(1)}倍）` : KE.length ? `${KE[0].l} ${kv(Math.round(KE[0].eff))}/時` : '';
 
     // 「くわしく見る」：見出しの下に要点を1行、その下にグラフ（常に表示）
   const fold = (id, title, take, inner, cls = '') => `<div class="ana-card ana-fold ${cls}" data-af="${id}">
@@ -5086,7 +5095,6 @@ function renderAnalysis0() {
   const heatRows = HEAT_ALL.on ? 3 + WEEKDAYS.split('').filter((w, d) => A.duty[d].some(x => x > 0)).length : 4;
   const colHl = nowCol >= 0 ? `<span class="colhl" style="grid-row:1/${heatRows + 1};grid-column:${nowCol + 2}"></span>` : '';
   const heatTake = bestBlock ? `一番は ${WEEKDAYS[bestBlock.d]}曜 ${bestBlock.b.label}時${dwDay && DW.length >= 2 ? `・1日では${WEEKDAYS[dwDay.dw]}曜` : ''}` : '';
-  const plTake = plRows.length ? `${ps.label}の1位は ${esc(placeShort(plRows[0]))}` : '';
 
   // 何日・何件の記録から出した数字か（期間は最初と最後の営業日）
   const srcHtml = (() => { const a = new Date(D[0].t), b = new Date(D[D.length - 1].t), ny = new Date().getFullYear();
@@ -5097,7 +5105,6 @@ function renderAnalysis0() {
     ${srcHtml}
     ${plan}
     ${goNowHtml()}
-    <div id="advSlot"></div>
     <div class="ana-sh">稼ぎ方のくせ<small>あなたの記録の中での比べ</small></div>
     ${fold('heat', 'いつ稼げるか', heatTake, `<div class="tipgrp">
       <div class="vc-h">1時間あたりの売上（千円）</div>
@@ -5126,16 +5133,6 @@ function renderAnalysis0() {
       <div class="ana-tip"></div></div>
       ${dowHtml}
 `)}
-    ${fold('place', 'どこで乗せると稼げるか', plTake, `
-      <div class="seg pl-sort" id="plSort">${Object.values(PS).map(x => `<button data-ps="${x.k}" aria-pressed="${x === ps}">${x.label}</button>`).join('')}</div>
-      ${plRows.length ? `<ol class="prank">${plRows.map((c, i) => `<li class="${PL_OPEN.has(c.key) ? 'open' : ''}" data-pl="${esc(c.key)}" role="button" tabindex="0" aria-expanded="${PL_OPEN.has(c.key)}">
-        <span class="n num">${i + 1}</span>
-        <span class="b"><span class="nm">${esc(placeShort(c))}</span><span class="bar"><i style="width:${(ps.v(c) / plMax * 100).toFixed(1)}%"></i></span>
-          <span class="sb num">${[ps.k === 'hi' ? `高額${c.hi}/${c.n}回` : `${c.n}回`, `平均${kv(Math.round(c.avg))}`, c.wait != null ? `待ち${Math.round(c.wait)}分` : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('・')}</span></span>
-        <span class="a num">${ps.fmt(c)}</span>${placeDetail(c, rideOf)}</li>`).join('')}</ol>`
-        : `<div class="ana-empty">該当なし</div>`}
-`)}
-    ${fold('kind', 'どの乗せ方が稼げるか', kindTake, kindHtml)}
     <div class="ana-sh">成績<small>記録全体の平均</small></div>
     <div class="kpis k3 kpi-sp">
       <div class="kpi main"><div class="k">1時間あたり</div><div class="v num">${kv(Math.round(K.perHour))}</div>${recent('perHour', v => kv(Math.round(v)))}</div>
@@ -5230,6 +5227,8 @@ function adviceList() {
 
 function renderAdvice() { withMeter(renderAdvice0); }
 function renderAdvice0() {
+  // 「いま一番効くこと」（アドバイス）は出さない
+  $('#advBody').replaceChildren(); $('#advBody').hidden = true; $('.adv-sh').hidden = true; return;
   // 分析の「次の営業」のすぐ下に出す（記録が少なく分析が出ない時は下の欄に）
   const slot = $('#advSlot'), body = slot || $('#advBody');
   $('#advBody').hidden = !!slot; $('.adv-sh').hidden = !!slot;
