@@ -1,7 +1,7 @@
 // タクシーアナライザの「営業ログCSV」から乗車地点を読み込む
 // 列：日時, 営業日, 種別, …, 運賃合計, …, 乗車種別, 配車アプリ, 乗車時刻, 乗車施設, 乗車住所, 乗車住所の入力, 乗車緯度, 乗車経度, …
 
-import { isOffDay } from './calendar.js?v=92';
+import { isOffDay, serviceDay } from './calendar.js?v=93';
 
 // UTF-8（BOM付き含む）で読めなければ Shift_JIS として読む（Excelで保存し直した場合など）
 export function decodeCsv(buf) {
@@ -72,6 +72,19 @@ export function emptyHours(stamps) {
   return out;
 }
 
+// 日ごと（営業日。朝5時で区切る）の、空車で走っていた時間（分）：{ 'YYYY-MM-DD': 分 }
+export function emptyDaysOf(stamps) {
+  const list = stamps.filter((x) => x.t != null).sort((a, b) => a.t - b.t), out = {};
+  for (let i = 0; i < list.length - 1; i++) {
+    const a = list[i].t, b = list[i + 1].t;
+    if (list[i].status !== '空車' || b - a >= 4 * 3600e3) continue;
+    const d = serviceDay(new Date(a)), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    out[k] = (out[k] || 0) + (b - a) / 60e3;
+  }
+  for (const k of Object.keys(out)) out[k] = Math.round(out[k]);
+  return out;
+}
+
 export function importAnalyzerCsv(text) {
   const rows = parseCsv(text);
   const head = (rows.shift() || []).map((h) => h.trim());
@@ -106,7 +119,7 @@ export function importAnalyzerCsv(text) {
     });
   }
   rides.sort((a, b) => a.t - b.t);
-  return { rides, total, skipped, emptyMin: emptyMinutes(stamps), emptyHours: emptyHours(stamps) };
+  return { rides, total, skipped, emptyMin: emptyMinutes(stamps), emptyHours: emptyHours(stamps), emptyDays: emptyDaysOf(stamps) };
 }
 
 // 流し・乗り場（その場で拾えた需要）だけに絞る。アプリ・無線・予約は呼ばれた場所なので除く

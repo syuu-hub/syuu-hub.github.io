@@ -95,6 +95,9 @@
           <p class="hint" id="set-csv"></p>
           <p class="hint" id="set-csv-model"></p>
           <p class="hint" id="set-calib"></p>
+          <label class="check"><input id="set-calibon" type="checkbox">需要の答え合わせを使う（空車で走った時間あたりで調整）</label>
+          <label class="check"><input id="set-dropvalue" type="checkbox">降ろした先まで考える</label>
+          <p class="hint" id="set-dropvalue-info"></p>
           <div class="row">
             <label class="btn file-btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>CSVを選択<input id="csv-file" type="file" accept=".csv,text/csv" hidden></label>
             <button id="btn-clear-csv" class="btn danger">消去</button>
@@ -109,6 +112,13 @@
           <label><input type="radio" name="set-home-mode" value="stay">拠点の中で巡回</label>
         </div>
         <p class="hint" id="set-home-info"></p>
+      </section>
+
+      <section class="group">
+        <h3>効き目を確かめる（実験）</h3>
+        <p class="hint">機能を使う日と使わない日を、日ごとに自動で入れ替えて、営業ログの成績（営業1時間あたりの売上・空車1時間あたりの乗車数）を比べます。天気や曜日の違いはどちらの日にも入るので打ち消し合います（配車アプリの会社が使う「スイッチバック実験」）。どちらの日かは開始画面に出ます。巡回ナビを30分以上使い、営業ログを読み込んだ日だけ数えます。</p>
+        <label>確かめる機能<select id="set-exp"><option value="">しない</option><option value="dropValue">降ろした先まで考える</option><option value="waitMode">配車を待つ走り方</option><option value="calib">需要の答え合わせ（空車で走った時間あたり）</option></select></label>
+        <p class="hint" id="set-exp-info"></p>
       </section>
 
       <section class="group">
@@ -268,6 +278,6 @@ window.addEventListener('error', function (e) { var b = document.getElementById(
 window.addEventListener('unhandledrejection', function (e) { var b = document.getElementById('toast'); if (b) { b.textContent = 'エラー: ' + (e.reason && e.reason.message || e.reason); b.classList.remove('hidden'); } });
 </script>
 <!-- 画面やプログラムを変えたら ?v= の番号を全ファイル（index.html・sw.js・js/*.js・diag.html）でそろえて上げる。古いJSが残ると起動時にエラーになる -->
-<script type="module" src="js/main.js?v=92"></script>
+<script type="module" src="js/main.js?v=93"></script>
 </body>
 </html>
