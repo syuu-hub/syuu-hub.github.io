@@ -1,17 +1,17 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=92';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=92';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=93';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=93';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar, dayCalendar } from './calendar.js?v=92';
-import { activeVenues, VENUES } from './events.js?v=92';
-import { returnWeight, LIFE_JA } from './life.js?v=92';
-import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=92';
-import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=92';
-import { calibFactor } from './calib.js?v=92';
-import { TodayLearner } from './today.js?v=92';
-import { waitZone } from './dispatch.js?v=92';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid, ageWeight, adaptFactors, AD } from './model.js?v=92';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar, dayCalendar } from './calendar.js?v=93';
+import { activeVenues, VENUES } from './events.js?v=93';
+import { returnWeight, LIFE_JA } from './life.js?v=93';
+import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=93';
+import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=93';
+import { calibFactor } from './calib.js?v=93';
+import { TodayLearner } from './today.js?v=93';
+import { waitZone } from './dispatch.js?v=93';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid, ageWeight, adaptFactors, AD } from './model.js?v=93';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 export const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -112,6 +112,7 @@ export class DemandEngine {
     this.csvRides = []; // タクシーアナライザの乗車実績 {lng,lat,t,name,fare}
     this.model = null; // 営業ログの交差検証で選んだ需要モデルの設定（js/model.js の fitModel）
     this.poiSpots = []; // 営業ログの需要に混ぜる、街の地点（駅・ホテル・病院・繁華街・商業施設・登録地点）
+    this.rideDV = null; // 乗車ごとの降ろした先の価値（円。csvRides と同じ順。js/dropvalue.js）。運賃の見込みに足す
     this.dropRides = []; // 営業ログで降ろした場所（施設名のあるもの）{lng,lat,t,cat,name}。お客様の1日の見込みに使う
     this.eventRides = []; // 営業ログで降車地がイベント会場だった乗車（乗り場からの乗車は除く）{lng,lat,name,venue}
     this.eventFeed = []; // イベント情報（taxi-analyzer/events.json の events）
@@ -203,6 +204,7 @@ export class DemandEngine {
       const meanFare = fares.length ? fares.reduce((x, y) => x + y, 0) / fares.length : 0;
       this.meanFare = meanFare; // 運賃の平均（円）。候補のエリアの画面で、期待収入を円で見せる
       const hs = prm.hs, lim = (4 * hs * (F ? AD.HI : 1)) ** 2;
+      const DVs = this.rideDV && this.rideDV.length === P.length ? this.rideDV : null;
       // 街の成り立ち（駅・ホテル・病院・繁華街・商業施設・登録地点）を混ぜる：密度 = (1 − λ) × 乗車 ＋ λ × 街の成り立ち（混合モデル。λ は交差検証で選ぶ）
       const lam = this.poiSpots.length ? prm.lam ?? DEFAULT_PARAMS.lam : 0;
       // お客様の1日（降ろした場所の次の需要）：密度 = (1 − λ − μ) × 乗車 ＋ λ × 街の成り立ち ＋ μ × お客様の1日
@@ -267,7 +269,7 @@ export class DemandEngine {
           const kk = F ? Math.exp(-d2 / (2 * hj * hj)) / (F[j] * F[j]) : Math.exp(-d2 / (2 * hs * hs)), kw = w[j] * kk;
           dens += kw; flat += kk; // flat：時刻・曜日を問わない密度（今の時間帯が普段の何倍かを見る）
           if (d2 <= hs * hs * 4) near++;
-          if (P[j].fare > 0) { fw += kw; fs += kw * P[j].fare; }
+          if (P[j].fare > 0) { fw += kw; fs += kw * (P[j].fare + (DVs ? DVs[j] : 0)); } // 降ろした先まで含めた価値
         }
         const info = { n: 0, cats: {}, bestK: 0, cat: null, name: null, tod: null };
         const rideD = (1 - lam - mu) * dens, poiD = lam ? lam * aP * poiAt(cx, cy) * scale : 0, lifeD = mu ? mu * aL * lifeAt(cx, cy, info) * scale : 0;
@@ -279,7 +281,7 @@ export class DemandEngine {
         if (c.n) ra.why.rides = { n: c.n, street: c.street / c.n, near, hs, timeX: flat > 0 ? dens / flat : 1, night: c.night / c.n, cal: calOn && nw.cal ? calWeight(c.night / c.n, nw.cal, 1) : 1 };
         if (c.cats) ra.why.cats = { ...(ra.why.cats || {}), ...c.cats };
         // 期待運賃：件数が少ない所は全体の平均に寄せる（乗車2件分）
-        if (meanFare > 0) ra.fare = (fs + 2 * meanFare) / (fw + 2) / meanFare;
+        if (meanFare > 0) ra.fare = Math.max(0.2, (fs + 2 * meanFare) / (fw + 2) / meanFare);
       }
       this.lam = lam; this.mu = mu;
     }
