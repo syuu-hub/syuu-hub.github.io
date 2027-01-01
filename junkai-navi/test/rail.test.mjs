@@ -34,10 +34,9 @@ ok(railText(data, now) === 'JR神戸線 遅延（神戸〜西明石・13駅）',
 ok(stationFactors(data, now + 2 * 3600e3).size === 0, '90分より古い情報は使わない');
 
 const t = new Date('2027-01-05T18:00:00+09:00');
-const w = (name, rail) => poiWeight({ cat: 'station', name }, t, 'clear', rail);
-ok(Math.abs(w('須磨駅', f) / w('須磨駅', false) - RAIL.DELAY) < 1e-9, '地図の駅名（〜駅）でも倍率が効く');
-ok(w('板宿駅', f) === w('板宿駅', false), '乱れていない駅はそのまま');
-ok(Math.abs(w('板宿駅', true) / w('板宿駅', false) - 1.8) < 1e-9, '手動の「発生中」は全部の駅');
+const w = (name, rail) => poiWeight({ cat: 'station', name }, t, rail);
+ok(Math.abs(w('須磨駅', f) / w('須磨駅', null) - RAIL.DELAY) < 1e-9, '地図の駅名（〜駅）でも倍率が効く');
+ok(w('板宿駅', f) === w('板宿駅', null), '乱れていない駅はそのまま');
 
 // 阪急・阪神・神戸電鉄
 const hk = (kobe, tkz) => `<div class="sec01_inner_cnt01"><p>運転を見合わせています</p></div><li><h3><img><span>神戸線</span></h3>\n<p class=""><img>${kobe}</p></li><li><h3><img><span>宝塚線</span></h3>\n<p class=""><img>${tkz}</p></li><li><h3><span>京都線</span></h3><p>平常運転</p></li>`;

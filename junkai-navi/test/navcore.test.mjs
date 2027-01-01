@@ -71,9 +71,8 @@ const driven = []; // 走った位置（約40m四方のマス）
 for (let step = 0; step < 3600; step++) {
   clock += 1000;
   if (step % 60 === 0) {
-    // 需要をランダムに変動させる（雨・鉄道）
-    demand.weather = rnd() < 0.3 ? 'rain' : 'clear';
-    demand.railDisruption = rnd() < 0.2;
+    // 需要をランダムに変動させる（鉄道の乱れ：JR神戸線の駅）
+    demand.railStations = rnd() < 0.2 ? new Map([['三ノ宮', 1.5], ['元町', 1.5], ['神戸', 1.5]]) : null;
     demand.update(new Date(clock));
   }
   if (step === 1500) {
