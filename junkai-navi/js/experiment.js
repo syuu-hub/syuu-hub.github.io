@@ -10,7 +10,7 @@
 // 数えるのは、巡回ナビを30分以上使った日だけ（使っていない日は、機能を使ったかどうかが成績に関係しない）。
 // 差の確かさ：日ごとのばらつきから、比（使う日 ÷ 使わない日）の95%の幅を出す（日を単位にしたサンドイッチ分散。
 // 日によって成績が大きく揺れても、幅が広くなるだけで誤った判定になりにくい）
-import { serviceDay } from './calendar.js?v=98';
+import { serviceDay } from './calendar.js?v=99';
 
 export const EXP = { MIN_RUN_MIN: 30, MIN_DAYS: 3, RIDE_MAX: 150 };
 export const EXP_FEATURES = {

@@ -1,28 +1,28 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=98';
-import { LocalRouterClient, HybridRouter } from './router.js?v=98';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=98';
-import { fetchSpots, fetchWeatherInfo, fetchT } from './sources.js?v=98';
-import { RAIL, stationFactors, affected } from './rail.js?v=98';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=98';
-import { dropCategory, LIFE_JA } from './life.js?v=98';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=98';
-import { FixGate } from './fixgate.js?v=98';
-import { loadArea, HOME_MODES } from './zone.js?v=98';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=98';
-import { TodayLearner } from './today.js?v=98';
-import { isDispatch } from './dispatch.js?v=98';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=98';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=98';
-import { profText, manualProf } from './profile.js?v=98';
-import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=98';
-import { rideKey, mergeRides, addHours } from './learn.js?v=98';
-import { isOffDay } from './calendar.js?v=98';
-import { isDark, sunTimes, mapColors } from './theme.js?v=98';
-import { applySkin } from './mapskin.js?v=98';
-import { dropValues } from './dropvalue.js?v=98';
-import { EXP_FEATURES, armFor, mergeEmptyDays, expResults, expText, expDay } from './experiment.js?v=98';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=98';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=98';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=99';
+import { LocalRouterClient, HybridRouter } from './router.js?v=99';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=99';
+import { fetchSpots, fetchWeatherInfo, fetchT } from './sources.js?v=99';
+import { stationFactors, affected } from './rail.js?v=99';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=99';
+import { dropCategory, LIFE_JA } from './life.js?v=99';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=99';
+import { FixGate } from './fixgate.js?v=99';
+import { loadArea, HOME_MODES } from './zone.js?v=99';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=99';
+import { TodayLearner } from './today.js?v=99';
+import { isDispatch } from './dispatch.js?v=99';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=99';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=99';
+import { profText, manualProf } from './profile.js?v=99';
+import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=99';
+import { rideKey, mergeRides, addHours } from './learn.js?v=99';
+import { isOffDay } from './calendar.js?v=99';
+import { isDark, sunTimes, mapColors } from './theme.js?v=99';
+import { applySkin } from './mapskin.js?v=99';
+import { dropValues } from './dropvalue.js?v=99';
+import { EXP_FEATURES, armFor, mergeEmptyDays, expResults, expText, expDay } from './experiment.js?v=99';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=99';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=99';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -151,7 +151,6 @@ const SIM_RAIL = {
 // data/rail.json を読み直す（巡回中は5分ごと。起動時にも読んで、設定画面・地図に出す）
 async function loadRail() {
   try { const r = await fetchT(`data/rail.json?t=${Date.now()}`, { cache: 'no-store' }, 10000); if (r.ok) railFetched = await r.json(); } catch { /* 前回値を維持 */ }
-  if ($('set-rail-info')) $('set-rail-info').textContent = railInfoText();
   drawRail();
 }
 function railNow() {
@@ -289,7 +288,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=98', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=99', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -979,7 +978,6 @@ async function refreshDemand() {
     await loadRail();
   }
   syncDemand();
-  if ($('set-weather-info')) $('set-weather-info').textContent = weatherInfoText();
   demand.update(demandTime());
   refreshHeat();
 }
@@ -1293,23 +1291,6 @@ function render() {
   $('s-level').textContent = '需要 ' + '●'.repeat(lv) + '○'.repeat(5 - lv);
 }
 const weatherJa = () => ({ clear: '晴れ', rain: '雨', heavy: '大雨' }[demand.weather] || '') + (demand.temp != null && (demand.temp >= 31 || demand.temp <= 4) ? `・体感${Math.round(demand.temp)}℃` : '') + (demand.railDisruption ? '・鉄道遅延' : '') + affected(railNow()).map((l) => `・${l.name}${l.level >= 2 ? '見合わせ' : '遅延'}${l.stations.length}駅`).join('');
-// 設定画面：今の天気（Open-Meteo から10分ごとに自動で読む）
-function weatherInfoText() {
-  const w = weatherJa().replace(/・[^・]*(遅延|見合わせ)\d+駅/g, '');
-  return w ? `今の天気：${w}（10分ごとに自動で読みます）` : '天気をまだ読み込んでいません（10分ごとに自動で読みます）。';
-}
-// 設定画面：今の運行情報（乱れている路線・区間・影響の出ている駅の数と駅名）
-function railInfoText() {
-  if (!railNow() || !railNow().checked) return '運行情報をまだ読み込んでいません。';
-  const at = new Date(railNow().checked), hm = `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`;
-  const bad = Object.entries(railNow().src || {}).filter(([, v]) => v !== 'ok').map(([k]) => ({ jr: 'JR西日本', sanyo: '山陽電車', hankyu: '阪急', hanshin: '阪神', shintetsu: '神戸電鉄', knt: '神戸新交通' }[k] || k));
-  const err = bad.length ? `（${bad.join('・')}は読み取れませんでした）` : '';
-  const a = affected(railNow());
-  if (Date.now() - at > RAIL.MAX_AGE_MIN * 60e3) return `${hm}の情報で古いため使っていません（集めるのが遅れています）。${err}`;
-  if (!a.length) return bad.length === Object.keys(railNow().src || {}).length ? `${hm}：運行情報を読み取れませんでした。` : `${hm}現在、JR・山陽・阪急・阪神・神戸電鉄・ポートライナー・六甲ライナーに乱れはありません。${err}`;
-  const use = cfg.csvKinds && cfg.csvKinds.stand ? 'これらの駅のまわりの需要を上げています（遅延は1.5倍、運転見合わせ・運休は2.2倍）。' : '地図の駅を色付けしています（需要エリアには入れていません。「使う乗車の種類」で乗り場を含めると入れます）。';
-  return `${hm}現在：` + a.map((l) => `${l.name} ${l.status}${l.cause ? `（${l.cause}）` : ''}：${l.section ? `${l.section}、` : ''}${l.stations.length}駅（${l.stations.join('・')}）`).join(' ／ ') + `。${use}${err}`;
-}
 // 駅の警告の印（白い縁の黄色い丸に「！」）の画像
 function railWarnIcon() {
   const c = document.createElement('canvas'); c.width = 52; c.height = 52;
@@ -1464,8 +1445,6 @@ function openSettings() {
   $('set-home').value = cfg.homeArea || '';
   document.querySelectorAll('input[name=set-home-mode]').forEach((r) => (r.checked = r.value === (cfg.homeMode || 'off')));
   homeInfo();
-  $('set-weather-info').textContent = weatherInfoText();
-  $('set-rail-info').textContent = railInfoText();
   $('set-voice').checked = cfg.voice;
   $('set-commit').value = cfg.commitSec;
   $('set-replan').value = cfg.replanMin;
@@ -1945,7 +1924,7 @@ function routeEngineInfo() {
 }
 bind('set-sim', 'simSpeed', Number);
 bind('set-simrail', 'simRail');
-$('set-simrail').addEventListener('change', () => { drawRail(); $('set-rail-info').textContent = railInfoText(); if (running) { demand.update(demandTime()); refreshHeat(); } });
+$('set-simrail').addEventListener('change', () => { drawRail(); if (running) { demand.update(demandTime()); refreshHeat(); } });
 
 // ===== 需要エリアの入力方法 =====
 function showSourcePanels() {

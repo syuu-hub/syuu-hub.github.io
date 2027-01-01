@@ -144,12 +144,6 @@
         <div class="row"><button id="btn-places" class="btn ghost"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>登録地点の一覧を開く</button></div>
       </section>
 
-      <section class="group">
-        <h3>天気・鉄道</h3>
-        <p class="hint">どちらも自動です（設定はありません）。雨・大雨や暑さ寒さで需要を上げ、鉄道（JR・山陽・阪急・阪神・神戸電鉄・ポートライナー・六甲ライナー）が乱れている区間の駅を地図に色付けします。</p>
-        <p class="hint" id="set-weather-info"></p>
-        <p class="hint" id="set-rail-info"></p>
-      </section>
 
       <section class="group">
         <h3>案内</h3>
@@ -284,6 +278,6 @@ window.addEventListener('error', function (e) { var b = document.getElementById(
 window.addEventListener('unhandledrejection', function (e) { var b = document.getElementById('toast'); if (b) { b.textContent = 'エラー: ' + (e.reason && e.reason.message || e.reason); b.classList.remove('hidden'); } });
 </script>
 <!-- 画面やプログラムを変えたら ?v= の番号を全ファイル（index.html・sw.js・js/*.js・diag.html）でそろえて上げる。古いJSが残ると起動時にエラーになる -->
-<script type="module" src="js/main.js?v=98"></script>
+<script type="module" src="js/main.js?v=99"></script>
 </body>
 </html>
