@@ -1,5 +1,5 @@
 // 鉄道の運行情報の読み取りと、乱れている区間の駅の需要（TZ=Asia/Tokyo node test/rail.test.mjs）
-import { parseJR, parseSanyo, stationFactors, affected, railText, sectionStations, LINES, RAIL } from '../js/rail.js';
+import { parseJR, parseSanyo, parseHankyu, parseHanshin, parseShintetsu, stationFactors, affected, railText, sectionStations, LINES, RAIL } from '../js/rail.js';
 import { poiWeight } from '../js/poi.js';
 let ng = 0;
 const ok = (c, m) => { console.log(`${c ? 'OK' : 'NG'} ${m}`); if (!c) ng++; };
@@ -38,6 +38,20 @@ const w = (name, rail) => poiWeight({ cat: 'station', name }, t, 'clear', rail);
 ok(Math.abs(w('須磨駅', f) / w('須磨駅', false) - RAIL.DELAY) < 1e-9, '地図の駅名（〜駅）でも倍率が効く');
 ok(w('板宿駅', f) === w('板宿駅', false), '乱れていない駅はそのまま');
 ok(Math.abs(w('板宿駅', true) / w('板宿駅', false) - 1.8) < 1e-9, '手動の「発生中」は全部の駅');
+
+// 阪急・阪神・神戸電鉄
+const hk = (kobe, tkz) => `<div class="sec01_inner_cnt01"><p>運転を見合わせています</p></div><li><h3><img><span>神戸線</span></h3>\n<p class=""><img>${kobe}</p></li><li><h3><img><span>宝塚線</span></h3>\n<p class=""><img>${tkz}</p></li><li><h3><span>京都線</span></h3><p>平常運転</p></li>`;
+ok(parseHankyu(hk('平常運転', '平常運転')).length === 0, '阪急：平常');
+const hkx = parseHankyu(hk('運転見合わせ', '遅延あり'));
+ok(hkx.length === 2 && hkx.find((l) => l.id === 'hankyu_kobe').level === 2 && hkx.find((l) => l.id === 'hankyu_takarazuka').level === 1, '阪急：神戸線 見合わせ・宝塚線 遅延');
+ok(parseHankyu('<html></html>') === null, '阪急：欄が無ければ null');
+const hs = (t) => `<h2>運行情報\n   </h2><p class="info-area__message__link text-link__hover"><span><i><img></i>${t}</span></p>`;
+ok(parseHanshin(hs('現在、30分以上の列車の遅れはございません。')).length === 0, '阪神：遅れなし');
+ok(parseHanshin(hs('人身事故のため、全線で運転を見合わせています。'))[0].level === 2, '阪神：運転見合わせ');
+ok(parseHanshin('<p>x</p>') === null, '阪神：欄が無ければ null');
+ok(parseShintetsu({ summary: { kind_code: '0', message: '現在３０分以上の電車の遅れはございません。' } }).length === 0, '神鉄：遅れなし');
+ok(parseShintetsu({ summary: { kind_code: '1', message: '運行情報についてお知らせがございます。' }, info: { TrainInfos: [{ ja: { TrainInfoText: '大雨のため、粟生線で運転を見合わせています。' } }] } })[0].level === 2, '神鉄：運転見合わせ');
+ok(parseShintetsu({ summary: { kind_code: '1', message: '遅延に関する情報がございます。' }, info: null })[0].level === 1, '神鉄：遅延');
 
 // 路線の駅名が地図データの駅名と合っているか
 import { readFileSync } from 'node:fs';

@@ -153,7 +153,7 @@
           <option value="heavy">大雨・雪</option>
         </select></label>
         <label class="check"><input id="set-rail" type="checkbox">鉄道の遅延・運転見合わせが発生中</label>
-        <p class="hint">オンにすると全部の駅の需要を上げます。ふだんはオフのままで、JR神戸線・JR宝塚線・山陽電車の運行情報を10分ごとに自動で読み、乱れている区間の駅だけを上げます。</p>
+        <p class="hint">オンにすると全部の駅の需要を上げます。ふだんはオフのままで、JR・山陽・阪急・阪神・神戸電鉄の運行情報を10分ごとに自動で読み、乱れている区間の駅だけを上げます。</p>
         <p class="hint" id="set-rail-info"></p>
       </section>
 
@@ -197,6 +197,9 @@
           <option value="jr_kobe_delay">JR神戸線 遅延（三ノ宮〜須磨）</option>
           <option value="jr_kobe_stop">JR神戸線 運転見合わせ（三ノ宮〜須磨）</option>
           <option value="sanyo_stop">山陽電車 運転見合わせ（全線）</option>
+          <option value="hankyu_stop">阪急神戸線 運転見合わせ</option>
+          <option value="hanshin_delay">阪神本線 遅延</option>
+          <option value="shintetsu_stop">神戸電鉄 運転見合わせ</option>
           <option value="both">JR神戸線 遅延（神戸〜西明石）と山陽電車 運転見合わせ</option>
         </select></label>
         <p class="hint">シミュレーションの間だけ、試験用の乱れで駅の印・建物の色・需要を試せます（実際の巡回では使いません）。</p>
@@ -286,6 +289,6 @@ window.addEventListener('error', function (e) { var b = document.getElementById(
 window.addEventListener('unhandledrejection', function (e) { var b = document.getElementById('toast'); if (b) { b.textContent = 'エラー: ' + (e.reason && e.reason.message || e.reason); b.classList.remove('hidden'); } });
 </script>
 <!-- 画面やプログラムを変えたら ?v= の番号を全ファイル（index.html・sw.js・js/*.js・diag.html）でそろえて上げる。古いJSが残ると起動時にエラーになる -->
-<script type="module" src="js/main.js?v=95"></script>
+<script type="module" src="js/main.js?v=96"></script>
 </body>
 </html>

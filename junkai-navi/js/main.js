@@ -1,28 +1,28 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=95';
-import { LocalRouterClient, HybridRouter } from './router.js?v=95';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=95';
-import { fetchSpots, fetchWeatherInfo, fetchT } from './sources.js?v=95';
-import { RAIL, stationFactors, affected } from './rail.js?v=95';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=95';
-import { dropCategory, LIFE_JA } from './life.js?v=95';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=95';
-import { FixGate } from './fixgate.js?v=95';
-import { loadArea, HOME_MODES } from './zone.js?v=95';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=95';
-import { TodayLearner } from './today.js?v=95';
-import { isDispatch } from './dispatch.js?v=95';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=95';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=95';
-import { profText, manualProf } from './profile.js?v=95';
-import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=95';
-import { rideKey, mergeRides, addHours } from './learn.js?v=95';
-import { isOffDay } from './calendar.js?v=95';
-import { isDark, sunTimes, mapColors } from './theme.js?v=95';
-import { applySkin } from './mapskin.js?v=95';
-import { dropValues } from './dropvalue.js?v=95';
-import { EXP_FEATURES, armFor, mergeEmptyDays, expResults, expText, expDay } from './experiment.js?v=95';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=95';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=95';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=96';
+import { LocalRouterClient, HybridRouter } from './router.js?v=96';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=96';
+import { fetchSpots, fetchWeatherInfo, fetchT } from './sources.js?v=96';
+import { RAIL, stationFactors, affected } from './rail.js?v=96';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=96';
+import { dropCategory, LIFE_JA } from './life.js?v=96';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=96';
+import { FixGate } from './fixgate.js?v=96';
+import { loadArea, HOME_MODES } from './zone.js?v=96';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=96';
+import { TodayLearner } from './today.js?v=96';
+import { isDispatch } from './dispatch.js?v=96';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=96';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=96';
+import { profText, manualProf } from './profile.js?v=96';
+import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=96';
+import { rideKey, mergeRides, addHours } from './learn.js?v=96';
+import { isOffDay } from './calendar.js?v=96';
+import { isDark, sunTimes, mapColors } from './theme.js?v=96';
+import { applySkin } from './mapskin.js?v=96';
+import { dropValues } from './dropvalue.js?v=96';
+import { EXP_FEATURES, armFor, mergeEmptyDays, expResults, expText, expDay } from './experiment.js?v=96';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=96';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=96';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -144,6 +144,9 @@ let railFetched = null; // data/rail.json（GitHub Actions が10分ごとに各�
 const SIM_RAIL = {
   jr_kobe_delay: [{ id: 'jr_kobe', name: 'JR神戸線', status: '遅延', cause: '試験（シミュレーション）', section: '三ノ宮〜須磨', level: 1 }],
   jr_kobe_stop: [{ id: 'jr_kobe', name: 'JR神戸線', status: '運転見合わせ', cause: '試験（シミュレーション）', section: '三ノ宮〜須磨', level: 2 }],
+  hankyu_stop: [{ id: 'hankyu_kobe', name: '阪急神戸線', status: '運転見合わせ', cause: '試験（シミュレーション）', section: '', level: 2 }],
+  hanshin_delay: [{ id: 'hanshin', name: '阪神本線', status: '遅延', cause: '試験（シミュレーション）', section: '', level: 1 }],
+  shintetsu_stop: [{ id: 'shintetsu', name: '神戸電鉄', status: '運転見合わせ', cause: '試験（シミュレーション）', section: '', level: 2 }],
   sanyo_stop: [{ id: 'sanyo', name: '山陽電車', status: '運転見合わせ', cause: '試験（シミュレーション）', section: '', level: 2 }],
   both: [{ id: 'jr_kobe', name: 'JR神戸線', status: '遅延', cause: '試験（シミュレーション）', section: '神戸〜西明石', level: 1 }, { id: 'sanyo', name: '山陽電車', status: '運転見合わせ', cause: '試験（シミュレーション）', section: '', level: 2 }],
 };
@@ -282,7 +285,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=95', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=96', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -1291,11 +1294,11 @@ const weatherJa = () => ({ clear: '晴れ', rain: '雨', heavy: '大雨' }[deman
 function railInfoText() {
   if (!railNow() || !railNow().checked) return '運行情報をまだ読み込んでいません。';
   const at = new Date(railNow().checked), hm = `${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`;
-  const bad = Object.entries(railNow().src || {}).filter(([, v]) => v !== 'ok').map(([k]) => ({ jr: 'JR西日本', sanyo: '山陽電車' }[k] || k));
+  const bad = Object.entries(railNow().src || {}).filter(([, v]) => v !== 'ok').map(([k]) => ({ jr: 'JR西日本', sanyo: '山陽電車', hankyu: '阪急', hanshin: '阪神', shintetsu: '神戸電鉄' }[k] || k));
   const err = bad.length ? `（${bad.join('・')}は読み取れませんでした）` : '';
   const a = affected(railNow());
   if (Date.now() - at > RAIL.MAX_AGE_MIN * 60e3) return `${hm}の情報で古いため使っていません（集めるのが遅れています）。${err}`;
-  if (!a.length) return bad.length === Object.keys(railNow().src || {}).length ? `${hm}：運行情報を読み取れませんでした。` : `${hm}現在、JR神戸線・JR宝塚線・山陽電車に乱れはありません。${err}`;
+  if (!a.length) return bad.length === Object.keys(railNow().src || {}).length ? `${hm}：運行情報を読み取れませんでした。` : `${hm}現在、JR・山陽・阪急・阪神・神戸電鉄に乱れはありません。${err}`;
   const use = cfg.csvKinds && cfg.csvKinds.stand ? 'これらの駅のまわりの需要を上げています（遅延は1.5倍、運転見合わせ・運休は2.2倍）。' : '地図の駅を色付けしています（需要エリアには入れていません。「使う乗車の種類」で乗り場を含めると入れます）。';
   return `${hm}現在：` + a.map((l) => `${l.name} ${l.status}${l.cause ? `（${l.cause}）` : ''}：${l.section ? `${l.section}、` : ''}${l.stations.length}駅（${l.stations.join('・')}）`).join(' ／ ') + `。${use}${err}`;
 }
