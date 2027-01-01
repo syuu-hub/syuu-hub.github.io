@@ -146,14 +146,8 @@
 
       <section class="group">
         <h3>天気・鉄道</h3>
-        <label>天気<select id="set-weather">
-          <option value="auto">自動（Open-Meteo）</option>
-          <option value="clear">晴れ・曇り</option>
-          <option value="rain">雨</option>
-          <option value="heavy">大雨・雪</option>
-        </select></label>
-        <label class="check"><input id="set-rail" type="checkbox">鉄道の遅延・運転見合わせが発生中</label>
-        <p class="hint">オンにすると全部の駅の需要を上げます。ふだんはオフのままで、JR・山陽・阪急・阪神・神戸電鉄・ポートライナー・六甲ライナーの運行情報を10分ごとに自動で読み、乱れている区間の駅だけを上げます。</p>
+        <p class="hint">どちらも自動です（設定はありません）。雨・大雨や暑さ寒さで需要を上げ、鉄道（JR・山陽・阪急・阪神・神戸電鉄・ポートライナー・六甲ライナー）が乱れている区間の駅を地図に色付けします。</p>
+        <p class="hint" id="set-weather-info"></p>
         <p class="hint" id="set-rail-info"></p>
       </section>
 
@@ -290,6 +284,6 @@ window.addEventListener('error', function (e) { var b = document.getElementById(
 window.addEventListener('unhandledrejection', function (e) { var b = document.getElementById('toast'); if (b) { b.textContent = 'エラー: ' + (e.reason && e.reason.message || e.reason); b.classList.remove('hidden'); } });
 </script>
 <!-- 画面やプログラムを変えたら ?v= の番号を全ファイル（index.html・sw.js・js/*.js・diag.html）でそろえて上げる。古いJSが残ると起動時にエラーになる -->
-<script type="module" src="js/main.js?v=97"></script>
+<script type="module" src="js/main.js?v=98"></script>
 </body>
 </html>
