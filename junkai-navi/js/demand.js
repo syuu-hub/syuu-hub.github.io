@@ -1,17 +1,17 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=94';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=94';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=95';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=95';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar, dayCalendar } from './calendar.js?v=94';
-import { activeVenues, VENUES } from './events.js?v=94';
-import { returnWeight, LIFE_JA } from './life.js?v=94';
-import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=94';
-import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=94';
-import { calibFactor } from './calib.js?v=94';
-import { TodayLearner } from './today.js?v=94';
-import { waitZone } from './dispatch.js?v=94';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid, ageWeight, adaptFactors, AD } from './model.js?v=94';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar, dayCalendar } from './calendar.js?v=95';
+import { activeVenues, VENUES } from './events.js?v=95';
+import { returnWeight, LIFE_JA } from './life.js?v=95';
+import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=95';
+import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=95';
+import { calibFactor } from './calib.js?v=95';
+import { TodayLearner } from './today.js?v=95';
+import { waitZone } from './dispatch.js?v=95';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid, ageWeight, adaptFactors, AD } from './model.js?v=95';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 export const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;

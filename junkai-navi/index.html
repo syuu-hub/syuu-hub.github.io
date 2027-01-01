@@ -192,6 +192,14 @@
         <p class="hint" id="set-engine-info"></p>
         <p class="hint">ルートはスマホの中だけで計算します（ルートサーバーには接続しません）。OpenStreetMap の道路（高速道路・有料道路を除く）・一方通行・右左折禁止を使い、通信も回数の制限もありません。道路網（営業区域＝神戸市域交通圏と、そのまわり1.5km）は毎週作り直します。そこから離れた所ではルートを出せません。</p>
         <label>シミュレーション速度（km/h）<input id="set-sim" type="number" min="10" max="80" step="5"></label>
+        <label>シミュレーションの鉄道の乱れ<select id="set-simrail">
+          <option value="real">実際の運行情報</option>
+          <option value="jr_kobe_delay">JR神戸線 遅延（三ノ宮〜須磨）</option>
+          <option value="jr_kobe_stop">JR神戸線 運転見合わせ（三ノ宮〜須磨）</option>
+          <option value="sanyo_stop">山陽電車 運転見合わせ（全線）</option>
+          <option value="both">JR神戸線 遅延（神戸〜西明石）と山陽電車 運転見合わせ</option>
+        </select></label>
+        <p class="hint">シミュレーションの間だけ、試験用の乱れで駅の印・建物の色・需要を試せます（実際の巡回では使いません）。</p>
       </section>
 
       <section class="group">
@@ -278,6 +286,6 @@ window.addEventListener('error', function (e) { var b = document.getElementById(
 window.addEventListener('unhandledrejection', function (e) { var b = document.getElementById('toast'); if (b) { b.textContent = 'エラー: ' + (e.reason && e.reason.message || e.reason); b.classList.remove('hidden'); } });
 </script>
 <!-- 画面やプログラムを変えたら ?v= の番号を全ファイル（index.html・sw.js・js/*.js・diag.html）でそろえて上げる。古いJSが残ると起動時にエラーになる -->
-<script type="module" src="js/main.js?v=94"></script>
+<script type="module" src="js/main.js?v=95"></script>
 </body>
 </html>
