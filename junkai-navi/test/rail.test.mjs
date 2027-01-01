@@ -1,5 +1,5 @@
 // 鉄道の運行情報の読み取りと、乱れている区間の駅の需要（TZ=Asia/Tokyo node test/rail.test.mjs）
-import { parseJR, parseSanyo, parseHankyu, parseHanshin, parseShintetsu, stationFactors, affected, railText, sectionStations, LINES, RAIL } from '../js/rail.js';
+import { parseJR, parseSanyo, parseHankyu, parseHanshin, parseShintetsu, parseKNT, stationFactors, affected, railText, sectionStations, LINES, RAIL } from '../js/rail.js';
 import { poiWeight } from '../js/poi.js';
 let ng = 0;
 const ok = (c, m) => { console.log(`${c ? 'OK' : 'NG'} ${m}`); if (!c) ng++; };
@@ -52,6 +52,12 @@ ok(parseHanshin('<p>x</p>') === null, '阪神：欄が無ければ null');
 ok(parseShintetsu({ summary: { kind_code: '0', message: '現在３０分以上の電車の遅れはございません。' } }).length === 0, '神鉄：遅れなし');
 ok(parseShintetsu({ summary: { kind_code: '1', message: '運行情報についてお知らせがございます。' }, info: { TrainInfos: [{ ja: { TrainInfoText: '大雨のため、粟生線で運転を見合わせています。' } }] } })[0].level === 2, '神鉄：運転見合わせ');
 ok(parseShintetsu({ summary: { kind_code: '1', message: '遅延に関する情報がございます。' }, info: null })[0].level === 1, '神鉄：遅延');
+
+const kn = (po, ro) => `<dl class="v2-train-status-inner v2-train-status-po"><dd><ul><li><p class="v2-train-delay-txt"> <a>${po}</a> </p></li></ul></dd></dl><dl class="v2-train-status-inner v2-train-status-ro"><dd><ul><li><p class="v2-train-delay-txt"><a>${ro}</a></p></li></ul></dd></dl>`;
+ok(parseKNT(kn('現在、30分以上の遅れはございません', '現在、30分以上の遅れはございません')).length === 0, '神戸新交通：遅れなし');
+const knx = parseKNT(kn('強風のため運転を見合わせています', '現在、30分以上の遅れはございません'));
+ok(knx.length === 1 && knx[0].id === 'portliner' && knx[0].level === 2, '神戸新交通：ポートライナーだけ運転見合わせ');
+ok(parseKNT('<p></p>') === null, '神戸新交通：欄が無ければ null');
 
 // 路線の駅名が地図データの駅名と合っているか
 import { readFileSync } from 'node:fs';
