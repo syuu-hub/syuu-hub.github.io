@@ -1,5 +1,5 @@
 {
- "checked": "2027-01-01T13:59:09.167Z",
+ "checked": "2027-01-01T21:10:24.612Z",
  "src": {
   "jr": "ok",
   "sanyo": "ok",
@@ -8,5 +8,14 @@
   "knt": "ok",
   "shintetsu": "ok"
  },
- "lines": []
+ "lines": [
+  {
+   "id": "jr_kobe",
+   "name": "JR神戸線",
+   "status": "遅延",
+   "cause": "車両・線路確認",
+   "section": "西明石〜大阪",
+   "level": 1
+  }
+ ]
 }
