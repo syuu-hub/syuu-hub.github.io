@@ -1,6 +1,6 @@
 // 鉄道の運行情報（遅延・運転見合わせ）で、乱れている路線の駅のまわりの需要を上げる
 //
-// 運行情報は GitHub Actions が10分ごとに各社（JR西日本・山陽・阪急・阪神・神戸電鉄）の公式サイトから集めて data/rail.json に置く（tools/fetch_rail.mjs）。
+// 運行情報は GitHub Actions が10分ごとに各社（JR西日本・山陽・阪急・阪神・神戸電鉄・神戸新交通）の公式サイトから集めて data/rail.json に置く（tools/fetch_rail.mjs）。
 // スマホから各社のサイトは直接読めない（ほかのサイトからの読み込みを許していない）ため。
 // 電車が止まる・遅れると、駅からタクシーに乗り換えるお客様が増える（全国ハイヤー・タクシー連合会の資料でも繁忙の要因）。
 // 乱れている区間の駅だけを強く上げる：遅延 ×RAIL.DELAY、運転見合わせ・運休 ×RAIL.STOP。同じ路線の区間の外の駅は ×RAIL.LINE（直通の列車も遅れる）。
@@ -19,6 +19,8 @@ export const LINES = {
   hanshin: { name: '阪神本線', co: '阪神電気鉄道', stations: ['西代', '高速長田', '大開', '新開地', '高速神戸', '西元町', '元町', '神戸三宮', '春日野道', '岩屋', '西灘', '大石', '新在家', '御影', '石屋川', '住吉', '魚崎', '青木', '深江', '芦屋', '打出', '香櫨園', '西宮', '今津', '久寿川', '甲子園', '鳴尾・武庫川女子大前', '武庫川', '尼崎センタープール前', '出屋敷', '尼崎', '大物', '杭瀬'] },
   shintetsu: { name: '神戸電鉄', co: '神戸電鉄', stations: ['新開地', '湊川', '長田', '丸山', '鵯越', '鈴蘭台', '北鈴蘭台', '山の街', '箕谷', '谷上', '花山', '大池', '神鉄六甲', '唐櫃台', '有馬口', '五社', '岡場', '田尾寺', '二郎', '道場南口', '神鉄道場'],
     branch: { 有馬温泉: '有馬口', 鈴蘭台西口: '鈴蘭台', 西鈴蘭台: '鈴蘭台', 藍那: '鈴蘭台', 木津: '鈴蘭台', 木幡: '鈴蘭台', 栄: '鈴蘭台', 押部谷: '鈴蘭台' } },
+  portliner: { name: 'ポートライナー', co: '神戸新交通', stations: ['三宮', '貿易センター', 'ポートターミナル', '中公園', 'みなとじま', '市民広場', '医療センター', '計算科学センター', '神戸空港', '北埠頭', '中埠頭'] },
+  rokkoliner: { name: '六甲ライナー', co: '神戸新交通', stations: ['住吉', '魚崎', '南魚崎', 'アイランド北口', 'アイランドセンター', 'マリンパーク'] },
   sanyo: { name: '山陽電車', co: '山陽電気鉄道', stations: ['西代', '板宿', '東須磨', '月見山', '須磨寺', '山陽須磨', '須磨浦公園', '山陽塩屋', '滝の茶屋', '東垂水', '山陽垂水', '霞ヶ丘', '舞子公園', '西舞子', '大蔵谷', '人丸前', '山陽明石', '西新町', '林崎松江海岸', '藤江', '中八木', '江井ヶ島', '西江井ヶ島', '山陽魚住'] },
 };
 
@@ -97,6 +99,19 @@ export function parseShintetsu({ summary, info }) {
   const texts = ((info && info.TrainInfos) || []).map((x) => x.ja && x.ja.TrainInfoText).filter(Boolean);
   const r = fromText('shintetsu', texts.join(' ') || summary.message || '遅延');
   return r && r.length ? r : [{ id: 'shintetsu', name: LINES.shintetsu.name, status: '遅延', cause: String(summary.message || '').slice(0, 60), section: '', level: 1 }];
+}
+
+// 神戸新交通のトップページ：ポートライナー（v2-train-status-po）・六甲ライナー（v2-train-status-ro）の状況の文
+export function parseKNT(html) {
+  const out = [];
+  let found = 0;
+  for (const [cls, id] of [['po', 'portliner'], ['ro', 'rokkoliner']]) {
+    const m = new RegExp(`v2-train-status-${cls}"[\\s\\S]*?v2-train-delay-txt">([\\s\\S]*?)<\\/p>`).exec(html || '');
+    if (!m) continue;
+    const r = fromText(id, strip(m[1]));
+    if (r) { found++; out.push(...r); }
+  }
+  return found ? out : null;
 }
 
 // data/rail.json → 駅名ごとの需要の倍率（Map）。古い・読めない時は空
