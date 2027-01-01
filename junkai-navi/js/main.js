@@ -1,28 +1,28 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=99';
-import { LocalRouterClient, HybridRouter } from './router.js?v=99';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=99';
-import { fetchSpots, fetchWeatherInfo, fetchT } from './sources.js?v=99';
-import { stationFactors, affected } from './rail.js?v=99';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=99';
-import { dropCategory, LIFE_JA } from './life.js?v=99';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=99';
-import { FixGate } from './fixgate.js?v=99';
-import { loadArea, HOME_MODES } from './zone.js?v=99';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=99';
-import { TodayLearner } from './today.js?v=99';
-import { isDispatch } from './dispatch.js?v=99';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=99';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=99';
-import { profText, manualProf } from './profile.js?v=99';
-import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=99';
-import { rideKey, mergeRides, addHours } from './learn.js?v=99';
-import { isOffDay } from './calendar.js?v=99';
-import { isDark, sunTimes, mapColors } from './theme.js?v=99';
-import { applySkin } from './mapskin.js?v=99';
-import { dropValues } from './dropvalue.js?v=99';
-import { EXP_FEATURES, armFor, mergeEmptyDays, expResults, expText, expDay } from './experiment.js?v=99';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=99';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=99';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=101';
+import { LocalRouterClient, HybridRouter } from './router.js?v=101';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=101';
+import { fetchSpots, fetchT } from './sources.js?v=101';
+import { stationFactors, affected } from './rail.js?v=101';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=101';
+import { dropCategory, LIFE_JA } from './life.js?v=101';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=101';
+import { FixGate } from './fixgate.js?v=101';
+import { loadArea, HOME_MODES } from './zone.js?v=101';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=101';
+import { TodayLearner } from './today.js?v=101';
+import { isDispatch } from './dispatch.js?v=101';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=101';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=101';
+import { profText, manualProf } from './profile.js?v=101';
+import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=101';
+import { rideKey, mergeRides, addHours } from './learn.js?v=101';
+import { isOffDay } from './calendar.js?v=101';
+import { isDark, sunTimes, mapColors } from './theme.js?v=101';
+import { applySkin } from './mapskin.js?v=101';
+import { dropValues } from './dropvalue.js?v=101';
+import { EXP_FEATURES, armFor, mergeEmptyDays, expResults, expText, expDay } from './experiment.js?v=101';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=101';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=101';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -131,7 +131,6 @@ function syncDemand() {
   // 鉄道の乱れは、地図の駅の色付けでいつも見せる。需要エリアに入れるのは「使う乗車の種類」に乗り場を含めた時だけ
   // （駅で乗せるのは乗り場の乗車なので）。重みは遅延 ×1.5・運転見合わせ・運休 ×2.2（js/rail.js）
   const railUse = !!(cfg.csvKinds && cfg.csvKinds.stand);
-  demand.railDisruption = false;
   demand.railStations = railUse ? stationFactors(railNow()) : null;
   demand.calibStats = featureOn('calib') ? calibLog().stats : {};
   syncHail();
@@ -186,7 +185,7 @@ function syncHail() {
   hailDemand.spots = manual ? demand.spots : [];
   hailDemand.csvRides = manual ? [] : cfg.csvRides.filter((r) => rideType(r) === 'street');
   hailDemand.model = demand.model;
-  hailDemand.weather = demand.weather; hailDemand.railDisruption = demand.railDisruption;
+  hailDemand.railStations = demand.railStations;
   const rate = manual ? null : pickupRate(hailDemand.csvRides, cfg.csvEmptyMin);
   hailDemand.searchMin = rate ? Math.min(300, Math.max(3, 60 / rate)) : demand.searchMin;
   hailDemand.searchByTime = manual ? null : pickupRateByTime(hailDemand.csvRides, cfg.csvEmptyHours);
@@ -288,7 +287,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=99', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=101', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -966,13 +965,8 @@ async function refreshDemand() {
   const ek = cfg.experiment ? `${cfg.experiment.seed}|${expDay(Date.now())}` : '';
   if (refreshDemand.exp !== undefined && refreshDemand.exp !== ek) { syncDemand(); nav.s = { ...nav.s, ...settingsForNav() }; }
   refreshDemand.exp = ek;
-  // イベント情報は裏で取り込む（天気・需要の更新を待たせない）
+  // イベント情報は裏で取り込む（需要の更新を待たせない）
   loadEventFeed().then((got) => { if (got) { syncDemand(); demand.update(demandTime()); refreshHeat(); } }).catch(() => {});
-  const c = lastFix ? lastFix.point : cfg.lastCenter;
-  if (c && (!refreshDemand.wAt || Date.now() - refreshDemand.wAt > 10 * 60e3)) {
-    refreshDemand.wAt = Date.now();
-    try { const w = await fetchWeatherInfo(c); demand.weather = w.weather; demand.temp = w.temp; } catch { /* 前回値を維持 */ }
-  }
   if (!refreshDemand.rAt || Date.now() - refreshDemand.rAt > 5 * 60e3) {
     refreshDemand.rAt = Date.now();
     await loadRail();
@@ -1013,7 +1007,7 @@ async function start(sim) {
   nav.serviceCenter = center;
   aroundGPS.focus = { p: center, h: null };
   localRouter.focus(center, null); // 道路網：今いる所のまわりのタイルを先に読む
-  // 位置の追跡はすぐ始め、需要スポット・天気の取得は裏で行う
+  // 位置の追跡はすぐ始め、需要スポットの取得は裏で行う
   if (sim) startSim(); else startGPS();
   render();
   demandTimer = setInterval(refreshDemand, 60e3);
@@ -1283,14 +1277,15 @@ function render() {
   // ゴールは無いので、残り距離・到着時刻は出さず「次に通るポイント」を出す
   $('s-target').textContent = v.tour && v.tour.length ? `次：${tourText(v.tour.slice(0, 2))}${v.tour.length > 2 ? ` ほか${v.tour.length - 2}` : ''}` : '次のポイントを計算中…';
   const ht = hailText();
-  // 1行に1つのこと（運転中にひと目で）：手上げの多い道が近ければそれだけ、無ければ次のポイントまでと天気
-  const wj = weatherJa();
+  // 1行に1つのこと（運転中にひと目で）：手上げの多い道が近ければそれだけ、無ければ次のポイントまでと鉄道の乱れ
+  const wj = railJa();
   $('s-meta').textContent = ht || [v.nextPointDist != null ? `次のポイントまで ${fmtDist(v.nextPointDist)}` : '', wj].filter(Boolean).join(' ・ ');
   $('s-meta').classList.toggle('hail', !!ht);
   const lv = demand.level(v.target && demand.areas.get(v.target.key));
   $('s-level').textContent = '需要 ' + '●'.repeat(lv) + '○'.repeat(5 - lv);
 }
-const weatherJa = () => ({ clear: '晴れ', rain: '雨', heavy: '大雨' }[demand.weather] || '') + (demand.temp != null && (demand.temp >= 31 || demand.temp <= 4) ? `・体感${Math.round(demand.temp)}℃` : '') + (demand.railDisruption ? '・鉄道遅延' : '') + affected(railNow()).map((l) => `・${l.name}${l.level >= 2 ? '見合わせ' : '遅延'}${l.stations.length}駅`).join('');
+// 鉄道の乱れの短い文（画面の下の欄）
+const railJa = () => affected(railNow()).map((l) => `${l.name}${l.level >= 2 ? '見合わせ' : '遅延'}${l.stations.length}駅`).join('・');
 // 駅の警告の印（白い縁の黄色い丸に「！」）の画像
 function railWarnIcon() {
   const c = document.createElement('canvas'); c.width = 52; c.height = 52;
@@ -1644,7 +1639,7 @@ function whyLines(e) {
   if (w.event) out.push(`イベント前：${[...w.event.venues].join('・')}${w.event.titles.size ? `（${[...w.event.titles].slice(0, 2).map((x) => x.slice(0, 24)).join('／')}）` : ''}・会場まで乗せた乗車 ${w.event.rides}件の乗車地`);
   if (w.cats) {
     const cats = Object.entries(w.cats).filter(([k]) => k !== 'custom').map(([k, c]) => `${CAT_JA[k]} ${c}`);
-    if (cats.length) out.push(`${cats.join('・')}（${new Date(demandTime()).getHours()}時台の傾向・天気${weatherJa() ? '：' + weatherJa() : ''}）`);
+    if (cats.length) out.push(`${cats.join('・')}（${new Date(demandTime()).getHours()}時台の傾向）`);
   }
   if (w.life && w.life.cat) {
     const hm = (t) => `${Math.floor(t / 60)}時`;
@@ -1655,7 +1650,6 @@ function whyLines(e) {
   if (w.today) out.push(`今日の営業：このエリアを空車で ${Math.round(w.today.min)}分（見込み ${w.today.E.toFixed(1)}件）、乗せた ${Math.round(w.today.k)}件 → 今日は需要 ×${w.today.f.toFixed(2)}（${w.today.f < 1 ? '空振りが続いたので弱く。待った時間は次の乗車を近づけません' : '乗せたので少し強く'}）`);
   if (w.calib) out.push(`実績との答え合わせ：このエリアで ${w.calib.days}日、見込み ${w.calib.E.toFixed(1)}件に対して実際 ${w.calib.O}件 → 需要 ×${w.calib.f.toFixed(2)}`);
   if (w.season && w.season.size) out.push(`季節の需要：${[...w.season].join('・')}（初詣・ルミナリエなど、その時期・時刻の人出）`);
-  if (demand._wx > 1.01) out.push(`天気・気温（${weatherJa()}）：歩くのをやめてタクシーに乗る人が増えるので、乗せやすさ ×${demand._wx.toFixed(2)}${demand.weather !== 'clear' ? '。雨の日はショート（近距離）の依頼が多いので、遠くへ走らず近くで回すエリア・ルートを選び、ラッシュ以外は郊外・観光地を下げています' : ''}`);
   if (w.streets && w.streets.size) out.push(`よく手上げがある通り：${[...w.streets].join('・')}（乗務員の経験。${new Date(demandTime()).getHours()}時台の傾向）`);
   if (w.places && w.places.size) out.push(`登録地点：${[...w.places].slice(0, 3).join('・')}${w.places.size > 3 ? ` ほか${w.places.size - 3}` : ''}`);
   if (w.rides && w.rides.cal > 1.01) out.push(`${demand.social && demand.social.cal}：夜に乗せることが多いエリア（夜の乗車 ${Math.round(w.rides.night * 100)}%）なので ×${w.rides.cal.toFixed(2)}`);
@@ -1694,7 +1688,7 @@ function candItem(e, i, best, maxScore, ctx) {
 const PLAN_BANDS = [[7, 9], [9, 11], [11, 13], [13, 15], [15, 17], [17, 19], [19, 21], [21, 23], [23, 25]];
 function renderPlan() {
   const e = new DemandEngine();
-  for (const k of ['spots', 'csvRides', 'model', 'poiSpots', 'dropRides', 'eventRides', 'eventFeed', 'eventWin', 'weather', 'temp', 'railDisruption', 'railStations', 'searchMin', 'searchByTime', 'hailRel']) e[k] = demand[k];
+  for (const k of ['spots', 'csvRides', 'model', 'poiSpots', 'dropRides', 'eventRides', 'eventFeed', 'eventWin', 'railStations', 'searchMin', 'searchByTime', 'hailRel']) e[k] = demand[k];
   const now = new Date(), hNow = now.getHours();
   const rows = PLAN_BANDS.map(([a, b]) => {
     const t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), a, 60 * (b - a) / 2);
@@ -1721,7 +1715,6 @@ function renderCands() {
   $('cd-context').textContent = [
     `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}ごろ（${DEMAND_LEAD_MIN}分後に着くころ）の需要`,
     `行き先の選び方：${ns.pickMode === 'demand' ? `需要の高さ優先（空車の時間あたりの期待収入。乗車まで 中くらいのエリアで約${fmtMin(demand.searchMin)}）` : '最短距離（需要のあるエリアのうち近い順）'}`,
-    `天気：${weatherJa() || '—'}`,
     demand.social && (demand.social.pre || demand.social.cal) ? `暮らしのリズム：${[demand.social.pre ? '休みの前の夜（花金）' : '', demand.social.cal || ''].filter(Boolean).join('・')}` : '',
     cfg.demandSource === 'csv' ? `需要の元：タクシーアナライザのCSV${m && m.fitted ? `（営業ログで検証した見方：まわり${m.params.hs}m・前後${m.params.st}分）` : ''}` : '需要の元：任意で設定（駅・ホテル・登録地点など）',
     Object.keys(demand.activeEvents || {}).length ? `イベント前：${Object.keys(demand.activeEvents).map((k) => VENUES[k] ? VENUES[k].name : k).join('・')}` : '',

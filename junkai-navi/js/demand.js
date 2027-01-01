@@ -1,17 +1,17 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=99';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=99';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=101';
+import { P, BASE, CAT_JA, timeFactor, poiWeight } from './poi.js?v=101';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar, dayCalendar } from './calendar.js?v=99';
-import { activeVenues, VENUES } from './events.js?v=99';
-import { returnWeight, LIFE_JA } from './life.js?v=99';
-import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=99';
-import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=99';
-import { calibFactor } from './calib.js?v=99';
-import { TodayLearner } from './today.js?v=99';
-import { waitZone } from './dispatch.js?v=99';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid, ageWeight, adaptFactors, AD } from './model.js?v=99';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar, dayCalendar } from './calendar.js?v=101';
+import { activeVenues, VENUES } from './events.js?v=101';
+import { returnWeight, LIFE_JA } from './life.js?v=101';
+import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=101';
+import { seasonSpotsAt } from './season.js?v=101';
+import { calibFactor } from './calib.js?v=101';
+import { TodayLearner } from './today.js?v=101';
+import { waitZone } from './dispatch.js?v=101';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid, ageWeight, adaptFactors, AD } from './model.js?v=101';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 export const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -121,10 +121,6 @@ export class DemandEngine {
     this.searchMin = 30;
     this.meanFare = 0;
     this.social = null; // 今の暮らしのリズム（休みの前の夜・社会の暦） // 需要が中くらいのエリアで、乗車が見つかるまでの平均の時間（分）。営業ログの空車の時間から
-    this.weather = 'clear'; // clear | rain | heavy
-    this.temp = null; // 体感温度（℃）。暑さ・寒さで歩くのをやめてタクシーに乗る（js/season.js）
-    this._wx = 1; // 雨・暑さ・寒さで乗車が見つかりやすくなる倍率
-    this.railDisruption = false;
     this.railStations = null; // 乱れている路線の駅 → 倍率（js/rail.js）
     this.searchByTime = null; // 時間帯ごとの乗車の起きやすさ（1時間あたり。model.js の pickupRateByTime）。あれば searchMin を時刻で変える
     this.hailRel = null; // 時間帯ごとの手上げの起きやすさ（1日の一番高い時を1）。よく手上げがある通りの時間の傾向に使う
@@ -148,10 +144,7 @@ export class DemandEngine {
     const dcal = dayCalendar(now);
     this.social = { pre: isPreOffNight(now), cal: sc ? sc.label : dcal ? dcal.label : null, dow: false };
     // why：なぜ需要があるか（候補のエリアの画面で見せる）。src は出どころごとの需要の合計
-    // 雨・暑さ・寒さ（js/season.js）：乗車が見つかるまでの時間が短くなる。雨のラッシュ以外は郊外の需要が減る
-    this._wx = weatherBoost(this.weather, this.temp, now);
     const add = (p, v, name, w, src = 'other') => {
-      v *= rainPeriphery(p, this.weather, now);
       const k = cellKey(p);
       let a = raw.get(k);
       if (!a) { a = { score: 0, name: null, nameW: -1, pts: [], why: { src: {} } }; raw.set(k, a); }
@@ -162,7 +155,7 @@ export class DemandEngine {
       return a;
     };
     for (const s of this.spots) {
-      const v = poiWeight(s, now, this.weather, this.railDisruption || this.railStations);
+      const v = poiWeight(s, now, this.railStations);
       const a = s.name ? add([s.lng, s.lat], v, s.name, BASE[s.cat] || 0.3, 'spot') : add([s.lng, s.lat], v, s.cat === 'nightlife' ? '繁華街' : CAT_JA[s.cat], 0.01, 'spot');
       const cats = a.why.cats || (a.why.cats = {});
       cats[s.cat] = (cats[s.cat] || 0) + 1;
@@ -214,7 +207,7 @@ export class DemandEngine {
       const scale = P.length * 2 * Math.PI * hs * hs;
       const SXY = lam ? this.poiCache(origin) : null;
       let Vtot = 0;
-      const vS = SXY ? SXY.map((q) => { const v = poiWeight(q.s, now, this.weather, this.railDisruption || this.railStations); Vtot += v; return v; }) : null;
+      const vS = SXY ? SXY.map((q) => { const v = poiWeight(q.s, now, this.railStations); Vtot += v; return v; }) : null;
       const aP = SXY ? poiActivity(SXY, now, Vtot) : 0; // 街の需要の、その時刻の強さ（天気・鉄道の乱れも入る）
       const hp = POI_HS, limP = (4 * hp) ** 2;
       const poiAt = (cx, cy) => {
@@ -405,15 +398,14 @@ export class DemandEngine {
     const a = this.areas.get(cellKey(p));
     const dens = a ? a.dens || a.score * a.score : 0;
     const st = this.hailStreets && this._now ? streetAt(p, this._now, this._off, this.hailRel) : null;
-    // 雨・暑さ・寒さの時は乗車が見つかりやすく（_wx）、手上げの通りはさらに（近くで手を挙げる人が増える）
-    return (Math.max(dens, BG_SHARE * refDens) / Math.max(1e-9, refDens) / Math.max(0.1, this.searchMin / (this._wx || 1))) * (1 + STREET_GAIN * (st ? st.f : 0) * (this._wx || 1));
+    return (Math.max(dens, BG_SHARE * refDens) / Math.max(1e-9, refDens) / Math.max(0.1, this.searchMin)) * (1 + STREET_GAIN * (st ? st.f : 0));
   }
   // 答え合わせの倍率（記録する見込みは調整前の値にする）
   calibAt(p) { return calibFactor(this.calibStats, cellKey(p)); }
   // 今日の営業の倍率（今日の分を学ぶ時は、この倍率を入れない見込みで数える）
   todayAt(p, t = Date.now()) { return this.today ? this.today.factor(cellKey(p), t) : 1; }
-  // 運賃の見込み（平均を1とした比）。雨の日はショート（近距離）が多いので短め
-  fareAt(p) { const a = this.areas.get(cellKey(p)); return ((a && a.fare) || 1) * rainFare(this.weather); }
+  // 運賃の見込み（平均を1とした比）
+  fareAt(p) { const a = this.areas.get(cellKey(p)); return (a && a.fare) || 1; }
 
   // 地点 p（[lng, lat]。x, y を渡せば平面のメートル座標）の需要：乗車の位置から幅 hs のガウスカーネルで、今の時刻の重みを掛けて足す
   kdeAt(p, x = null, y = null, hs = null, wts = null) {
@@ -502,8 +494,7 @@ export class DemandEngine {
       out.utility = nearestUtility(effM, a.score / (maxScore || 1));
     } else {
       // 空車の時間あたりの期待収入（上の「行き先の選び方の根拠」）
-      // 雨・暑さ・寒さの時は乗車が見つかるまでが短い（_wx）ので、遠くへ走る時間が重くなり、近くのエリアが選ばれやすい
-      const sm = this.searchMin / (this._wx || 1);
+      const sm = this.searchMin;
       out.utility = expectedRevenueRate(a, effM, sm, refDens);
       out.travelMin = travelMinutes(effM);
       out.searchMin = Math.min(600, sm * (refDens / Math.max(1e-9, a.dens || a.score * a.score)));
