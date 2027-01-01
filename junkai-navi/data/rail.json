@@ -1,0 +1,17 @@
+{
+ "checked": "2027-01-01T05:27:50.368Z",
+ "src": {
+  "jr": "ok",
+  "sanyo": "ok"
+ },
+ "lines": [
+  {
+   "id": "jr_kobe",
+   "name": "JR神戸線",
+   "status": "遅延",
+   "cause": "強風",
+   "section": "神戸〜西明石",
+   "level": 1
+  }
+ ]
+}

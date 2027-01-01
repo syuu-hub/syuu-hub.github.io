@@ -190,7 +190,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: 0 0 auto; }
 .b-then-icon { width: 24px; height: 24px; display: inline-block; }
 
 /* スナックバー */
-.toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(128px + var(--sat)); z-index: 40; background: var(--md-inverse-surface); color: var(--md-inverse-on-surface); padding: 14px 16px; border-radius: var(--r-xs); font-size: 14px; line-height: 20px; max-width: min(560px, calc(100vw - 32px)); width: max-content; box-shadow: var(--el-3); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(128px + var(--sat)); z-index: 40; background: var(--md-inverse-surface); color: var(--md-inverse-on-surface); padding: 14px 16px; border-radius: var(--r-xs); font-size: 14px; line-height: 20px; max-width: min(560px, calc(100vw - 32px)); width: max-content; box-shadow: var(--el-3); white-space: pre-line; }
 
 /* ===== 中央に戻す（拡張FAB） ===== */
 .recenter { position: fixed; right: var(--edge); bottom: calc(var(--sheet-h, 252px) + 48px); z-index: 9; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 20px 0 16px; border: 0; border-radius: var(--r-l); background: var(--md-primary-container); color: var(--md-on-primary-container); font-size: 14px; font-weight: 600; box-shadow: var(--el-3); overflow: hidden; }

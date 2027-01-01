@@ -1,17 +1,17 @@
 // 需要エンジン：時間帯・曜日・天気・鉄道・登録地点・タクシーアナライザの乗車実績から需要エリアを算出（イベントは使わない）
 // （乗車の記録はタクシーアナライザで行い、このアプリは記録したデータに基づいて案内するだけ）
-import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=93';
-import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=93';
+import { haversine, bearing, angleDiff, pointAt } from './geo.js?v=95';
+import { P, BASE, CAT_JA, timeFactor, weatherFactor, poiWeight } from './poi.js?v=95';
 export { CAT_JA };
-import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar, dayCalendar } from './calendar.js?v=93';
-import { activeVenues, VENUES } from './events.js?v=93';
-import { returnWeight, LIFE_JA } from './life.js?v=93';
-import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=93';
-import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=93';
-import { calibFactor } from './calib.js?v=93';
-import { TodayLearner } from './today.js?v=93';
-import { waitZone } from './dispatch.js?v=93';
-import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid, ageWeight, adaptFactors, AD } from './model.js?v=93';
+import { isOffDay, isPreOffNight, isNight, serviceDay, socialCalendar, dayCalendar } from './calendar.js?v=95';
+import { activeVenues, VENUES } from './events.js?v=95';
+import { returnWeight, LIFE_JA } from './life.js?v=95';
+import { HAIL_STREETS, streetAt, streetDemand, streetPoints } from './streets.js?v=95';
+import { seasonSpotsAt, weatherBoost, rainPeriphery, rainFare } from './season.js?v=95';
+import { calibFactor } from './calib.js?v=95';
+import { TodayLearner } from './today.js?v=95';
+import { waitZone } from './dispatch.js?v=95';
+import { DEFAULT_PARAMS, POI_HS, dropsToXY, poiActivity, prep, localCounts, timeWeight, nowInfo, nightShares, calWeight, regionHists, regionFactor, regionBlend, spotsToXY, SpatialGrid, ageWeight, adaptFactors, AD } from './model.js?v=95';
 
 const CELL_LAT = 0.004, CELL_LNG = 0.005; // 約450m四方
 export const cellKey = (p) => `${Math.floor(p[1] / CELL_LAT)}:${Math.floor(p[0] / CELL_LNG)}`;
@@ -125,6 +125,7 @@ export class DemandEngine {
     this.temp = null; // 体感温度（℃）。暑さ・寒さで歩くのをやめてタクシーに乗る（js/season.js）
     this._wx = 1; // 雨・暑さ・寒さで乗車が見つかりやすくなる倍率
     this.railDisruption = false;
+    this.railStations = null; // 乱れている路線の駅 → 倍率（js/rail.js）
     this.searchByTime = null; // 時間帯ごとの乗車の起きやすさ（1時間あたり。model.js の pickupRateByTime）。あれば searchMin を時刻で変える
     this.hailRel = null; // 時間帯ごとの手上げの起きやすさ（1日の一番高い時を1）。よく手上げがある通りの時間の傾向に使う
     this.hailStreets = DemandEngine.useStreets; // よく手上げがある通り（乗務員の経験。js/streets.js）を需要に入れる
@@ -161,7 +162,7 @@ export class DemandEngine {
       return a;
     };
     for (const s of this.spots) {
-      const v = poiWeight(s, now, this.weather, this.railDisruption);
+      const v = poiWeight(s, now, this.weather, this.railDisruption || this.railStations);
       const a = s.name ? add([s.lng, s.lat], v, s.name, BASE[s.cat] || 0.3, 'spot') : add([s.lng, s.lat], v, s.cat === 'nightlife' ? '繁華街' : CAT_JA[s.cat], 0.01, 'spot');
       const cats = a.why.cats || (a.why.cats = {});
       cats[s.cat] = (cats[s.cat] || 0) + 1;
@@ -213,7 +214,7 @@ export class DemandEngine {
       const scale = P.length * 2 * Math.PI * hs * hs;
       const SXY = lam ? this.poiCache(origin) : null;
       let Vtot = 0;
-      const vS = SXY ? SXY.map((q) => { const v = poiWeight(q.s, now, this.weather, this.railDisruption); Vtot += v; return v; }) : null;
+      const vS = SXY ? SXY.map((q) => { const v = poiWeight(q.s, now, this.weather, this.railDisruption || this.railStations); Vtot += v; return v; }) : null;
       const aP = SXY ? poiActivity(SXY, now, Vtot) : 0; // 街の需要の、その時刻の強さ（天気・鉄道の乱れも入る）
       const hp = POI_HS, limP = (4 * hp) ** 2;
       const poiAt = (cx, cy) => {
