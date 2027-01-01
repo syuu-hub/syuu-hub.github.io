@@ -1,24 +1,25 @@
-import { EndlessNavigator, routeBearing } from './navcore.js?v=91';
-import { LocalRouterClient, HybridRouter } from './router.js?v=91';
-import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=91';
-import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=91';
-import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=91';
-import { dropCategory, LIFE_JA } from './life.js?v=91';
-import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=91';
-import { FixGate } from './fixgate.js?v=91';
-import { loadArea, HOME_MODES } from './zone.js?v=91';
-import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=91';
-import { TodayLearner } from './today.js?v=91';
-import { isDispatch } from './dispatch.js?v=91';
-import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=91';
-import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=91';
-import { profText, manualProf } from './profile.js?v=91';
-import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=91';
-import { rideKey, mergeRides, addHours } from './learn.js?v=91';
-import { isOffDay } from './calendar.js?v=91';
-import { isDark, sunTimes, mapColors } from './theme.js?v=91';
-import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=91';
-import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=91';
+import { EndlessNavigator, routeBearing } from './navcore.js?v=92';
+import { LocalRouterClient, HybridRouter } from './router.js?v=92';
+import { DemandEngine, CAT_JA, pickupWithin, routeHailSegments, cellKey } from './demand.js?v=92';
+import { fetchSpots, fetchWeatherInfo, fetchRailDisruption, fetchT } from './sources.js?v=92';
+import { venueKey, VENUES, learnWindow, DEFAULT_WIN } from './events.js?v=92';
+import { dropCategory, LIFE_JA } from './life.js?v=92';
+import { sliceRoute, pointAt, haversine, snapToRoute } from './geo.js?v=92';
+import { FixGate } from './fixgate.js?v=92';
+import { loadArea, HOME_MODES } from './zone.js?v=92';
+import { loadStops, stopsGeoJSON, stopText, standScores, standLevels } from './stops.js?v=92';
+import { TodayLearner } from './today.js?v=92';
+import { isDispatch } from './dispatch.js?v=92';
+import { emptyLog, recordExposure, pruneLog, evaluate as evaluateCalib, calibFactor, CALIB } from './calib.js?v=92';
+import { decodeCsv, importAnalyzerCsv, placeKey, rideType, rideFilter, kindsLabel, DEFAULT_KINDS } from './csv.js?v=92';
+import { profText, manualProf } from './profile.js?v=92';
+import { fitModel, pickupRate, pickupRateByTime, forwardEval, MIN_TAU_DAYS } from './model.js?v=92';
+import { rideKey, mergeRides, addHours } from './learn.js?v=92';
+import { isOffDay } from './calendar.js?v=92';
+import { isDark, sunTimes, mapColors } from './theme.js?v=92';
+import { applySkin } from './mapskin.js?v=92';
+import { REGION_NAME, REGION_CENTER, VIEW_BOUNDS, MIN_ZOOM, inRegion, regionStyle } from './region.js?v=92';
+import { geocode, geocodeAny, queryCandidates, centerOf, placesToCsv, csvToPlaces, mergePlaces, fmtStamp } from './places.js?v=92';
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'endless-navi-v1';
@@ -238,7 +239,7 @@ function startFit(rides, key) {
     if (!$('settings').classList.contains('hidden')) showSourcePanels();
   };
   try {
-    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=91', import.meta.url), { type: 'module' });
+    if (!fitState.worker) fitState.worker = new Worker(new URL('./fit-worker.js?v=92', import.meta.url), { type: 'module' });
     fitState.worker.onmessage = (e) => { if (e.data && e.data.id === id) done(e.data.error ? null : e.data.model); };
     fitState.worker.onerror = () => { fitState.worker = null; setTimeout(() => done(safeFit(plain, spots, drops)), 50); };
     fitState.worker.postMessage({ id, rides: plain, spots, drops });
@@ -1701,7 +1702,10 @@ function applyTheme() {
       for (const pr of COLOR_PROPS) if (l.paint[pr] != null) (mapOrig[l.id] || (mapOrig[l.id] = {}))[pr] = l.paint[pr];
     }
   }
+  // 地図の見た目（js/mapskin.js）：主な層は昼・夜それぞれの配色で塗る。それ以外の層だけ、元の色（夜は暗くした色）
+  const skinned = applySkin(map, dark);
   for (const [id, props] of Object.entries(mapOrig)) {
+    if (skinned.has(id)) continue;
     for (const [pr, v] of Object.entries(props)) {
       try { map.setPaintProperty(id, pr, dark ? mapColors(v, pr) : v); } catch { /* この地図では使えない */ }
     }
