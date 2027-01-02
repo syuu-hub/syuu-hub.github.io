@@ -1,5 +1,5 @@
 {
- "checked": "2027-01-01T21:10:24.612Z",
+ "checked": "2027-01-02T01:59:30.791Z",
  "src": {
   "jr": "ok",
   "sanyo": "ok",
@@ -10,11 +10,35 @@
  },
  "lines": [
   {
+   "id": "hankyu_kobe",
+   "name": "阪急神戸線",
+   "status": "運転見合わせ",
+   "cause": "［神戸線］ 運転を見合わせている区間がございます",
+   "section": "",
+   "level": 2
+  },
+  {
+   "id": "hanshin",
+   "name": "阪神本線",
+   "status": "遅延",
+   "cause": "運行に関するお知らせがございます。",
+   "section": "",
+   "level": 1
+  },
+  {
    "id": "jr_kobe",
    "name": "JR神戸線",
    "status": "遅延",
-   "cause": "車両・線路確認",
-   "section": "西明石〜大阪",
+   "cause": "動物と接触",
+   "section": "姫路〜相生",
+   "level": 1
+  },
+  {
+   "id": "sanyo",
+   "name": "山陽電車",
+   "status": "遅延",
+   "cause": "お知らせする情報があります",
+   "section": "",
    "level": 1
   }
  ]
