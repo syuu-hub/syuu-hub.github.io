@@ -1619,7 +1619,7 @@ body.priv .pm:empty::after{content:none}   /* 未出庫で空の時は何も出�
           <button class="switch" role="switch" aria-checked="true" data-setting="wake" aria-label="画面を常時点灯"></button>
         </div>
           <div class="setting">
-          <div class="k">金額をメーターと同じに（日報以外）<small class="k-sub">ホーム・履歴・分析を、取扱手数料・高速代を除いた運賃（迎車料金・GOのアプリ手数料を含む）で表示。日報・CSVは今までどおり</small></div>
+          <div class="k">金額をメーターと同じに（日報以外）<small class="k-sub">ホーム・履歴・分析を、アプリ手数料・取扱手数料・高速代を除いた運賃（迎車料金を含む）で表示。日報・CSVは今までどおり</small></div>
           <button class="switch" role="switch" aria-checked="false" data-setting="meterView" aria-label="金額をメーターと同じに（日報以外）"></button>
         </div>
           <div class="setting hol-setting">
@@ -3421,8 +3421,7 @@ function stepReport(d) {
    集計
    ============================================================ */
 // メーターと見比べる金額：割引後の運賃＋迎車料金（アプリ手数料・取扱手数料・高速代を除く）。売上（total）は変えない
-// GO のアプリ手数料はメーターに入るので含める（取扱手数料・ほかのアプリの手数料・高速代は除く）
-const meterAmt = r => (r.fare ? (r.fare.meter || 0) + (r.fare.pickup || 0) + (r.app && isGoName(r.app.name) ? r.fare.appFee || 0 : 0) : r.total);
+const meterAmt = r => (r.fare ? (r.fare.meter || 0) + (r.fare.pickup || 0) : r.total);
 // 設定「金額をメーターと同じに」：日報・CSV・記録の入力以外の画面（ホーム・履歴・分析・設定）を描く間だけ、
 // 乗車をメーターの金額（手数料・高速代なし）の写しに入れ替える。保存は元の乗車で（記録は書き換えない）
 const MV = { real: null };
