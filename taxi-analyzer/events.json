@@ -1,41 +1,18 @@
 {
- "updated": "2027-01-01",
+ "updated": "2027-01-02",
  "status": {
   "world": 8,
   "kih": 40,
   "bunka": 35,
   "kcc": 33,
   "vissel": 3,
-  "storks": 5,
+  "storks": 4,
   "glion": 19,
   "npb": 0,
   "ships": 47,
   "sanbo": 19
  },
  "events": [
-  {
-   "date": "2027-01-01",
-   "start": "14:05",
-   "end": "16:05",
-   "venue": "GLION ARENA KOBE",
-   "cap": 10000,
-   "title": "神戸ストークス vs 信州",
-   "sport": true,
-   "performer": "B.LEAGUE",
-   "url": "https://www.storks.jp/schedule/list/",
-   "src": "storks"
-  },
-  {
-   "date": "2027-01-01",
-   "start": null,
-   "end": null,
-   "venue": "GLION ARENA KOBE",
-   "cap": 10000,
-   "title": "【アリーナライトアップ：ホワイト】元日｜KOBEライトアップDAY",
-   "url": "https://www.totteikobe.jp/event/article/34745",
-   "contact": "受付について一覧 ホーム イベント情報【アリーナライトアップ：ホワイト】元日｜KOBEライトアップDAY【アリーナライトアップ：ホワイト】元日｜KOBEライトアップDAY2027.1.1 (金) O…",
-   "src": "glion"
-  },
   {
    "date": "2027-01-02",
    "start": "11:00",

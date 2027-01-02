@@ -127,4 +127,5 @@
 {"date":"2026-12-27","start":"18:00","open":"17:30","venue":"神戸文化ホール 大ホール","cap":2000,"title":"神戸学院大学吹奏楽部 第50回定期演奏会","src":"bunka"},
 {"date":"2026-12-31","venue":"GLION ARENA KOBE","cap":10000,"title":"【アリーナライトアップ：ホワイト】大晦日｜KOBEライトアップDAY","src":"glion"},
 {"date":"2027-01-01","start":"14:05","venue":"GLION ARENA KOBE","cap":10000,"title":"神戸ストークス vs 信州","src":"storks"},
-{"date":"2027-01-01","venue":"GLION ARENA KOBE","cap":10000,"title":"【アリーナライトアップ：ホワイト】元日｜KOBEライトアップDAY","src":"glion"}]}
+{"date":"2027-01-01","venue":"GLION ARENA KOBE","cap":10000,"title":"【アリーナライトアップ：ホワイト】元日｜KOBEライトアップDAY","src":"glion"},
+{"date":"2027-01-02","start":"11:00","venue":"神戸国際会館こくさいホール","cap":2000,"title":"新春吉本お笑いバラエティーショー2027","src":"kih"}]}
